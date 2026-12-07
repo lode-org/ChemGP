@@ -1,0 +1,9 @@
+# ChemGP
+
+> Gaussian-process-accelerated optimization, NEB, and saddle-point search in Rust with Python analysis tools.
+
+## Docs
+
+- [Documentation Home](https://chemgp.rgoswami.me/)
+- [GitHub Repository](https://github.com/lode-org/ChemGP)
+- [Full Reference](https://chemgp.rgoswami.me/llms-full.txt)
