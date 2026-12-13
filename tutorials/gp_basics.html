@@ -22,21 +22,9 @@
   <meta property="og:url" content="https://chemgp.rgoswami.me/tutorials/gp_basics.html"/>
   <meta property="og:title" content="GP Basics"/>
     <meta name="twitter:card" content="summary"/>
-  <!-- antics analytics (privacy-first; no cookies, no fingerprinting) -->
-<script>
-(function () {
-  var tracker = document.createElement("script");
-  tracker.defer = true;
-  tracker.src = "https://antics-api.turtletech.us/antics.js";
-  if (
-    location.hostname === "lode-org.github.io" &&
-    location.pathname.replace(/\/+$/, "").toLowerCase().startsWith("/chemgp")
-  ) {
-    tracker.dataset.token = "317f37c4e08948f29e273217acdf4ab0";
-  }
-  document.head.appendChild(tracker);
-})();
-</script></head>
+  <!-- Antics analytics -->
+<script defer src="https://antics-api.turtletech.us/antics.js" data-token="317f37c4e08948f29e273217acdf4ab0"></script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script></head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
@@ -600,11 +588,11 @@ RFF with 500 features: always 500x500, regardless of <span class="math notransla
           <span
             >Analytics by
             <a
-              href="https://umami.is/"
+              href="https://antics.turtletech.us/"
               target="_blank"
               rel="noopener noreferrer"
               style="color: inherit; text-decoration: underline"
-              >Umami</a
+              >antics</a
             ></span
           >
         </span>
@@ -648,6 +636,5 @@ RFF with 500 features: always 500x500, regardless of <span class="math notransla
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/shibuya.js?v=cac61aee"></script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
-      <script data-token="317f37c4e08948f29e273217acdf4ab0" defer="defer" src="https://antics-api.turtletech.us/antics.js"></script></body>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script></body>
 </html>

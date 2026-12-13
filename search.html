@@ -22,21 +22,9 @@
     <script src="searchindex.js" defer="defer"></script>
     <meta name="robots" content="noindex" />
     
-<!-- antics analytics (privacy-first; no cookies, no fingerprinting) -->
-<script>
-(function () {
-  var tracker = document.createElement("script");
-  tracker.defer = true;
-  tracker.src = "https://antics-api.turtletech.us/antics.js";
-  if (
-    location.hostname === "lode-org.github.io" &&
-    location.pathname.replace(/\/+$/, "").toLowerCase().startsWith("/chemgp")
-  ) {
-    tracker.dataset.token = "317f37c4e08948f29e273217acdf4ab0";
-  }
-  document.head.appendChild(tracker);
-})();
-</script></head>
+<!-- Antics analytics -->
+<script defer src="https://antics-api.turtletech.us/antics.js" data-token="317f37c4e08948f29e273217acdf4ab0"></script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script></head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
@@ -158,11 +146,11 @@ data-aria-dark="Switch to auto color mode">
           <span
             >Analytics by
             <a
-              href="https://umami.is/"
+              href="https://antics.turtletech.us/"
               target="_blank"
               rel="noopener noreferrer"
               style="color: inherit; text-decoration: underline"
-              >Umami</a
+              >antics</a
             ></span
           >
         </span>
@@ -207,7 +195,6 @@ data-aria-dark="Switch to auto color mode">
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/shibuya.js?v=cac61aee"></script>
-      <script data-token="317f37c4e08948f29e273217acdf4ab0" defer="defer" src="https://antics-api.turtletech.us/antics.js"></script>
     <script src="_static/searchtools.js"></script>
     <script src="_static/language_data.js"></script></body>
 </html>
