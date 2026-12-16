@@ -242,7 +242,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 <section id="optional-features">
 <h2>Optional features<a class="headerlink" href="#optional-features" title="Link to this heading">¶</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">chemgp-core</span></code> crate has two optional feature flags:</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">chemgp-core</span></code> crate has three optional feature flags:</p>
 <dl class="simple">
 <dt><code class="docutils literal notranslate"><span class="pre">io</span></code></dt><dd><p>Enables file I/O through <code class="docutils literal notranslate"><span class="pre">chemfiles</span></code> (for <code class="docutils literal notranslate"><span class="pre">.extxyz</span></code>) and
 <code class="docutils literal notranslate"><span class="pre">readcon-core</span></code> (for <code class="docutils literal notranslate"><span class="pre">.con</span></code> files).</p>
@@ -250,10 +250,14 @@ data-aria-dark="Switch to auto color mode">
 <dt><code class="docutils literal notranslate"><span class="pre">rgpot</span></code></dt><dd><p>Enables the RPC oracle interface through <code class="docutils literal notranslate"><span class="pre">rgpot-core</span></code> for
 connecting to external potential energy calculators.</p>
 </dd>
+<dt><code class="docutils literal notranslate"><span class="pre">rgdesc</span></code></dt><dd><p>Enables <code class="docutils literal notranslate"><span class="pre">chemgp_core::rgdesc_adapter</span></code> backed by <code class="docutils literal notranslate"><span class="pre">rgdesc-core</span></code>
+0.1.0 for differentiable inverse-distance, Morse pair, SOAP, and ACE
+descriptors and analytic Jacobians.</p>
+</dd>
 </dl>
 <p>Enable features in your <code class="docutils literal notranslate"><span class="pre">Cargo.toml</span></code>:</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[dependencies]</span>
-</span><span data-line="2"><span class="n">chemgp-core</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;io&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;rgpot&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="2"><span class="n">chemgp-core</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;io&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;rgpot&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;rgdesc&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 </span></pre></div>
 </div>
 </section>

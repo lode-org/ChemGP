@@ -41,7 +41,7 @@ Or:
 Optional features
 ~~~~~~~~~~~~~~~~~
 
-The ``chemgp-core`` crate has two optional feature flags:
+The ``chemgp-core`` crate has three optional feature flags:
 
 ``io``
     Enables file I/O through ``chemfiles`` (for ``.extxyz``) and
@@ -51,9 +51,14 @@ The ``chemgp-core`` crate has two optional feature flags:
     Enables the RPC oracle interface through ``rgpot-core`` for
     connecting to external potential energy calculators.
 
+``rgdesc``
+    Enables ``chemgp_core::rgdesc_adapter`` backed by ``rgdesc-core``
+    0.1.0 for differentiable inverse-distance, Morse pair, SOAP, and ACE
+    descriptors and analytic Jacobians.
+
 Enable features in your ``Cargo.toml``:
 
 .. code:: toml
 
     [dependencies]
-    chemgp-core = { version = "0.1", features = ["io", "rgpot"] }
+    chemgp-core = { version = "0.1", features = ["io", "rgpot", "rgdesc"] }
