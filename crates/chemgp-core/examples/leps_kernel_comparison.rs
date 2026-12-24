@@ -1,8 +1,6 @@
 //! Compare CartesianSE vs MolInvDistSE kernel on LEPS minimization.
 //!
-//! Tutorial T3 (Molecular Kernels): demonstrates that the invariant
-//! inverse-distance kernel converges in far fewer oracle calls than
-//! the naive Cartesian kernel on a molecular potential.
+//! Both runs start at the reactant. The trust metrics and call budgets differ.
 //!
 //! Outputs `leps_kernel_comparison.jsonl` for plotting.
 
@@ -101,9 +99,6 @@ fn main() {
         result_cart.oracle_calls, result_cart.e_final, result_cart.converged
     );
 
-    eprintln!("\nThe MolInvDistSE kernel exploits rotational and translational");
-    eprintln!("invariance via inverse distance features, converging faster on");
-    eprintln!("molecular potentials where the physics is invariant under rigid");
-    eprintln!("body motion.");
+    eprintln!("Check both convergence flags before comparing the call counts.");
     eprintln!("Output: {}", outfile);
 }
