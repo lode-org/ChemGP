@@ -82,10 +82,20 @@ a GP to the returned observations.
 cargo run --release --locked --example first_minimum
 #+end_src
 
-Check for =CONVERGED= and a maximum force below 0.01. In the second
-line compare the first energy with its prediction. The fit uses
-energies relative to the first one. Restore that offset before
-comparing them. The [[https://github.com/lode-org/ChemGP/blob/main/CHEATSHEET.org][quick reference]] explains the arguments.
+Check for =CONVERGED= and a maximum force below 0.01. A run with
+the default settings printed
+
+#+begin_example
+CONVERGED E=-4.514934 max_force=0.009885
+first energy=-4.506026 prediction=-4.506071
+#+end_example
+
+The first line describes the returned geometry. The second compares
+the energy of the starting point with its prediction from the fitted
+GP. Restore the energy offset before comparing them. The starting
+point belongs to the training set, so this check tells you little
+about errors at new geometries. The [[https://github.com/lode-org/ChemGP/blob/main/CHEATSHEET.org][quick reference]] explains the
+arguments.
 
 #+begin_export rst
 .. literalinclude:: ../../crates/chemgp-core/examples/first_minimum.rs
