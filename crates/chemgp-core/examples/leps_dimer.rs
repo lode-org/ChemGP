@@ -1,7 +1,6 @@
 //! Standard Dimer vs GP-Dimer vs OTGPD on LEPS surface.
 //!
-//! Starts near the saddle point (as in the C++ gpr_optim reference)
-//! to demonstrate GP-accelerated dimer convergence with fewer oracle calls.
+//! Start near the saddle with a known orientation and check each stopping rule.
 
 use chemgp_core::benchmarking::{
     linear_prior, nearest_linear_prior, output_path, seed_training_data, select_adaptive_prior,
@@ -257,15 +256,18 @@ fn main() {
         .expect("Operation failed");
     }
 
-    writeln!(
-        f,
-        r#"{{"summary":true,"gp_method":"{}","standard_calls":{},"dimer_calls":{},"otgpd_calls":{}}}"#,
-        gp_label,
-        std_result.oracle_calls,
-        dimer_result.oracle_calls,
-        otgpd_result.oracle_calls
-    )
-    .expect("Operation failed");
+    let summary = serde_json::json!({
+        "summary": true,
+        "gp_method": gp_label,
+        "conv_tol": t_conv,
+        "standard_calls": std_result.oracle_calls,
+        "standard_converged": std_result.converged,
+        "dimer_calls": dimer_result.oracle_calls,
+        "dimer_converged": dimer_result.converged,
+        "otgpd_calls": otgpd_result.oracle_calls,
+        "otgpd_converged": otgpd_result.converged,
+    });
+    writeln!(f, "{summary}").expect("Failed to write the dimer summary");
 
     eprintln!(
         "\nSummary: Standard={} calls, GP-Dimer={} calls, OTGPD={} calls",
