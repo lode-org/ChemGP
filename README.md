@@ -22,9 +22,9 @@ Each of these examples uses an analytic surface. No server or weights file is re
 
 | Goal | Example | What to check |
 |----|----|----|
-| Relax three atoms | leps<sub>minimize</sub> | Final energy and largest atomic force |
-| Locate a first-order saddle | leps<sub>dimer</sub> | Force and sign of the curvature |
-| Connect two minima | leps<sub>neb</sub> | Largest force along the band |
+| Relax three atoms | `leps_minimize` | Final energy and largest atomic force |
+| Locate a first-order saddle | `leps_dimer` | Force and sign of the curvature |
+| Connect two minima | `leps_neb` | Largest force along the band |
 
 ``` bash
 cargo run --release --locked --example leps_minimize
@@ -49,14 +49,15 @@ pixi run -e docs docbld
 
 Open `docs/build/index.html`. The build exports the Org sources with Emacs and includes the API under `docs/build/rustdoc/`.
 
-Edit [README.org](README.org) to change this page. Export the copy used by Cargo with Pandoc.
+Edit [README.org](README.org) to change this page. The export uses Pandoc to update the copies for Cargo and the figure archive.
 
 ``` bash
-pandoc --sandbox --from org --to gfm --wrap=none README.org -o README.md
+scripts/export-readmes.sh
+scripts/export-readmes.sh --check
 ```
 
 ## Citation and license
 
 Rohit Goswami, [A Tutorial Review of Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches](https://doi.org/10.1021/acsphyschemau.6c00038), *ACS Physical Chemistry Au* 6 (4), 633-664 (2026). See [CITATION.cff](CITATION.cff) for citation metadata.
 
-ChemGP uses the [MIT license](LICENSE).
+The [Materials Cloud dataset](https://doi.org/10.24435/materialscloud:6e-xs) contains the figures and traces from the article. For the archive layout and attribution see the [archive guide](docs/readme_materialscloudarchive.org). ChemGP uses the [MIT license](LICENSE).
