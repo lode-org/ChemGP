@@ -165,8 +165,8 @@ fn normal_cdf(z: f64) -> f64 {
 fn fallback_max_force(forces: &crate::neb_path::NEBForces, d: usize, n: usize) -> usize {
     let mut best_f = f64::NEG_INFINITY;
     let mut best_i = 1;
-    for i in 1..n - 1 {
-        let fn_val = image_force_norm(&forces.forces[i], d);
+    for (i, force) in forces.forces[..n - 1].iter().enumerate().skip(1) {
+        let fn_val = image_force_norm(force, d);
         if fn_val > best_f {
             best_f = fn_val;
             best_i = i;
@@ -1325,6 +1325,23 @@ pub fn gp_neb_oie(
 mod tests {
     use super::*;
     use crate::potentials::{leps_energy_gradient, LEPS_PRODUCT, LEPS_REACTANT};
+
+    #[test]
+    fn fallback_keeps_the_first_interior_maximum() {
+        let band = crate::neb_path::NEBForces {
+            forces: vec![
+                vec![10.0, 0.0],
+                vec![0.0, 1.0],
+                vec![3.0, 4.0],
+                vec![5.0, 0.0],
+                vec![0.0, 20.0],
+            ],
+            max_f: 5.0,
+            ci_f: 0.0,
+            i_max: 2,
+        };
+        assert_eq!(fallback_max_force(&band, 2, band.forces.len()), 2);
+    }
 
     #[test]
     fn test_gp_neb_oie_leps() {
