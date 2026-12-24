@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["PriorMeanConfig"],"fn":["candidate_gradient_match_score","candidate_residual_score","select_best_candidate","select_best_candidate_by_gradient_match"],"struct":["PriorCandidate"]};

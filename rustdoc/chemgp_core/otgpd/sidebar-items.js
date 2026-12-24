@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["otgpd"],"struct":["OTGPDConfig","OTGPDHistory","OTGPDResult"],"type":["OracleFn"]};

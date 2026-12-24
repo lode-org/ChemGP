@@ -45,14 +45,11 @@
               </a></li><li><a href="https://eondocs.org">
                 <span>eOn</span>
                 <small>Long-timescale molecular dynamics engine</small>
-              </a></li><li><a href="https://github.com/OmniPotentRPC/rgpot">
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
                 <span>rgpot</span>
                 <small>RPC potential evaluation for GP-accelerated optimization</small>
               </a></li></ul>
-      </li><li class="link">
-          <a href="https://crates.io/crates/chemgp-core">
-            <span>crates.io</span><i class="i-lucide external-link"></i></a>
-        </li></ul></nav>
+      </li><li class="link"><a href="../rustdoc/chemgp_core/index.html">Rust API</a></li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -90,8 +87,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/gp_basics.html">GP Basics</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/minimization.html">Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/molecular_kernels.html">Molecular Kernels</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/hyperparameter_training.html">Hyperparameter Training</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/scalability.html">Scalability: FPS + RFF</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/hyperparameter_training.html">Fitting the kernel on LEPS</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/scalability.html">Choosing a training subset and a feature count</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/otgpd.html">OTGPD</a></li>
@@ -102,8 +99,8 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Reference</span></p>
 <ul class="current">
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/architecture.html">Architecture</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/kernel_design.html">Kernel Design</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/architecture.html">Following a calculation through the crate</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/kernel_design.html">Kernel design</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/trust_regions.html">Trust Regions</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">API Reference</a></li>
 </ul>
@@ -117,7 +114,8 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#rust-api">Rust API</a></li>
+<li><a class="reference internal" href="#pick-an-entry-point">Pick an entry point</a></li>
+<li><a class="reference internal" href="#build-a-local-reference">Build a local reference</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/lode-org/ChemGP"
   data-type="github" data-user="lode-org" data-repo="ChemGP">
@@ -141,7 +139,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/source/api/index.rst">Edit this page</a>
+  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/orgmode/api/index.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -170,52 +168,38 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://chemgp.rgoswami.me/_sources/api/index.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://chemgp.rgoswami.me/_sources/api/index.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://chemgp.rgoswami.me/_sources/api/index.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//chemgp.rgoswami.me/_sources/api/index.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//chemgp.rgoswami.me/_sources/api/index.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="api-reference">
 <h1>API Reference<a class="headerlink" href="#api-reference" title="Link to this heading">¶</a></h1>
-<section id="rust-api">
-<h2>Rust API<a class="headerlink" href="#rust-api" title="Link to this heading">¶</a></h2>
-<p>Generate and view the Rust documentation:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>doc<span class="w"> </span>--open<span class="w"> </span>-p<span class="w"> </span>chemgp-core
+<p>The <a class="reference external" href="../rustdoc/chemgp_core/index.html">crate reference</a> contains the public modules and signatures for
+the default feature set. Each item has a source link. Use the same
+revision when comparing it with a local calculation.</p>
+<section id="pick-an-entry-point">
+<h2>Pick an entry point<a class="headerlink" href="#pick-an-entry-point" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>For a local minimum, read <cite>gp:sub:`minimize</cite>&lt;../rustdoc/chemgp_core/minimize/fn.gp_minimize.html&gt;`_ and <a class="reference external" href="../rustdoc/chemgp_core/minimize/struct.MinimizationConfig.html">MinimizationConfig</a>.
+The <a class="reference external" href="../tutorials/minimization.html">minimization tutorial</a> shows how to check the stopping condition.</p></li>
+<li><p>For a saddle search, compare <cite>gp:sub:`dimer</cite>&lt;../rustdoc/chemgp_core/dimer/fn.gp_dimer.html&gt;`_ with <a class="reference external" href="../rustdoc/chemgp_core/otgpd/fn.otgpd.html">otgpd</a>. Both use an
+initial direction. See <a class="reference external" href="../tutorials/production_saddle.html">Preparing a displacement</a>.</p></li>
+<li><p>For a band, start with <a class="reference external" href="../rustdoc/chemgp_core/neb_path/struct.NEBConfig.html">NEBConfig</a>. Compare <cite>gp:sub:`neb</cite><sub>aie</sub>&lt;../rustdoc/chemgp_core/neb/fn.gp_neb_aie.html&gt;`_ and
+<cite>gp:sub:`neb</cite><sub>oie</sub>&lt;../rustdoc/chemgp_core/neb_oie/fn.gp_neb_oie.html&gt;`_ on the <a class="reference external" href="../tutorials/production_neb.html">same endpoints</a>.</p></li>
+</ul>
+</section>
+<section id="build-a-local-reference">
+<h2>Build a local reference<a class="headerlink" href="#build-a-local-reference" title="Link to this heading">¶</a></h2>
+<p>From the root of the workspace, run</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>doc<span class="w"> </span>--locked<span class="w"> </span>--no-deps<span class="w"> </span>-p<span class="w"> </span>chemgp-core
 </span></pre></div>
 </div>
-<p>The Rust API is the canonical reference. All public types, functions, and
-modules are documented with doc comments in the source.</p>
+<p>Open <code class="docutils literal notranslate"><span class="pre">target/doc/chemgp_core/index.html</span></code> in a browser. If you set
+<code class="docutils literal notranslate"><span class="pre">CARGO_TARGET_DIR</span></code>, look under its <code class="docutils literal notranslate"><span class="pre">doc</span></code> directory instead. Add the
+<a class="reference external" href="../installation.html">optional features</a> you use to include their modules. For instance,
+with the RPC dependencies installed, run</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>doc<span class="w"> </span>--locked<span class="w"> </span>--no-deps<span class="w"> </span>-p<span class="w"> </span>chemgp-core<span class="w"> </span>--features<span class="w"> </span>rgpot
+</span></pre></div>
+</div>
+<p>The additional <code class="docutils literal notranslate"><span class="pre">oracle</span></code> module documents the RPC client. The default
+reference requires no external potential.</p>
 </section>
 </section>
 

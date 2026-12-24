@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Kernel"],"fn":["cartesian_kernel_blocks","cartesian_kernel_blocks_and_hypergrads","invdist_jacobian","kernel_blocks","kernel_blocks_and_hypergrads","molinvdist_kernel_blocks","molinvdist_kernel_blocks_and_hypergrads"],"struct":["CartesianSE","KernelBlocks","KernelBlocksWithGrads","MolInvDistSE"]};

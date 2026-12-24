@@ -1,7 +1,1872 @@
-# ChemGP — Full Reference Summary
+# [ChemGP](https://chemgp.rgoswami.me/index.html)
 
-ChemGP provides GP-accelerated minimization, nudged elastic band (NEB), dimer/minimum-mode saddle search, and benchmark harnesses over `rgpot` potentials.
+ChemGP
 
-## Links
-- Documentation: https://chemgp.rgoswami.me/
-- Repository: https://github.com/lode-org/ChemGP
+Author
+
+Rohit Goswami
+
+ChemGP fits a Gaussian process (GP) to energies and gradients. The
+optimizer can take several steps on this model between calls to the
+potential. The potential still decides whether the proposed structure
+meets the force tolerance.
+
+Start with the two-dimensional example. It runs without a server and
+shows how a calculation can finish before it converges. See
+Installation for build requirements and optional features. The
+Rust API links each method to its signature and source.
+
+Choose a calculation
+
+One structure. Find a local minimum. Check the gradient norm on
+a plane or the largest force on any atom in a molecule.
+
+One structure and a direction. Look for a saddle point with the
+dimer method. Compare the rotation and translation steps with
+Optimal Transport GP Dimer. Check the curvature as well as the force.
+
+Two minima. Construct a nudged elastic band between them. Check the
+largest force on the band before comparing the cost of evaluating one
+image or all images.
+
+An oracle call evaluates the potential and its gradient. Saving such
+calls matters most when they dominate the time spent fitting the GP and
+searching on it. Use the same initial geometry, tolerance and end state
+when comparing methods. Measure elapsed time too.
+
+Understand the model
+
+Start with regression on a plane. Each energy and gradient supplies
+one value and one derivative per coordinate. For molecules, the
+inverse-distance kernel represents a translated or rotated structure
+with the same set of distances. The constant kernel gives the model
+a way to represent an energy offset.
+
+Read about fitting length scales and limiting extrapolation before
+changing the optimizer. The scalability tutorial compares selecting a
+subset of observations with approximating the kernel. The
+architecture and kernel design chapters describe the code behind both.
+
+Work with molecular data
+
+The molecular tutorials cover relaxation, saddle search and a
+reaction path. Download the archived relaxation and band traces to
+inspect those results without starting a potential server.
+
+Citation
+
+Rohit Goswami, A Tutorial Review of Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches, ACS Physical Chemistry Au
+6 (4), 633-664 (2026).
+
+The Materials Cloud dataset contains the traces and plots used for
+the article. The archive guide lists the file names and explains how to
+inspect them separately from a current calculation. Cite the dataset
+when you reuse those results.
+
+ChemGP is available under the MIT license. The dataset uses
+Creative Commons Attribution 4.0.
+
+References
+
+Getting started
+
+Tutorials
+
+Reference
+
+# [Quickstart](https://chemgp.rgoswami.me/quickstart.html)
+
+Quickstart
+
+Find a minimum on a plane
+
+Start in the root of a ChemGP checkout with a stable Rust toolchain.
+The Muller-Brown example supplies the energy and gradient analytically.
+It needs neither a server nor a training file.
+
+```
+cargo run --release --locked --example mb_minimize
+```
+
+The example starts at (0.4, 0.2). A Gaussian process (GP) suggests
+steps using a Cartesian kernel. A second run follows the gradient of
+the same surface directly. Both ask for a gradient norm below 1.0.
+The GP search has a budget of 50 reported calls. The direct loop
+allows 200. One call returns both the energy and its gradient.
+
+Inspect the result
+
+Open mb_minimize_comparison.jsonl in the directory where you ran
+Cargo. Each line is one JSON object. The first line gives the initial
+energy. The last line summarizes both runs. Use Python 3 to inspect the
+file.
+
+```
+import json
+from pathlib import Path
+
+path = Path("mb_minimize_comparison.jsonl")
+with path.open() as stream:
+    rows = [json.loads(line) for line in stream]
+summary = rows.pop()
+assert summary["summary"] is True
+for method in (summary["gp_method"], "classical"):
+    steps = [row for row in rows if row["method"] == method]
+    print(method, "initial energy", round(steps[0]["energy"], 4))
+    print("last recorded step", steps[-1]["step"])
+print("GP", summary["gp_calls"], round(summary["gp_energy"], 4))
+print("Direct", summary["direct_calls"], round(summary["direct_energy"], 4))
+print("GP converged", summary["gp_converged"])
+```
+
+For the default example, a run gave
+
+```
+chemgp initial energy -80.9006
+last recorded step 49
+classical initial energy -80.9006
+last recorded step 33
+GP 50 -106.8686
+Direct 34 -108.1667
+GP converged False
+```
+
+The shared starting energy checks that the two traces begin at the
+same point. The last two energies differ. The GP run reached its call
+budget before the gradient met the tolerance. The direct loop stopped
+when the gradient met that tolerance. An exit status of zero means the
+example ran successfully. Check gp_converged before using its final
+point as a minimum.
+
+The step index starts at zero. Use oracle_calls on the horizontal
+axis for the recorded search. The solver evaluates its returned point
+again outside that count. The minimization tutorial explains why
+the last trial and the returned point can differ.
+
+For a new run, save the trace under a different
+name by setting CHEMGP_BENCH_OUTPUT to a file path. Check that
+CHEMGP_BENCH_VARIANT is unset to reproduce the default method.
+
+Use the Rust API
+
+Run a three-atom example that calls gp_minimize directly and fits
+a GP to the returned observations.
+
+```
+cargo run --release --locked --example first_minimum
+```
+
+Check for CONVERGED and a maximum force below 0.01. A run with
+the default settings printed
+
+```
+CONVERGED E=-4.514934 max_force=0.009885
+first energy=-4.506026 prediction=-4.506071
+```
+
+The first line describes the returned geometry. The second compares
+the energy of the starting point with its prediction from the fitted
+GP. Restore the energy offset before comparing them. The starting
+point belongs to the training set, so this check tells you little
+about errors at new geometries. The quick reference explains the
+arguments.
+
+```
+use chemgp_core::error::GpResult;
+use chemgp_core::kernel::{Kernel, MolInvDistSE};
+use chemgp_core::minimize::{gp_minimize, MinimizationConfig};
+use chemgp_core::neb_path::max_atom_force;
+use chemgp_core::potentials::{leps_energy_gradient, LEPS_REACTANT};
+use chemgp_core::predict::predict_with_variance;
+use chemgp_core::train::{prepare_training_targets, train_model};
+use chemgp_core::types::{init_kernel, GPModel};
+
+fn main() -> GpResult<()> {
+    let kernel = Kernel::MolInvDist(MolInvDistSE::isotropic(1.0, 1.0, vec![]));
+    let config = MinimizationConfig {
+        max_iter: 100,
+        max_oracle_calls: 50,
+        conv_tol: 0.01,
+        verbose: false,
+        ..Default::default()
+    };
+    let result = gp_minimize(
+        &leps_energy_gradient,
+        &LEPS_REACTANT,
+        &kernel,
+        &config,
+        None,
+    );
+    let force = max_atom_force(&result.g_final, LEPS_REACTANT.len() / 3, 3);
+    println!(
+        "{} E={:.6} max_force={force:.6}",
+        result.stop_reason, result.e_final
+    );
+    assert!(result.converged && force < config.conv_tol);
+
+    let samples = &result.final_training_data;
+    assert!(samples.npoints() > 1);
+    let (targets, reference) = prepare_training_targets(samples);
+    let fitted = init_kernel(samples, &kernel);
+    let mut model = GPModel::new(fitted, samples, targets, 1e-6, 1e-4, 1e-6)?;
+    train_model(&mut model, 100, false);
+    let (mean, variance) = predict_with_variance(&model, samples.col(0), 1);
+    assert_eq!(mean.len(), 1 + LEPS_REACTANT.len());
+    assert_eq!(variance.len(), mean.len());
+    assert!(mean.iter().chain(&variance).all(|v| v.is_finite()));
+    println!(
+        "first energy={reference:.6} prediction={:.6}",
+        reference + mean[0]
+    );
+    Ok(())
+}
+
+```
+
+Change the question
+
+The LEPS examples model three collinear hydrogen atoms. Run one at a
+time and inspect both its console output and its trace.
+
+```
+cargo run --release --locked --example leps_minimize
+cargo run --release --locked --example leps_dimer
+cargo run --release --locked --example leps_neb
+```
+
+For relaxation, read leps_minimize_comparison.jsonl. The
+max_fatom field gives the largest force on an atom. Check the
+final energies too. Two structures can satisfy the force tolerance
+in different parts of the surface.
+
+For a saddle point, read leps_dimer_comparison.jsonl. Compare
+force for each method. A small force alone cannot distinguish a
+minimum from a saddle. Check the curvature along the dimer direction.
+
+For a reaction path, read leps_neb_comparison.jsonl. Compare
+max_force against conv_tol and check the convergence messages.
+The final record counts evaluations, including calls between plotted
+steps. Read the convergence flags for each method separately.
+
+For the model behind the first example, see Gaussian process regression.
+The Rust API links to the configuration and result types.
+
+# [Installation](https://chemgp.rgoswami.me/installation.html)
+
+Installation
+
+Run from a source checkout
+
+The examples live in the ChemGP workspace. Use a current stable Rust
+toolchain, Cargo and Git. The first build needs access to the dependency
+sources in Cargo.lock. Start in the directory containing that file.
+
+```
+cargo build --release --locked -p chemgp-core
+cargo test --locked -p chemgp-core
+cargo run --release --locked --example mb_minimize
+```
+
+Check that the tests pass and that the example writes
+mb_minimize_comparison.jsonl. Follow the quickstart to interpret the
+last record. This example uses an analytic surface and needs no server.
+
+A lockfile error can mean that Cargo is too old for the checked-in
+format or that the manifest and lockfile describe different revisions.
+Check cargo --version and git status before changing dependencies.
+
+Use the library from another workspace
+
+For a local checkout next to your application, add the following entry
+to its manifest. Adjust the relative path to point at the crate inside
+the ChemGP workspace.
+
+```
+[dependencies]
+chemgp-core = { path = "../ChemGP/crates/chemgp-core" }
+```
+
+Run cargo check from the application. In Rust, import the crate as
+chemgp_core. See the API reference for the function signatures and
+configuration types.
+
+Select the features your example uses
+
+The default build enables none of the optional features.
+
+Feature | What it adds
+io | Extended XYZ and CON structure readers and writers
+rgpot | Communication with a potential server over RPC
+rgpotlocal | In-process evaluation with a local potential
+cli | Command line parsing for the band example
+rgdesc | Descriptor adapter and its coordinate derivatives
+
+For example, the System 100 band uses io,rgpot,cli. To check the
+available options before starting the molecular server, run
+
+```
+pixi run -e rpc cargo run --release --features io,rgpot,cli --example system100_neb -- --help
+```
+
+The repository defines Pixi environments for Linux on x86-64. Use
+rpc for the server and its client, dev for the examples and
+benchmarks, and docs to export the Org sources and build the manual.
+The RPC examples need the Cap’n Proto compiler on the path. See
+Production Minimization for a connection test and the weights file.
+
+# [GP Basics](https://chemgp.rgoswami.me/tutorials/gp_basics.html)
+
+GP Basics
+
+Suppose a potential returns the energy and gradient of three atoms.
+At a single geometry that gives one energy and nine derivatives.
+A Gaussian process (GP) uses them together to predict the energy and
+gradient at a new geometry. A force is the negative energy gradient.
+Check the sign at the interface to the potential before fitting.
+
+Inspect a fit on a plane
+
+Run the analytic example from the repository root. With NumPy and
+Matplotlib installed, the plotting command writes three PDFs to
+scripts/figures/tutorial/output/.
+
+```
+cargo run --release --locked --example mb_gp_quality
+python scripts/plot_gp_quality.py
+```
+
+The example writes mb_gp_quality.jsonl for training points clustered
+near stationary points and mb_gp_scattered.jsonl for dispersed
+points. The figures below use the clustered data. Both files include
+the value of the analytic potential at every grid point.
+
+```
+import json
+from collections import Counter
+from pathlib import Path
+
+for name in ("mb_gp_quality", "mb_gp_scattered"):
+    counts = Counter()
+    with Path(name + ".jsonl").open() as stream:
+        for line in stream:
+            row = json.loads(line)
+            if row["type"] == "grid":
+                counts[row["n_train"]] += 1
+    print(name, sorted(counts.items()))
+```
+
+Each of the four fits covers a 100 by 100 grid. The number of
+prediction points stays fixed as the number of observations grows.
+
+Energy contours fitted with 3, 8, 15 and 30 training points on the same plane.
+
+White circles mark the measured points. Compare the shape of each
+basin as points are added.
+
+Separate uncertainty from error
+
+The posterior variance measures uncertainty under the fitted model.
+To measure prediction error, compare with an independent value of the
+potential. The analytic example makes both quantities available on
+the same grid.
+
+Variance contours for the fifteen-point fit with training points and the largest variance marked.
+
+The downward triangle locates the grid point of maximum variance.
+It need not coincide with the largest prediction error.
+
+Map of the predicted energy minus the analytic energy for the same fifteen points.
+
+A positive error means the model overestimates the energy. Compare
+the signed errors with the locations of the measured points.
+
+Compute a prediction
+
+For N points in D coordinates the observation vector y contains
+N(1+D) entries. With a reference energy, subtract it from the
+energies before fitting and add it back to predicted energies. A
+constant shift leaves the gradients unchanged.
+
+Let K be the training covariance including observation noise and
+diagonal stabilization. Write k_* for the covariance vector between
+a test energy and all observations. For centered targets the predictive
+mean and latent variance are
+
+\[
+\mu_* = k_*^\mathsf{T} K^{-1} y,\qquad
+v_* = k(x_*,x_*) - k_*^\mathsf{T} K^{-1} k_*.
+\]
+
+Solve for the products with a Cholesky factorization. The training
+matrix contains four kinds of entries. For inputs x and y' these
+are k(x,y'), its derivatives with respect to the second and first
+arguments, and its mixed second derivatives. The last block couples
+gradient components. See kernel design for their signs and dimensions.
+
+Choose a representation
+
+For the plane, CartesianSE applies the squared exponential to the
+coordinates themselves,
+
+\[
+k(x,y)=\sigma^2\exp(-\theta^2\|x-y\|^2).
+\]
+
+Here \theta is an inverse length scale. Raising it reduces the
+correlation of points at a fixed nonzero distance. For an isolated
+molecule, MolInvDistSE applies the kernel to inverse distances.
+The constant kernel can represent a common energy offset.
+
+The training procedure fits the log variance and log inverse
+length scales. The prediction stage can use the exact model or random
+Fourier features. With 30 geometries and three atoms the dense
+observation matrix has 300 rows. With 50 atoms and the same number
+of geometries it has 4530. See controlling the cost before increasing
+the training set.
+
+Verify the derivative blocks
+
+With SymPy and NumPy installed, run
+
+```
+python scripts/sympy/t1_cartesian_se_blocks.py
+```
+
+Check that the two first derivatives have opposite signs. With
+r=x-y, the mixed derivative has diagonal entries
+2\theta^2 k (1-2\theta^2 r_i^2). The off-diagonal entries are
+-4\theta^4 r_i r_j k. The Rust implementation uses these blocks
+for energy and gradient observations.
+
+# [Minimization](https://chemgp.rgoswami.me/tutorials/minimization.html)
+
+Minimization
+
+A minimizer proposes coordinates. The potential returns an energy and
+its gradient at that point. The Gaussian process (GP) can make many
+cheap trial steps between such evaluations. A small predicted gradient
+ends a search on the model. Acceptance as a minimum still depends on a
+measurement on the potential.
+
+Follow one outer iteration
+
+Start with measured coordinates, energies and gradients. With no
+training data, gp_minimize evaluates the starting point and tries
+n_initial_perturb random displacements. Check the seed and the
+scale of those displacements when repeating a run.
+
+Fit the kernel. With fps_history enabled the fit can use a
+subset of the observations. Build the prediction model and
+search it with L-BFGS.
+
+Penalize proposals that stray too far from training data. Clip the
+trial point against the trust region before the next measurement.
+Positive lcb_kappa adds a gradient uncertainty term to the inner
+stopping test. It defaults to zero.
+
+Evaluate the potential. A large rise in energy together with a large
+gradient can cause the solver to retain the observation but return
+to its best training point. Check stop_reason in the Rust result.
+Exhausting the budget and meeting the tolerance are distinct exits.
+
+A point on a plane
+
+```
+cargo run --release --locked --example mb_minimize
+```
+
+The quickstart reads the two traces. The initial coordinates are
+(0.4, 0.2). Each solver tests the Euclidean gradient norm against
+1.0. The GP uses CartesianSE with a Euclidean trust radius of 0.3,
+three initial perturbations and a perturbation scale of 0.15.
+
+Muller-Brown energy contours with three local minima and two saddles.
+
+The starting point lies near the minimum at approximately (0.623,
+0.028). A comparison of final energies alone can miss a change of basin.
+
+In the run shown here, the direct gradient descent reached the tolerance
+in 34 evaluations. The GP reached its limit of 50 reported calls. It
+returned an energy of -106.8686 and gp_converged was false.
+
+Direct descent settles near -108 while the model-guided trace includes high-energy trials.
+
+Each marker shows a sampled energy. A high-energy trial can appear
+in the trace even when the solver returns a different point.
+
+Read gp_energy from the summary for the energy at the returned point.
+The last sampled energy is the value at the last recorded trial.
+The solver evaluates the returned point separately. That call is outside
+its reported search counter. If the cost of every evaluation matters,
+count calls at the potential interface.
+
+Relax three atoms
+
+```
+cargo run --release --locked --example leps_minimize
+```
+
+The LEPS potential describes three hydrogen atoms. The GP uses the
+inverse-distance kernel. The direct method uses L-BFGS. Its
+search direction is minus the approximate inverse Hessian applied to
+the energy gradient. The potential already supplies that gradient.
+
+LEPS energy as the two adjacent bond lengths vary in a collinear geometry.
+
+The band example places the reactant at (0.742, 3.0) and the product
+at (3.0, 0.742) in angstroms. Both points and the potential grid
+come from the same calculation.
+
+The two methods start at the same coordinates. Both stop when the
+largest Euclidean force on any one atom falls below 0.01. The
+leps_minimize_comparison.jsonl trace names this value max_fatom.
+
+Method | Reported calls | Final energy | Last maximum force
+GP | 9 | -4.514934 | 0.009885
+Direct L-BFGS | 12 | -4.517837 | 0.007872
+
+Energy of the GP and direct L-BFGS searches from the same LEPS reactant.
+
+The direct run reaches a lower energy in this example. Both traces
+meet the force threshold.
+
+The example reevaluates stored GP coordinates to plot the forces.
+These diagnostics add work outside the reported search. The counts
+also omit fitting time. For a performance comparison check that the
+relaxed geometries agree within your required tolerance, record every
+potential evaluation and measure elapsed time.
+
+Diagnose a stop
+
+For OracleCap, check how much of max_oracle_calls went to the
+initial observations. A zero budget setting leaves this cap off.
+
+For ForceStagnation, inspect the last force values and the distances
+between proposed points. Check the units of the trust radius and the
+scale of the kernel.
+
+For MaxIterations, compare the model steps with the measured
+energies. Repeated rises can indicate poor extrapolation.
+
+For Converged, check the returned geometry and its force. A force
+test alone cannot establish positive curvature in every direction.
+
+See MinimizationConfig and MinimizationResult for the full interface.
+
+# [Molecular Kernels](https://chemgp.rgoswami.me/tutorials/molecular_kernels.html)
+
+Molecular Kernels
+
+First identify which transformations should leave the energy unchanged.
+Rotating or translating an isolated molecule leaves its pair distances
+unchanged. A fixed external field or a surface can make absolute
+orientation or position matter. Include the relevant environment
+in the representation.
+
+Compare the inputs
+
+CartesianSE measures differences between coordinate vectors. This
+is a natural choice for a plane such as the Muller-Brown surface.
+MolInvDistSE uses inverse pair distances. For three moving atoms it
+maps nine Cartesian coordinates to three features. Both kernels
+predict derivatives in the original coordinate system.
+
+For example, take three collinear atoms at 0, 1 and 3. Their pair
+distances are 1, 3 and 2. Translating all three by 4 leaves the feature
+vector (1,1/3,1/2) unchanged. Swapping labels can change the order
+of the features. Keep the correspondence of the atoms fixed.
+
+Follow a derivative
+
+For r_{ij}=\|x_i-x_j\| and f_{ij}=1/r_{ij},
+
+\[
+\frac{\partial f_{ij}}{\partial x_i}
+= -\frac{x_i-x_j}{r_{ij}^3},\qquad
+\frac{\partial f_{ij}}{\partial x_j}
+= \frac{x_i-x_j}{r_{ij}^3}.
+\]
+
+The derivative with respect to any other atom vanishes. The two
+contributions cancel for a uniform translation. A short pair distance
+can produce a large derivative, so check the structure for overlapping
+atoms before training.
+
+Write J_x and J_y for the feature Jacobians at the two geometries.
+The first derivative in coordinates is the transpose of the relevant
+Jacobian applied to the feature derivative. The mixed derivative is
+
+\[
+K_{gg}(x,y)=J_x^{\mathsf T}\,H_{f(x),f(y)}\,J_y .
+\]
+
+The Jacobians generally differ at the two inputs. The
+kernel blocks implement this chain rule.
+
+Assign inverse length scales
+
+For a feature-to-parameter mapping p, the kernel has the form
+
+\[
+k(x,y)=\sigma^2\exp\left(-\sum_j\theta_{p(j)}^2
+    [f_j(x)-f_j(y)]^2\right).
+\]
+
+MolInvDistSE::isotropic shares one inverse length scale.
+MolInvDistSE::from_pair_scheme assigns indices by atom type.
+The pair scheme groups distances that use the same parameter. Raising
+\theta makes the covariance decay faster for a change in that group.
+See fitting the model for the prior on the log parameters.
+
+Read the LEPS comparison
+
+```
+cargo run --release --locked --example leps_kernel_comparison
+```
+
+The two runs start at the same LEPS reactant. Compare the convergence
+messages before reading leps_kernel_comparison.jsonl. Group records
+by kernel, then inspect the energy as a function of oracle_calls.
+The file’s max_fatom field gives the largest three-component force
+norm on a single atom, as in the minimization example.
+
+For example, both runs reported convergence in a run with the
+default settings. The last row of each trace gave
+
+Kernel | Reported calls | Energy | Maximum force
+MolInvDistSE | 9 | -4.514934 | 0.009885
+CartesianSE | 23 | -4.516108 | 0.007584
+
+The trace numbers the stored geometries from one in oracle_calls.
+For these runs the last index agrees with the search count printed
+to the terminal. The solver evaluates the returned geometry again.
+The example also reevaluates the stored geometries to write the force
+column. Include those evaluations when measuring the total cost.
+
+Both runs use a force tolerance of 0.01. The inverse-distance run
+allows 50 calls and uses the EMD trust metric. The Cartesian run
+allows 80 and uses Euclidean distance. The example compares these
+two configurations. The effect of the kernel alone would require
+the same budget and trust metric.
+
+Verify the chain rule
+
+With SymPy and NumPy installed, run
+
+```
+python scripts/sympy/t3_invdist_jacobian.py
+```
+
+The script compares direct differentiation with the Jacobian product
+on a three-atom example.
+
+# [Fitting the kernel on LEPS](https://chemgp.rgoswami.me/tutorials/hyperparameter_training.html)
+
+Fitting the kernel on LEPS
+
+A length scale controls how far one energy and gradient measurement
+influences nearby predictions. ChemGP stores its reciprocal \theta.
+Larger \theta makes a given difference between features matter more.
+This example varies one shared \theta and the signal variance
+\sigma^2 while keeping the observation noise fixed.
+
+Inspect a fit
+
+From the workspace root run
+
+```
+cargo run --release --locked --example leps_nll_landscape
+```
+
+The example samples ten geometries between the reactant and product.
+Five more displace the middle atom near the midpoint. Each geometry
+contributes one energy and nine derivatives, giving 150 observations.
+The example centers the energies and divides both the centered
+energies and the gradients by the sample standard deviation of the
+energies.
+
+Scaled conjugate gradients (SCG) fit the kernel with a budget of
+200 iterations. The program then samples a 50 by 50 grid in log
+coordinates near the fitted point. It writes only finite objective
+values to leps_nll_landscape.jsonl, followed by a record of the fit.
+Read the result with Python 3.
+
+```
+import json
+from math import exp, isfinite
+from pathlib import Path
+
+path = Path("leps_nll_landscape.jsonl")
+with path.open() as stream:
+    rows = [json.loads(line) for line in stream]
+fit = rows.pop()
+assert fit["type"] == "scg_optimum"
+assert 0 < len(rows) <= 50 * 50
+assert all(isfinite(r["nll"]) and isfinite(r["grad_norm"]) for r in rows)
+best = min(rows, key=lambda r: r["nll"])
+print("finite grid points", len(rows))
+print("signal variance", exp(fit["log_sigma2"]))
+print("length scale", exp(-fit["log_theta"]))
+print("grid minimum minus fit", best["nll"] - fit["fit_nll"])
+print("gradient norm at fit", fit["fit_grad_norm"])
+```
+
+For example, one run gave the following values, rounded to six
+places. The fitted signal variance and length scale are in the
+original parameterization.
+
+```
+finite grid points 1750
+signal variance 0.583639
+length scale 0.330237
+grid minimum minus fit 0.585098
+gradient norm at fit 0.132303
+```
+
+A positive difference means that the fit achieved a lower objective
+than any sampled grid point. A negative one identifies a sampled
+point worth investigating. The fit need not coincide with a node.
+The gradient here is with respect to the two log parameters. The
+force on an atom is the negative derivative of its energy with
+respect to its position. The nonzero gradient at the fit also shows
+why a lower value than the grid minimum alone cannot establish
+stationarity.
+
+Reconstruct the objective
+
+Write w=(\log\sigma^2,\log\theta) and let K be the covariance
+matrix of the M observations including noise and diagonal jitter.
+With targets y, the negative log marginal likelihood is
+
+\[
+L(w)=\tfrac12 y^{\mathsf T}K^{-1}y+
+\tfrac12\log |K|+\tfrac M2\log(2\pi).
+\]
+
+The program adds a prior penalty and a barrier to this quantity.
+The nll column includes both additions. When comparing the fit and
+the grid, keep the starting kernel as well as the training data fixed.
+Calling training_prior on the fitted kernel would recenter the prior.
+
+For the Gaussian prior, training_prior returns the initial log
+parameters w^{(0)} and their variances v. The contribution is
+
+\[
+P(w)=\tfrac12\sum_j(w_j-w^{(0)}_j)^2/v_j.
+\]
+
+The log signal variance has prior variance 1. In this isotropic
+example the log inverse length scale has prior variance 1/6.
+For an explicit feature map with m features assigned to a scale,
+the variance is 0.5\,\mathrm{clamp}(m/3,0.3,1). A positive
+prior_dof selects a Student distribution on the signal standard
+deviation in place of the Gaussian term for w_0.
+
+For N geometries the barrier is
+
+\[
+B(w)=-\min(10^{-4}+10^{-3}N,0.5)\log(\log 2-w_0).
+\]
+
+Points with \sigma^2\geq2 are infeasible. A failed Cholesky
+factorization can also remove a grid point. Treat missing values as
+missing when drawing contours. Filling them with zero can introduce
+a spurious minimum.
+
+Check the gradient
+
+With SymPy and NumPy installed, run
+
+```
+python scripts/sympy/t4_nll_gradient.py
+```
+
+The script compares the derivative with a finite difference. For
+the likelihood term the trace formula uses \alpha=K^{-1}y and
+
+\[
+\partial_j L=\tfrac12\mathrm{tr}
+\left[(K^{-1}-\alpha\alpha^{\mathsf T})\,\partial_j K\right].
+\]
+
+Add the prior and barrier derivatives when comparing against the
+full objective. See the covariance blocks for the kernel derivatives
+and the feature comparison for a test on held-out geometries.
+
+# [Choosing a training subset and a feature count](https://chemgp.rgoswami.me/tutorials/scalability.html)
+
+Choosing a training subset and a feature count
+
+Measure the time spent fitting the kernel separately from the time
+spent making predictions. A smaller set of geometries changes the fit.
+Random Fourier features (RFF) change how the fitted kernel enters a
+prediction. You can test either choice on its own.
+
+Compare predictions at fixed geometries
+
+Run the example from the workspace root.
+
+```
+cargo run --locked --release --example leps_rff_quality
+```
+
+The example displaces the middle atom of a linear three-atom system.
+It fits the inverse-distance kernel to 20 geometries, then predicts
+energies and gradients at 50 axial displacements. Each prediction uses
+the same fitted hyperparameters. The random feature seed is 42.
+
+Read leps_rff_quality.jsonl one record at a time. The first record
+gives the errors of the exact Gaussian process (GP) against the LEPS
+surface. The remaining 11 records each give two comparisons.
+
+The fields ending in _vs_true measure error against the analytic
+surface. Use them to judge the predictions.
+
+The fields ending in _vs_gp measure disagreement with the exact GP.
+Use them to isolate the effect of the feature approximation.
+
+The energy mean absolute error (MAE) averages 50 absolute differences.
+The gradient MAE averages all nine components at all 50 geometries.
+These are selected rows from a run of the example, rounded to four
+significant figures.
+
+Predictor | Energy MAE against LEPS | Gradient MAE against LEPS | Energy MAE against GP
+Exact GP | 9.494e-6 | 4.848e-4 | 0
+50 terms | 1.631e-5 | 7.994e-4 | 1.289e-5
+75 terms | 5.088e-6 | 3.750e-4 | 6.402e-6
+200 terms | 1.243e-5 | 6.189e-4 | 6.045e-6
+500 terms | 8.510e-6 | 4.703e-4 | 3.542e-6
+
+Energy and gradient errors drop sharply at small feature counts and fluctuate around the exact GP errors thereafter.
+
+The solid curves compare each approximation with LEPS. The dashed
+curves compare it with the exact GP. Each dotted line marks the
+error of the exact GP against LEPS.
+
+At 75 terms the approximate predictor happens to be closer to LEPS
+than the exact GP on these displacements. This ordering reverses at
+200 terms. Repeat the comparison on geometries along your own path.
+A small component average can hide a large force on one atom. For a
+minimization, also check the largest per-atom force and the final
+stopping condition against the original potential.
+
+Reduce the cost of fitting
+
+With N geometries and D coordinates, energies and their gradients
+give M=N(1+D) observations. A dense covariance matrix stores M^2
+entries. Its Cholesky factorization costs order M^3 at each trial
+set of kernel parameters.
+
+In MinimizationConfig, set fps_history to limit the number of
+geometries in the fit. Zero uses all retained geometries. With a
+positive limit smaller than the history, select_optim_subset keeps
+up to fps_latest_points recent geometries. Farthest point sampling
+(FPS) fills the remaining places. Each step selects the candidate
+whose distance to its nearest selected point is largest. The
+minimizer uses the configured trust metric for these distances.
+
+For 50 geometries with nine coordinates, a limit of 15 reduces the
+factorization from 500 rows to 150. The minimizer still builds its
+predictor on all retained geometries. The separate
+max_training_points setting controls pruning of that history.
+Inspect the band settings separately for an elastic band, where
+max_gp_points limits the data used in fitting.
+
+Count the columns in the approximation
+
+With rff_features set to zero, the predictor uses the exact GP.
+For R>0 random terms, each term has the form
+
+\[
+z_j(x)=\sigma\sqrt{2/R}\cos(w_j^{\mathsf T}\phi(x)+b_j).
+\]
+
+Here \phi contains Cartesian coordinates or inverse distances.
+The phase is uniform on [0,2\pi) and the frequency along feature
+i has mean zero and variance 2\theta_i^2. Differentiating through
+\phi gives the gradient rows. One extra column represents the
+constant kernel. Its derivatives vanish.
+
+For a design matrix Z with M rows and R+1 columns and diagonal
+noise precision P, the system for the weights is
+
+\[
+(I+Z^{\mathsf T}PZ)\alpha=Z^{\mathsf T}Py.
+\]
+
+The identity term permits fewer columns than observations. At 50
+terms the example has 51 columns and 200 rows. A mean prediction
+takes a dot product once the features are known. Variance estimates
+also require triangular solves. Include these solves when timing a
+search that uses uncertainty.
+
+The derivation and numerical checks use SymPy and NumPy.
+
+```
+python scripts/sympy/t5_rff_expectation.py
+```
+
+# [Dimer Method](https://chemgp.rgoswami.me/tutorials/dimer_method.html)
+
+Dimer Method
+
+Start with a structure near a barrier and a direction in which to
+look for the saddle. With two relaxed endpoints and no initial
+direction, the band calculation offers another starting point.
+A tangent near the top of the band can provide a trial orientation.
+
+Rotate and translate the dimer
+
+The dimer samples the gradient at a midpoint and a nearby point a
+distance \Delta R along a unit vector \hat{\mathbf n}. The
+directional curvature estimate is
+
+\[
+C \approx \frac{(\mathbf G_1 - \mathbf G_0)\cdot\hat{\mathbf n}}{\Delta R}.
+\]
+
+Rotation seeks a direction of lower curvature. At negative curvature
+the translation step reverses the component of the physical force
+along the dimer direction. If \mathbf G_0 is the energy gradient,
+the resulting force is
+
+\[
+\mathbf F_{\rm trans} = -\mathbf G_0 +
+  2(\mathbf G_0\cdot\hat{\mathbf n})\hat{\mathbf n}.
+\]
+
+That step climbs along the selected direction and relaxes across it.
+At positive curvature the search still has to reach a region of
+negative curvature. A poor orientation can miss that region. Removing
+a common translation from the atomic displacements removes three
+degrees of freedom in three dimensions. Rotations require a separate
+projection.
+
+Compare three searches
+
+```
+cargo run --release --locked --example leps_dimer
+```
+
+The example displaces the known LEPS saddle by 0.05 along a normalized
+direction. It uses a separation of 0.005 and a force threshold of 0.1.
+Both GP searches take the supplied orientation and set max_rot_iter
+to zero. This tests translation from a favorable starting point.
+A search with an unknown orientation also has to locate a suitable
+direction.
+
+Read leps_dimer_comparison.jsonl. Each method has its own step
+counter. In one run the last records and summary gave
+
+Method | Reported calls | Last force measure | Converged
+Standard dimer | 10 | 0.06152 | yes
+GP-Dimer | 8 | 0.09694 | yes
+OTGPD | 8 | 0.08504 | yes
+
+Three LEPS dimer traces finish below 0.1 at eight or ten reported calls.
+
+The horizontal axis counts potential evaluations reported by each
+method. The vertical axis shows its own force measure.
+
+Interpret the stopping condition
+
+standard_dimer uses the projected translational force norm and
+checks for negative curvature. The run above reported curvature
+-15.494.
+
+gp_dimer takes inner steps on a fitted surface. It tests the
+translational force norm at a midpoint evaluated on the potential
+and the sign of the most recent GP curvature.
+
+OTGPD uses the largest absolute gradient component for its outer
+force test. A threshold on this component can be met while the
+Euclidean norm still exceeds the same number.
+
+A first-order saddle has one negative Hessian eigenvalue in the
+physical subspace. Check that index independently before treating a
+candidate as a transition state. Relax short displacements on both
+sides of the mode and identify the minima they reach.
+
+Set the controls
+
+The DimerConfig defaults differ from the LEPS example. In particular,
+t_force_true is 0.001 by default. The example changes it to 0.1.
+t_force_gp is the threshold on the model and defaults to 0.01.
+Use max_outer_iter for rounds of fitting and evaluation,
+max_inner_iter for model steps and max_rot_iter for rotation.
+The separation is a separate argument to the dimer routines.
+
+If the sign of the curvature changes with very small adjustments to
+the separation, compare gradients on the potential itself. Subtracting
+nearly equal gradients can make the estimate sensitive to numerical
+error. See the molecular saddle search for preparing a displacement.
+
+# [Nudged Elastic Band](https://chemgp.rgoswami.me/tutorials/neb_method.html)
+
+Nudged Elastic Band
+
+Given a reactant and a product, a nudged elastic band (NEB) relaxes
+a sequence of intermediate structures called images. Start with both
+endpoints relaxed, in the same coordinate frame, with the atoms in
+the same order. Check the trial path for close contacts before spending
+calls on it.
+
+Reproduce the LEPS band
+
+```
+cargo run --release --locked --example leps_neb
+```
+
+This example uses seven moving images and two fixed endpoints. All
+three runs use a maximum force tolerance of 0.15 with the climbing
+image disabled. The standard band allows 120 iterations. The two GP
+runs allow 40 inner iterations per model and use different outer
+limits. All-image evaluation (AIE) allows 12 outer iterations with
+200 random Fourier features. One-image evaluation (OIE) allows 20 with
+400 features.
+
+Read leps_neb_comparison.jsonl in one pass. Its summary comes
+between the force histories and the records for the contour plot.
+The last line describes an endpoint.
+
+```
+import json
+from pathlib import Path
+
+last = {}
+with Path("leps_neb_comparison.jsonl").open() as stream:
+    for line in stream:
+        row = json.loads(line)
+        if row.get("summary"):
+            summary = row
+            break
+        last[row["method"]] = row["max_force"]
+    else:
+        raise ValueError("No band summary found")
+for key, name in [("neb", "classical"), ("aie", summary["variant"] + "_aie"),
+                  ("oie", summary["variant"] + "_oie")]:
+    print(name, summary[key + "_calls"], round(last[name], 5),
+          summary[key + "_converged"])
+```
+
+One run with the default potential gave
+
+```
+classical 142 0.13828 True
+chemgp_aie 93 0.76388 False
+chemgp_oie 29 1.96089 False
+```
+
+Only the standard band met its tolerance. The OIE run made the fewest
+reported evaluations and stopped with the largest residual force.
+These results cannot establish a speedup at equal accuracy.
+
+The standard band drops below 0.15. Both GP bands end above the dashed threshold.
+
+The dashed line marks the target force. A trace ends at the last
+recorded force. Use the summary for the total evaluation count.
+
+The neb_path records describe the last OIE path. Check path_method
+and oie_converged before using it. Only a converged OIE run writes a
+saddle candidate. The highest interior image still needs refinement
+and a curvature check. See the dimer tutorial.
+
+Relax the images
+
+For each interior image the tangent follows the band. Resolve the
+physical force into parts parallel and perpendicular to that tangent.
+The perpendicular force moves the image toward a minimum energy path.
+A spring force along the tangent controls the spacing. With a constant
+spring and a unit tangent \hat{\tau}_i, the band force is
+
+\[
+\mathbf F_i^{\rm NEB}=\mathbf F_i-
+(\mathbf F_i\cdot\hat{\tau}_i)\hat{\tau}_i+
+k\left(\|\mathbf x_{i+1}-\mathbf x_i\|-
+\|\mathbf x_i-\mathbf x_{i-1}\|\right)\hat{\tau}_i.
+\]
+
+A climbing image omits the spring and reverses the component of the
+physical force along the tangent. Use it to refine a high-energy region
+once neighboring images give a reliable direction. A coarse path may
+miss an intermediate basin or pass through the wrong saddle.
+
+Linear interpolation is the default. The idpp and sidpp
+initializers use pair distances to construct the starting path.
+Inspect the bond lengths and atomic correspondence under any
+initializer.
+
+Choose where to evaluate the potential
+
+Standard NEB evaluates each moving image on the potential. GP methods
+can relax the images between evaluations on a fitted model. AIE
+refreshes the images together. OIE normally selects an image to
+evaluate and keeps the other observations. A climbing image or a
+request for neighboring evaluations can increase that count.
+
+With the default Ucb acquisition, the score combines an image force
+measure and a term for uncertainty across the band,
+
+\[
+s_i = F_i + \kappa \sigma_i^\perp .
+\]
+
+For Cartesian atomic coordinates, F_i is the largest atomic force
+norm on that image. The uncertainty term uses the diagonal gradient
+variances and the path tangent. lcb_kappa controls its weight.
+An image that stopped the inner search by leaving the allowed region
+can take priority over this score. The trust region limits how far
+the fitted model can guide a step.
+
+Match the controls to the calculation
+
+NEBConfig field | Default | Meaning
+images | 5 | Number of moving images
+springconstant | 5.0 | Spring constant for uniform spacing
+convtol | 0.05 | Target force
+climbingimage | true | Enable refinement of a high-energy image
+maxiter | 1000 | Relaxation iteration limit
+maxouteriter | 50 | GP outer iteration limit
+maxgppoints | 0 | No positive cutoff for the training subset
+rfffeatures | 0 | Use exact GP prediction
+lcbkappa | 2.0 | Uncertainty weight for image selection
+
+See NEBConfig for all fields, subset and feature selection for
+the cost of fitting, and the molecular example for a complete
+trajectory from a different system.
+
+# [OTGPD](https://chemgp.rgoswami.me/tutorials/otgpd.html)
+
+OTGPD
+
+The Optimal Transport GP Dimer uses the latest gradient on the
+potential to decide how far to relax the dimer on its Gaussian process.
+Run the three-way dimer comparison first. The otgpd rows show the
+force measure and reported calls after each recorded outer step.
+
+Decide when to leave the GP
+
+Write g for the largest absolute component of the last measured
+gradient. With a positive divisor_t_dimer_gp, the inner threshold is
+
+\[
+T_{\rm GP}=\max\left(\frac{g}{\mathrm{divisor}},
+                     0.1\,T_{\rm dimer}\right).
+\]
+
+With a nonpositive divisor the threshold stays at the second term.
+The default divisor is 10. In the LEPS example t_dimer is 0.1.
+A measured component of 0.4 therefore sets an inner threshold of 0.04.
+When the component falls to 0.08, the floor gives 0.01.
+
+The inner test uses the largest absolute component of the predicted
+gradient. Positive lcb_kappa also adds a term for uncertainty
+perpendicular to the dimer direction. Passing the inner test ends the
+model relaxation. The outer convergence test still requires a measured
+gradient with every absolute component below t_dimer.
+
+Read the history
+
+By default unc_convergence is zero. A positive value allows a step
+with small perpendicular uncertainty to use a prediction and skip an
+evaluation. At such a step the history can contain predicted values in
+e_true and f_true. Check the change in oracle_calls and the
+recorded sigma_perp before treating a point as a new measurement.
+
+The outer force test alone does not establish negative curvature. Inspect
+the recorded curvature when available and verify the candidate on the
+potential. A missing estimate can occur when the second dimer image
+was not evaluated.
+
+Watch the fit
+
+Hyperparameter oscillation detection (HOD) tracks changes in the
+logarithms of fitted kernel parameters. A sign reversal between two
+successive changes counts as a flip. Changes with magnitude at most
+10^{-10} do not enter the ratio.
+
+The defaults use a window of five changes. When the fraction of flips
+exceeds 0.8, the method increases the farthest point sampling subset
+by two points up to 30. The LEPS example starts at 30, so there is
+no room for growth in that run. See subset selection for how the
+training subset differs from the observations used for prediction.
+
+Compare the defaults with the example
+
+OTGPDConfig field | Default | LEPS run
+tdimer | 0.01 | 0.1
+dimersep | 0.01 | 0.005
+maxouteriter | 50 | 30
+maxinneriter | 10000 | 5
+fpshistory | 10 | 30
+trustradius | 0.5 | 0.03
+evalimage1 | false | true
+
+The configuration reference lists the other fields. Keep the starting
+direction, separation, gradient measure and curvature check with a
+reported result.
+
+# [Constant Kernel](https://chemgp.rgoswami.me/tutorials/constant_kernel.html)
+
+Constant Kernel
+
+A uniform change of the energy zero leaves the gradient unchanged.
+A constant kernel models a shared uncertain offset across all
+geometries. Write the total covariance as
+
+\[
+k(x,y)=k_{\rm SE}(x,y)+c,\qquad c=\sigma_c^2\geq0.
+\]
+
+The extra covariance persists even when the squared exponential term
+is small. Subtracting a fixed reference energy from the observations
+is a separate operation.
+
+Check the covariance blocks
+
+For two measured energies, the offset contributes the matrix
+
+\[
+c\begin{pmatrix}1 & 1\\1 & 1\end{pmatrix}.
+\]
+
+This is a shared offset. Independent observation noise would add to
+the diagonal alone. With N energies the contribution is the rank-one
+matrix c\,\mathbf{1}\mathbf{1}^{\mathsf T} for positive c.
+
+All first and mixed coordinate derivatives of the added term vanish.
+It adds nothing directly to the energy-gradient or gradient-gradient
+blocks. Changing the energy block can still change the fitted weights
+and thus the predicted gradient.
+
+Use random Fourier features
+
+Append one constant component \sqrt{c} to the feature vector. The
+dot product gains c and the new row of the feature Jacobian is zero.
+The linear model needs one extra coefficient when this component is
+active. See the feature comparison for how to test errors in both
+energy and gradient.
+
+Set the variance
+
+const_sigma2 defaults to zero. For a minimization configuration, the
+following fragment supplies a fixed variance.
+
+```
+use chemgp_core::minimize::MinimizationConfig;
+
+let config = MinimizationConfig {
+    const_sigma2: 1.0,
+    ..MinimizationConfig::default()
+};
+assert_eq!(config.const_sigma2, 1.0);
+```
+
+Minimization and band prediction take the configured variance. In the
+GP dimer and OTGPD fits, a positive setting enables a data-dependent
+value. For the mean m of the shifted training energies, these fits
+use \max(1,m^2). Inspect the shifted targets before comparing runs.
+
+Keep the coordinates and force tolerance fixed when testing this
+choice. Compare gradients at held-out points as well as the result
+of the search. A useful energy offset need not improve the force test.
+
+Check the algebra
+
+With SymPy and NumPy installed, run
+
+```
+python scripts/sympy/t8_constant_kernel.py
+```
+
+The script checks the derivatives of the constant and the added
+feature. It also prints an approximation error for a finite feature
+sample. The constant contribution is exact even when the approximation
+to the squared exponential term has nonzero error.
+
+# [Production Minimization](https://chemgp.rgoswami.me/tutorials/production_minimize.html)
+
+Production Minimization
+
+How many energy and force evaluations does it take to relax the nine
+atoms in System 100? Compare GP minimization and direct L-BFGS at a
+maximum force of 0.01 eV/Angstrom per atom. Both methods start from
+the same C2H4N2O coordinates in petmad_minimize.rs.
+
+Read a recorded run
+
+Download the minimization trace (JSON Lines)
+
+The last record gives the tolerance and the evaluation count for each
+method. In the iteration records, max_fatom is the largest norm of an
+individual atom’s force. Read the last row of each method to check that
+it crossed the threshold. The energy alone cannot tell you that.
+
+Method | Calls | Final energy (eV) | Max force (eV/Angstrom)
+GP minimize | 14 | -56.585903 | 0.00509
+Direct L-BFGS | 45 | -56.585899 | 0.00465
+
+Both curves end below 0.01 eV per Angstrom, at calls 14 and 45.
+
+System 100, archived run. Each marker is one recorded evaluation.
+The dashed line is the force threshold in the file.
+
+To redraw the figure from the repository root, use the archived data.
+This path needs Python and Matplotlib. It makes no RPC calls.
+
+```
+pixi run -e rpc python scripts/plot_rpc_results.py --archive --only minimize
+```
+
+Look for system100_minimize_convergence.pdf in
+scripts/figures/tutorial/output/. Compare elapsed times separately
+when deciding whether the calls saved justify the cost of fitting the GP.
+
+Check the connection
+
+For a new run, use two terminals at the repository root. First test a
+Lennard-Jones calculation on two argon atoms. Start the server in the
+first terminal and leave it running.
+
+```
+pixi run -e rpc serve-lj
+```
+
+In the second terminal, run the client.
+
+```
+pixi run -e rpc rpc-smoke
+```
+
+Look for RPC smoke test PASSED. If the connection fails, check that
+the server is listening on localhost, port 12345. The clients read
+RGPOT_HOST and RGPOT_PORT when set. Stop the test server with
+Ctrl-C before reusing that port.
+
+In a batch job, run the same check with one command. The wrapper
+starts the server on 127.0.0.1, waits up to two minutes for the
+listener, runs the client and stops the server on exit. Free port
+12345 first. A process already listening there could be serving a
+different potential.
+
+```
+pixi run -e rpc python scripts/with_eon.py lj cargo run --locked --release --features rgpot --example rpc_smoke_test
+```
+
+The test checks that the energy and all six gradient components are
+finite. The norm of the sum of the two forces must be below 1e-10.
+
+Run the molecular calculation
+
+Use an eOn client built with serve mode and the potential specified in
+config/eon_serve_petmad.ini. Supply the exported weights at the
+relative path in model_path before starting the server. The
+documentation workflow includes the export command. The server reads
+this file at startup. Check the working directory and file permissions
+if loading fails.
+
+```
+pixi run -e rpc serve-petmad
+```
+
+Once the server is listening, run both methods in the second terminal.
+Save any previous output first. The example rewrites its trace.
+
+```
+pixi run -e rpc cargo run --release --features rgpot --example petmad_minimize
+tail -n 1 petmad_minimize_comparison.jsonl
+pixi run -e rpc python scripts/plot_rpc_results.py --only minimize
+```
+
+Check gp_converged, direct_max_fatom and the last force of each
+method. The GP has a budget of 30 calls. A run that exhausts that
+budget with a large residual needs inspection. Record the potential,
+its weights, and the input revision alongside the trace when comparing
+your run with the archive.
+
+The GP uses inverse interatomic distances and a constant covariance
+term of 1.0. Its trust region compares distance distributions with
+Earth mover’s distance. A rigid rotation can change every Cartesian
+coordinate while leaving those distances unchanged.
+
+Keep the molecular server running for the band calculation or the
+dimer search. Stop it with Ctrl-C when you finish.
+
+# [Production Saddle Search](https://chemgp.rgoswami.me/tutorials/production_saddle.html)
+
+Production Saddle Search
+
+A dimer search needs a starting geometry and an orientation. Try the
+supplied eight-atom C3H5 example first. Then use a geometry and a
+displacement from the same band to refine a candidate saddle.
+
+Compare three searches on one input
+
+Start the molecular server following Production Minimization.
+From the repository root in a second terminal, run
+
+```
+pixi run -e rpc cargo run --release --features io,rgpot --example hcn_dimer -- --method all
+tail -n 1 hcn_dimer_comparison.jsonl
+```
+
+Despite its name, hcn_dimer reads data/d000/pos.con and
+data/d000/displacement.con. Check that the program reports eight
+atoms. It subtracts the first set of coordinates from the second and
+normalizes the resulting vector. A displacement file contains the
+displaced geometry, including the starting coordinates.
+
+The three methods share a separation of 0.01 Angstrom and a force
+threshold of 0.01 eV/Angstrom. Standard dimer has a budget of 50
+oracle calls. GP-Dimer and OTGPD each allow 30 outer iterations. The
+two GP methods have rotation disabled in this example, so inspect the
+initial orientation before interpreting the result.
+
+Read the terminal summary for each method. It gives the number of
+calls, the final force, the curvature, the convergence flag and the
+reason for stopping. The last line of the trace belongs to just one
+method. Group rows by method and plot force against oracle_calls
+to compare progress. The separate reference line in the terminal
+describes a different calculation.
+
+Start from your own band
+
+Select an interior peak from the NEB path. Save that
+configuration as peak.con.
+
+Estimate the tangent from the neighbouring images. Check the cell,
+atom order and periodic wrapping across all three geometries.
+
+Add a small nonzero displacement along the normalized tangent to
+the peak coordinates. Save the result as displaced.con in the
+same atom order.
+
+Use rpc_dimer to pass those two files explicitly. Its defaults
+point to the bundled C3H5 pair.
+
+```
+pixi run -e rpc cargo run --release --features io,rgpot --example rpc_dimer -- \
+  --pos peak.con --disp displaced.con --method all
+tail -n 1 rpc_dimer.jsonl
+```
+
+This second program uses 0.1 eV/Angstrom and defaults to 50 calls.
+Keep its results separate from the first comparison. A zero
+displacement means the two input geometries coincide to numerical
+precision. Check that the displacement survived writing the file.
+
+A small force with positive curvature warrants a check of the
+orientation. For a first-order saddle, verify one unstable vibrational
+mode and follow both signs of that mode toward the intended minima.
+
+# [Production NEB](https://chemgp.rgoswami.me/tutorials/production_neb.html)
+
+Production NEB
+
+Follow the cycloaddition of N2O and C2H4 on a band with two endpoints
+and ten intermediate images. The example compares standard nudged
+elastic band (NEB) with two ways to update a Gaussian process. AIE
+evaluates all intermediate images at an update. OIE selects one.
+
+Read the force trace
+
+Download the band trace (JSON Lines)
+
+The archived run uses a climbing image force threshold of
+0.5 eV/Angstrom. Compare the final ci_force for each method with
+conv_tol in the summary. The separate max_force field reports the
+largest force across the band. Both columns below are in eV/Angstrom.
+
+Method | Calls | Climbing image | Maximum | Peak above reactant (eV)
+NEB | 102 | 0.445 | 2.151 | 0.936
+GP-NEB AIE | 42 | 0.274 | 0.886 | 0.929
+GP-NEB OIE | 44 | 0.346 | 0.907 | 0.927
+
+AIE crosses the climbing image threshold at 42 calls and OIE at 44. The three profiles peak near 0.93 eV.
+
+System 100, archived run. The left panel shows each climbing image
+force and the recorded threshold. Each profile on the right uses
+its own reactant energy as zero.
+
+All three climbing images pass the criterion. All three maximum forces
+exceed it. Check the remaining images before using this band as a
+relaxed path. AIE needed two fewer calls than OIE here. The number of
+outer iterations also matters when comparing acquisition strategies.
+
+Reproduce each peak by grouping the path_energy records by method,
+sorting by image and subtracting the first energy from the maximum.
+To redraw both panels from the repository root without a server, run
+
+```
+pixi run -e rpc python scripts/plot_rpc_results.py --archive --only neb
+```
+
+Run a new band
+
+Start the molecular server as in Production Minimization.
+In a second terminal at the repository root, run
+
+```
+pixi run -e rpc cargo run --release --features io,rgpot,cli --example system100_neb -- --method all
+tail -n 1 system100_neb_comparison.jsonl
+pixi run -e rpc python scripts/plot_rpc_results.py --only neb
+```
+
+The program reads reactant_minimized.con and product_minimized.con
+under data/system100/, then refines the endpoints at 0.05 eV/Angstrom.
+SIDPP initializes the path from interatomic distances. The band uses
+energy-weighted springs and a climbing image.
+
+The all comparison runs neb, aie and oie-enhanced. The enhanced
+variant defaults to --acquisition ucb. Use --method oie separately
+for the variance-based baseline. Save the existing outputs before each
+run. The baseline and enhanced calculations use the same output suffix.
+
+Inspect the path
+
+Check the convergence flags in the summary and the stop reason in the
+terminal. Compare the final forces with the requested tolerance. Each
+method also writes three files. For AIE they are
+
+system100_neb_path_aie.con contains the ordered geometries.
+
+system100_neb_aie.dat gives the path profile.
+
+system100_neb_sp_aie.con holds the highest-energy image.
+
+Inspect the path for atom crossings and discontinuous changes in
+bond lengths. If the force criterion passes but the geometry looks
+wrong, check atom ordering and endpoint relaxation first. Keep the
+potential and the number of images fixed while diagnosing the issue.
+
+For a saddle search, take an interior peak and use its two neighbours
+to estimate a tangent. The single peak file contains no direction.
+
+# [Following a calculation through the crate](https://chemgp.rgoswami.me/reference/architecture.html)
+
+Following a calculation through the crate
+
+The workspace builds crates/chemgp-core. The files in examples/
+choose the system, the energy function and the stopping criteria.
+The modules in src/ implement the optimizers. A useful starting
+point is examples/mb_minimize.rs together with the quickstart.
+Follow one proposed step from the measured geometry to the next call
+to the potential.
+
+Supply the energy and its derivative
+
+The minimizer takes a function that accepts a flat coordinate slice
+and returns an energy and the gradient in the same coordinate order.
+For an analytic surface see potentials.rs. With the rgpot feature,
+RpcOracle::evaluate in oracle.rs negates the forces returned by
+the server. Its result already contains the gradient. Negating it a
+second time reverses a downhill direction.
+
+For a new potential, check one component at a nonstationary geometry.
+Compare the reported gradient with the centered difference of the
+energies at x+h e_i and x-h e_i, divided by 2h. Repeat with a
+smaller step to check the effect of truncation and roundoff. Keep the
+length and energy units consistent throughout.
+
+Trace a minimization step
+
+gp:sub:`minimize<../rustdoc/chemgp_core/minimize/fn.gp_minimize.html>`_ collects measured geometries, energies and gradients in
+TrainingData. Column i holds the coordinates of geometry i.
+The joint target vector groups the energies first, then the gradient
+components of each geometry.
+
+sampling.rs selects the fit subset when the history limit applies.
+prior_mean.rs evaluates the chosen prior mean. Its value and
+derivatives enter the residuals. See the subset comparison.
+
+train.rs calls scg.rs on the objective in nll.rs. The first
+fit can start from the data ranges. Later fits can reuse the last
+kernel. Inspect training:sub:`prior<../rustdoc/chemgp_core/train/fn.training_prior.html>`_ before reproducing a fit.
+
+predict.rs builds a PredModel on the retained observations. Its
+Gp variant stores a cached exact model. Its Rff variant stores a
+random feature model. Both return the energy component first and
+the gradient components after it. Check the reference energy before
+comparing predictions to absolute energies.
+
+The inner search proposes a step using predictions. The
+trust checks limit how far it can extrapolate. The outer loop
+calls the potential, tests the measured gradient and updates the
+training set when it accepts the point.
+
+Keep three counts separate. Predictions use the model. The result
+reports oracle_calls for the search. The final energy and gradient
+come from a separate evaluation at x_final that the minimizer leaves
+out of that count. An example can also evaluate the potential to plot
+a trace. To measure the total cost, count calls at the potential.
+
+Compare the other outer loops
+
+Input | Module and entry point | What to inspect
+Structure and direction | dimer::gp_dimer | Rotation, projected force and curvature
+Structure and direction | otgpd::otgpd | Direction updates and measured force
+Initial band | neb::gp_neb_aie | Forces on the evaluated images
+Initial band | neb_oie::gp_neb_oie | Which image is measured and when the band is checked
+
+The two band methods share NEBConfig and the path operations in
+neb_path.rs. In the one-image method the acquisition strategy
+matters. For instance, AcquisitionStrategy::Ucb ranks candidates by
+the image force norm plus lcb_kappa times an estimate of gradient
+uncertainty normal to the path. Maximizing this score can send the
+next evaluation to a less certain image. Other strategies use
+different scores. The band example shows why a count of evaluations
+alone cannot establish which path has converged.
+
+Read the stopping condition
+
+Inspect converged and stop:sub:`reason<../rustdoc/chemgp_core/enum.StopReason.html>`_ together with the measured force.
+
+Reason | Interpretation
+Converged | The method met its stopping criterion.
+MaxIterations | The iteration budget ran out.
+OracleCap | The evaluation budget stopped the search.
+ForceStagnation | The force measure stopped changing sufficiently.
+UserCallback | A callback requested termination.
+
+For a saddle, inspect curvature as well. For a band, check which
+images have measured energies and what criterion the climbing image
+used. The API reference links the result and configuration types.
+The kernel reference gives a small derivative check independent of
+any optimizer.
+
+# [Kernel design](https://chemgp.rgoswami.me/reference/kernel_design.html)
+
+Kernel design
+
+Use Kernel to pass either a Cartesian or an inverse-distance
+covariance to the optimizer. For geometries x and y the squared
+exponential term is
+
+\[
+k(x,y)=\sigma^2\exp\left[-\sum_i\theta_{p(i)}^2
+       \big(f_i(x)-f_i(y)\big)^2\right].
+\]
+
+The feature index i maps to a parameter index p(i). In this
+convention the exponent has no factor of one half. At equal inputs the
+covariance is \sigma^2. A displacement of 1/\theta in just one
+feature reduces the covariance by a factor of e.
+
+Choose coordinates and parameters
+
+Kernel::Cartesian wraps CartesianSE. Its features are the input
+coordinates and it has one inverse length scale. A displacement on
+the Muller-Brown plane has a meaning in the chosen coordinate frame.
+
+Kernel::MolInvDist wraps MolInvDistSE. It uses reciprocal distances
+between moving atoms and between moving and frozen atoms. With m
+moving atoms and q frozen atoms there are m(m-1)/2+mq features.
+There are no frozen-frozen terms. Moving a molecule relative to a
+frozen surface changes the moving-frozen distances.
+
+MolInvDistSE::isotropic uses one scale for every pair.
+
+MolInvDistSE::from_atomic_numbers assigns a scale to each distinct
+species pair present. In water the two O-H distances share a scale.
+The H-H distance has its own. Keep the species and coordinates in the
+same order in every call.
+
+MolInvDistSE::from_pair_scheme takes an explicit PairScheme.
+Its feature_params_map selects the scale for each feature.
+
+Keep every included pair at a nonzero separation. The derivative of
+1/r diverges at coincidence. See Molecular Kernels for a worked
+example of the Jacobian and the symmetry of the inputs.
+
+Check the derivative signs
+
+The suffixes in KernelBlocks label the four blocks used with energy
+and gradient observations. For the Cartesian case let r=x-y.
+
+Field | Derivative | Value
+k_ee | energy pair | k
+k_ef | \partial_{y_j} | 2\theta^2 r_j k
+k_fe | \partial_{x_i} | -2\theta^2 r_i k
+k_ff | mixed derivative | 2\theta^2 k(\delta_{ij}-2\theta^2 r_i r_j)
+
+At x=y the two cross blocks vanish. The mixed derivative becomes
+2\theta^2\sigma^2 I. This gives a small check on units and signs.
+
+```
+use chemgp_core::kernel::{CartesianSE, Kernel};
+
+let kernel = Kernel::Cartesian(CartesianSE::new(2.0, 0.5));
+let point = [0.0, 1.0];
+let blocks = kernel.kernel_blocks(&point, &point);
+assert_eq!(blocks.k_ee, 2.0);
+assert_eq!(blocks.k_ef, vec![0.0, 0.0]);
+assert_eq!(blocks.k_fe, vec![0.0, 0.0]);
+assert_eq!(blocks.k_ff[(0, 0)], 1.0);
+assert_eq!(blocks.k_ff[(0, 1)], 0.0);
+```
+
+For molecular inputs, let J_x be the derivative of the features
+with respect to the moving Cartesian coordinates. If H is the mixed
+derivative in feature space, k_ff is J_x^{\mathsf T}H J_y. Both
+the exact kernel and the random feature predictor call
+invdist_jacobian for these derivatives. An input force must change
+sign once to become an energy gradient.
+
+Initialize and fit the kernel
+
+init_kernel measures the range of the training energies \Delta E
+and the largest feature distance d. With a=0.6744897501960817,
+the starting values away from the numerical floors are
+
+\[
+\sigma^2=(a\,\Delta E/3)^2,\qquad
+\ell=a\sqrt{2}\,d/3,\qquad\theta=1/\ell.
+\]
+
+A floor of 10^{-10} on the ranges and on \ell protects the
+division. The length scales start equal. Their values can separate
+during fitting when the pair scheme uses multiple parameters.
+
+kernel_blocks_and_hypergrads returns the blocks and their derivatives
+in the order \log\sigma^2,\log\theta_1,\ldots. A derivative with
+respect to \log\theta is \theta times the derivative with respect
+to \theta. The LEPS parameter grid uses the same ordering.
+
+Verify a change
+
+Run the crate tests from the workspace root. With SymPy and NumPy
+available, the two scripts independently differentiate the Cartesian
+kernel and the reciprocal-distance map.
+
+```
+cargo test --locked -p chemgp-core
+python scripts/sympy/t1_cartesian_se_blocks.py
+python scripts/sympy/t3_invdist_jacobian.py
+```
+
+# [Trust Regions](https://chemgp.rgoswami.me/reference/trust_regions.html)
+
+Trust Regions
+
+The model may predict low energy far from any measurement. A trust
+region limits how far an optimizer can follow that prediction before
+consulting the potential. Its size depends on the distance measure,
+the training data and the coordinate units.
+
+Energy and model prediction along y = 0.5 with the trusted interval shaded.
+
+A one-dimensional slice through the Muller-Brown surface. The
+illustration uses a radius of 0.4. The minimization example uses 0.3.
+
+Choose a distance
+
+The TrustMetric variants answer different questions.
+
+Euclidean measures the length of the displacement vector. Use it
+when the coordinates themselves describe the surface, as in the
+two-dimensional example.
+
+Emd measures Cartesian displacements after matching atoms within
+each type. An empty atom_types list puts every atom in one group.
+Supply a type for each atom when an exchange of different species
+would be unphysical. With a coordinate count indivisible by three
+the implementation falls back to Euclidean distance.
+
+Max1dLog takes the largest absolute log ratio of corresponding
+pair distances. It measures relative changes in those distances.
+Preserve the order of the atoms and avoid coincident sites.
+
+The EMD calculation uses the minimum total assignment cost for a group
+of at most eight atoms and a greedy assignment for larger groups. It
+divides each group’s cost by the number of atoms in that group, then
+takes the largest mean. It does no rigid alignment. A translated
+structure can therefore have the same inverse-distance kernel features
+and a nonzero EMD.
+
+Trace a clipped proposal
+
+Let x be the proposed point, p its nearest training point in the
+chosen metric, d their distance and r the current threshold. If
+d \leq r, the point stays where it is. Otherwise
+clip:sub:`pointtotrust<../rustdoc/chemgp_core/trust/fn.clip_point_to_trust.html>`_ replaces it by
+
+\[
+p + 0.95 \frac{r}{d}(x-p).
+\]
+
+For example, with p=(0,0), x=(3,4) and Euclidean radius 2, the
+proposal lies five units from the observation. The clipped point is
+(1.14,1.52) at distance 1.9. The interpolation takes place in
+coordinate space. With a nonlinear distance measure, check the
+resulting distance separately.
+
+The corresponding band operation considers the interior images and
+leaves both endpoints fixed.
+
+Change the radius with the available data
+
+By default the threshold equals trust_radius. With
+use_adaptive_threshold enabled, the implementation computes a
+data-dependent radius and a size-dependent cap. For N training
+points, A atoms and a positive half count h,
+
+\[
+r_{\rm data}=t_{\min}+\Delta t (1-2^{-N/h}),\qquad
+r_{\rm cap}=\max(r_{\rm floor}, a/\sqrt{\max(1,A)}).
+\]
+
+The smaller value wins. The half count is at least one. At N=h the
+data term has gained half its total increment. Check the cap when
+raising the increment appears to have no effect.
+
+Distinguish the inner penalty and the outer check
+
+The minimizer uses a quadratic penalty beyond the radius while
+searching the model. The outer check clips the proposed coordinates
+before evaluation. If most proposals are clipped, compare distances
+to the nearest observations and inspect whether the training points
+cover the direction of travel.
+
+The dimer’s inner force threshold controls when to leave a model
+relaxation. The spatial limit controls where that relaxation can go.
+The uncertainty setting for skipping a potential evaluation is a
+separate control.
+
+# [API Reference](https://chemgp.rgoswami.me/api/index.html)
+
+API Reference
+
+The crate reference contains the public modules and signatures for
+the default feature set. Each item has a source link. Use the same
+revision when comparing it with a local calculation.
+
+Pick an entry point
+
+For a local minimum, read gp:sub:`minimize<../rustdoc/chemgp_core/minimize/fn.gp_minimize.html>`_ and MinimizationConfig.
+The minimization tutorial shows how to check the stopping condition.
+
+For a saddle search, compare gp:sub:`dimer<../rustdoc/chemgp_core/dimer/fn.gp_dimer.html>`_ with otgpd. Both use an
+initial direction. See Preparing a displacement.
+
+For a band, start with NEBConfig. Compare gp:sub:`nebaie<../rustdoc/chemgp_core/neb/fn.gp_neb_aie.html>`_ and
+gp:sub:`neboie<../rustdoc/chemgp_core/neb_oie/fn.gp_neb_oie.html>`_ on the same endpoints.
+
+Build a local reference
+
+From the root of the workspace, run
+
+```
+cargo doc --locked --no-deps -p chemgp-core
+```
+
+Open target/doc/chemgp_core/index.html in a browser. If you set
+CARGO_TARGET_DIR, look under its doc directory instead. Add the
+optional features you use to include their modules. For instance,
+with the RPC dependencies installed, run
+
+```
+cargo doc --locked --no-deps -p chemgp-core --features rgpot
+```
+
+The additional oracle module documents the RPC client. The default
+reference requires no external potential.

@@ -1,187 +1,131 @@
 
 
-Scalability: FPS + RFF
-----------------------
+Choosing a training subset and a feature count
+----------------------------------------------
 
-This tutorial covers the two mechanisms that allow GP methods to scale beyond
-small training sets: Farthest Point Sampling (FPS) for hyperparameter
-training and Random Fourier Features (RFF) for prediction.
+Measure the time spent fitting the kernel separately from the time
+spent making predictions. A smaller set of geometries changes the fit.
+Random Fourier features (RFF) change how the fitted kernel enters a
+prediction. You can test either choice on its own.
 
-The scaling problem
-~~~~~~~~~~~~~~~~~~~
+Compare predictions at fixed geometries
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The GP covariance matrix :math:`\mathbf{K}` has size :math:`N(1+D) \times N(1+D)` for :math:`N` training points
-in :math:`D` dimensions. Cholesky factorization costs :math:`\mathcal{O}(N^3(1+D)^3)`. For a 3-atom
-system (:math:`D=9`) with 30 training points, :math:`\mathbf{K}` is :math:`300 \times 300` (fast). For a 50-atom
-system (:math:`D=150`) with 30 points, :math:`\mathbf{K}` is :math:`4530 \times 4530` (expensive). Inner
-optimization loops that call predict hundreds of times make this worse.
+Run the example from the workspace root.
 
-Two strategies solve this:
+.. code:: sh
 
-1. **FPS subset**: train hyperparameters on a subset of :math:`K` training points
-   (keep Cholesky at :math:`K^3` instead of :math:`N^3`)
+    cargo run --locked --release --example leps_rff_quality
 
-2. **RFF approximation**: replace exact GP prediction with a $D\ :sub:`\mathrm{rff}`\$-dimensional
-   linear model (:math:`\mathcal{O}(D_{\mathrm{rff}})` per prediction instead of :math:`\mathcal{O}(N(1+D))`)
+The example displaces the middle atom of a linear three-atom system.
+It fits the inverse-distance kernel to 20 geometries, then predicts
+energies and gradients at 50 axial displacements. Each prediction uses
+the same fitted hyperparameters. The random feature seed is 42.
 
-Farthest Point Sampling
-~~~~~~~~~~~~~~~~~~~~~~~
+Read ``leps_rff_quality.jsonl`` one record at a time. The first record
+gives the errors of the exact Gaussian process (GP) against the LEPS
+surface. The remaining 11 records each give two comparisons.
 
-FPS selects a subset of training points that maximally covers the feature
-space. Starting from the most recent point, FPS iteratively adds the point
-farthest from the current subset (in EMD or Euclidean distance).
+- The fields ending in ``_vs_true`` measure error against the analytic
+  surface. Use them to judge the predictions.
 
-The key insight: hyperparameter training via SCG requires a Cholesky
-factorization at each iteration. With :math:`K` subset points, this costs :math:`\mathcal{O}(K^3(1+D)^3)`
-instead of :math:`\mathcal{O}(N^3(1+D)^3)`. For :math:`K = 15` and :math:`N = 50` with :math:`D = 9`, that is a
-:math:`15^3/50^3 \approx 27\times` speedup per SCG iteration.
+- The fields ending in ``_vs_gp`` measure disagreement with the exact GP.
+  Use them to isolate the effect of the feature approximation.
 
-FPS guarantees that the subset spans the training data: the selected points
-are spread out, so the GP trained on the subset still captures the global
-covariance structure. The unselected points contribute to prediction (via
-the full-data PredModel) but not to hyperparameter training.
-
-Per-bead FPS for NEB
-^^^^^^^^^^^^^^^^^^^^
-
-Standard FPS selects :math:`K` points globally. For NEB with :math:`I` images, this can
-leave individual images without nearby training data. Per-bead FPS selects
-the :math:`K` nearest points to *each* image, then takes their union. This ensures
-every image has local coverage.
-
-If the union exceeds ``max_gp_points``, global FPS trims it back. This
-two-level strategy balances local coverage with global budget.
-
-Random Fourier Features
-~~~~~~~~~~~~~~~~~~~~~~~
-
-RFF replaces the exact GP kernel with a finite-dimensional feature map:
-
-
-
-.. math::
-
-    z_j(\mathbf{x}) = c \cos(\mathbf{w}_j^\top \boldsymbol{\phi}(\mathbf{x}) + b_j)
-
-where :math:`\mathbf{w}_j \sim \mathcal{N}(\mathbf{0}, 2\theta^2 \mathbf{I})`, :math:`b_j \sim \mathcal{U}(0, 2\pi)`, and :math:`c = \sigma \sqrt{2 / D_{\mathrm{rff}}}`.
-
-By Bochner's theorem, :math:`\mathbb{E}[\mathbf{z}(\mathbf{x})^\top \mathbf{z}(\mathbf{y})] = k(\mathbf{x}, \mathbf{y})`, so the inner product of RFF
-features approximates the kernel. The approximation improves with more
-features (:math:`D_{\mathrm{rff}}`), and is exact in the limit :math:`D_{\mathrm{rff}} \to \infty`.
-
-See ``scripts/sympy/t5_rff_expectation.py`` for the proof.
-
-Why RFF works for GP prediction
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-With RFF features, the GP posterior reduces to a linear regression:
-
-
-
-.. math::
-
-    \mathbf{Z} = \begin{bmatrix} \mathbf{z}(\mathbf{x}_1) \\ \vdots \\ \mathbf{z}(\mathbf{x}_N) \end{bmatrix}, \quad
-    \mathbf{A} = \mathbf{Z}^\top \mathbf{P} \mathbf{Z} + \mathbf{I}
-
-
-
-.. math::
-
-    \boldsymbol{\alpha} = \mathbf{A}^{-1} \mathbf{Z}^\top \mathbf{P} \mathbf{y}
-
-
-
-.. math::
-
-    \mu(\mathbf{x}_*) = \mathbf{z}(\mathbf{x}_*)^\top \boldsymbol{\alpha}, \quad
-    \sigma^2(\mathbf{x}_*) = \| \mathbf{L}^{-1} \mathbf{z}(\mathbf{x}_*) \|^2
-
-where :math:`\mathbf{Z}` is the :math:`N(1+D) \times D_{\mathrm{rff}}` design matrix, :math:`\mathbf{A}` is the :math:`D_{\mathrm{rff}} \times D_{\mathrm{rff}}` Gram matrix,
-:math:`\mathbf{P}` is a diagonal noise precision matrix, and :math:`\mathbf{L} = \mathrm{chol}(\mathbf{A})`. Prediction costs :math:`\mathcal{O}(D_{\mathrm{rff}})` per point instead
-of :math:`\mathcal{O}(N(1+D))`.
-
-Force predictions with RFF
-^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-For force predictions, the RFF model needs the Jacobian of the features:
-
-
-
-.. math::
-
-    \frac{\partial z_j}{\partial x_d} = -c \sin(\mathbf{w}_j^\top \boldsymbol{\phi}(\mathbf{x}) + b_j) \sum_l w_{jl} \frac{\partial \phi_l}{\partial x_d}
-
-This is the chain rule through the feature map: RFF frequencies :math:`\mathbf{w}_j`
-multiply the Jacobian of the underlying features (inverse distances for
-``MolInvDistSE``, identity for ``CartesianSE``).
-
-Seeded RFF for reproducibility
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-RFF sampling is stochastic: different random seeds give different frequency
-matrices and slightly different predictions. In OIE NEB, this stochasticity
-causes the LCB scoring to oscillate (different images are selected each
-iteration, and the path never settles).
-
-ChemGP uses seeded RFF (``seed=42``, or other fixed seeds) to eliminate this
-source of non-determinism. The seed is fixed at RFF construction time, so
-the same hyperparameters always produce the same RFF model.
-
-Choosing FPS and RFF parameters
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The energy mean absolute error (MAE) averages 50 absolute differences.
+The gradient MAE averages all nine components at all 50 geometries.
+These are selected rows from a run of the example, rounded to four
+significant figures.
 
 .. table::
 
-    +-------------------+----------------------------------------------------+
-    | Parameter         | Guidance                                           |
-    +===================+====================================================+
-    | ``fps_history``   | 10-30 for small systems, 30-50 for large           |
-    +-------------------+----------------------------------------------------+
-    | ``rff_features``  | 200-500 (must exceed :math:`N(1+D)` of FPS subset) |
-    +-------------------+----------------------------------------------------+
-    | ``max_gp_points`` | 50 (NEB: trigger per-bead FPS above this)          |
-    +-------------------+----------------------------------------------------+
+    +-----------+-------------------------+---------------------------+-----------------------+
+    | Predictor | Energy MAE against LEPS | Gradient MAE against LEPS | Energy MAE against GP |
+    +===========+=========================+===========================+=======================+
+    | Exact GP  |                9.494e-6 |                  4.848e-4 |                     0 |
+    +-----------+-------------------------+---------------------------+-----------------------+
+    | 50 terms  |                1.631e-5 |                  7.994e-4 |              1.289e-5 |
+    +-----------+-------------------------+---------------------------+-----------------------+
+    | 75 terms  |                5.088e-6 |                  3.750e-4 |              6.402e-6 |
+    +-----------+-------------------------+---------------------------+-----------------------+
+    | 200 terms |                1.243e-5 |                  6.189e-4 |              6.045e-6 |
+    +-----------+-------------------------+---------------------------+-----------------------+
+    | 500 terms |                8.510e-6 |                  4.703e-4 |              3.542e-6 |
+    +-----------+-------------------------+---------------------------+-----------------------+
 
-Rules of thumb:
+.. figure:: /figures/leps_rff_quality.png
+   :width: 100%
+   :alt: Energy and gradient errors drop sharply at small feature counts and fluctuate around the exact GP errors thereafter.
 
-- Use exact GP (rff\ :sub:`features`\ = 0) when :math:`N < 20` and :math:`D < 10`
+   The solid curves compare each approximation with LEPS. The dashed
+   curves compare it with the exact GP. Each dotted line marks the
+   error of the exact GP against LEPS.
 
-- Switch to RFF when the inner optimization loop is slow
+At 75 terms the approximate predictor happens to be closer to LEPS
+than the exact GP on these displacements. This ordering reverses at
+200 terms. Repeat the comparison on geometries along your own path.
+A small component average can hide a large force on one atom. For a
+minimization, also check the largest per-atom force and the final
+stopping condition against the original potential.
 
-- If RFF error is noticeable, increase :math:`D_{\mathrm{rff}}` (check with ``leps_rff_quality``)
+Reduce the cost of fitting
+~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-RFF quality on LEPS
-~~~~~~~~~~~~~~~~~~~
+With :math:`N` geometries and :math:`D` coordinates, energies and their gradients
+give :math:`M=N(1+D)` observations. A dense covariance matrix stores :math:`M^2`
+entries. Its Cholesky factorization costs order :math:`M^3` at each trial
+set of `kernel parameters <hyperparameter_training.html>`_.
 
-.. code:: bash
+In ``MinimizationConfig``, set ``fps_history`` to limit the number of
+geometries in the fit. Zero uses all retained geometries. With a
+positive limit smaller than the history, ``select_optim_subset`` keeps
+up to ``fps_latest_points`` recent geometries. Farthest point sampling
+(FPS) fills the remaining places. Each step selects the candidate
+whose distance to its nearest selected point is largest. The
+minimizer uses the configured `trust metric <../reference/trust_regions.html>`_ for these distances.
 
-    cargo run --release --example leps_rff_quality
+For 50 geometries with nine coordinates, a limit of 15 reduces the
+factorization from 500 rows to 150. The minimizer still builds its
+predictor on all retained geometries. The separate
+``max_training_points`` setting controls pruning of that history.
+Inspect the band settings separately for an `elastic band <neb_method.html>`_, where
+``max_gp_points`` limits the data used in fitting.
 
-This evaluates RFF approximation quality for :math:`D_{\mathrm{rff}} = 25, 50, 100, 150, 200,
-300, 500` against exact GP and true LEPS values. Typical results:
+Count the columns in the approximation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. table::
+With ``rff_features`` set to zero, the predictor uses the exact GP.
+For :math:`R>0` random terms, each term has the form
 
-    +--------------------------+--------------------+----------------------+
-    | :math:`D_{\mathrm{rff}}` | Energy MAE vs true | Gradient MAE vs true |
-    +==========================+====================+======================+
-    |                       50 | ~ 0.01             | ~ 0.05               |
-    +--------------------------+--------------------+----------------------+
-    |                      200 | ~ 0.005            | ~ 0.02               |
-    +--------------------------+--------------------+----------------------+
-    |                      500 | ~ 0.002            | ~ 0.01               |
-    +--------------------------+--------------------+----------------------+
 
-For inner optimization loops, $D\ :sub:`\mathrm{rff}`\ = 200$--:math:`500` provides sufficient accuracy.
 
-SymPy verification
-~~~~~~~~~~~~~~~~~~
+.. math::
 
-The RFF expectation proof (Bochner's theorem) is verified in:
+    z_j(x)=\sigma\sqrt{2/R}\cos(w_j^{\mathsf T}\phi(x)+b_j).
 
-.. code:: bash
+Here :math:`\phi` contains Cartesian coordinates or inverse distances.
+The phase is uniform on :math:`[0,2\pi)` and the frequency along feature
+:math:`i` has mean zero and variance :math:`2\theta_i^2`. Differentiating through
+:math:`\phi` gives the gradient rows. One extra column represents the
+`constant kernel <constant_kernel.html>`_. Its derivatives vanish.
+
+For a design matrix :math:`Z` with :math:`M` rows and :math:`R+1` columns and diagonal
+noise precision :math:`P`, the system for the weights is
+
+
+
+.. math::
+
+    (I+Z^{\mathsf T}PZ)\alpha=Z^{\mathsf T}Py.
+
+The identity term permits fewer columns than observations. At 50
+terms the example has 51 columns and 200 rows. A mean prediction
+takes a dot product once the features are known. Variance estimates
+also require triangular solves. Include these solves when timing a
+search that uses uncertainty.
+
+The derivation and numerical checks use SymPy and NumPy.
+
+.. code:: sh
 
     python scripts/sympy/t5_rff_expectation.py
-
-This includes the symbolic proof for 1D, Monte Carlo verification for
-1D and 9D, and the force prediction Jacobian construction.

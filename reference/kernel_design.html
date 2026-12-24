@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Kernel Design - ChemGP documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Trust Regions" href="trust_regions.html" /><link rel="prev" title="Architecture" href="architecture.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Kernel design - ChemGP documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Trust Regions" href="trust_regions.html" /><link rel="prev" title="Following a calculation through the crate" href="architecture.html" />
       <link rel="canonical" href="https://chemgp.rgoswami.me/reference/kernel_design.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
@@ -20,7 +20,7 @@
 </style>
     <meta property="og:type" content="website"/>
   <meta property="og:url" content="https://chemgp.rgoswami.me/reference/kernel_design.html"/>
-  <meta property="og:title" content="Kernel Design"/>
+  <meta property="og:title" content="Kernel design"/>
     <meta name="twitter:card" content="summary"/>
   <!-- Antics analytics -->
 <script defer src="https://antics-api.turtletech.us/antics.js" data-token="317f37c4e08948f29e273217acdf4ab0"></script>
@@ -45,14 +45,11 @@
               </a></li><li><a href="https://eondocs.org">
                 <span>eOn</span>
                 <small>Long-timescale molecular dynamics engine</small>
-              </a></li><li><a href="https://github.com/OmniPotentRPC/rgpot">
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
                 <span>rgpot</span>
                 <small>RPC potential evaluation for GP-accelerated optimization</small>
               </a></li></ul>
-      </li><li class="link">
-          <a href="https://crates.io/crates/chemgp-core">
-            <span>crates.io</span><i class="i-lucide external-link"></i></a>
-        </li></ul></nav>
+      </li><li class="link"><a href="../rustdoc/chemgp_core/index.html">Rust API</a></li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -90,8 +87,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/gp_basics.html">GP Basics</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/minimization.html">Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/molecular_kernels.html">Molecular Kernels</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/hyperparameter_training.html">Hyperparameter Training</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/scalability.html">Scalability: FPS + RFF</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/hyperparameter_training.html">Fitting the kernel on LEPS</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/scalability.html">Choosing a training subset and a feature count</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/otgpd.html">OTGPD</a></li>
@@ -102,8 +99,8 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Reference</span></p>
 <ul class="current">
-<li class="toctree-l1 _expand"><a class="reference internal" href="architecture.html">Architecture</a></li>
-<li class="toctree-l1 current"><a class="current reference internal" href="#">Kernel Design</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="architecture.html">Following a calculation through the crate</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Kernel design</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="trust_regions.html">Trust Regions</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../api/index.html">API Reference</a></li>
 </ul>
@@ -117,19 +114,10 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#the-kernel-enum">The Kernel Enum</a></li>
-<li><a class="reference internal" href="#choosing-a-kernel">Choosing a kernel</a></li>
-<li><a class="reference internal" href="#molinvdistse">MolInvDistSE</a><ul>
-<li><a class="reference internal" href="#why-inverse-distances">Why inverse distances?</a></li>
-<li><a class="reference internal" href="#pair-type-specific-length-scales">Pair-type-specific length scales</a></li>
-<li><a class="reference internal" href="#jacobian-computation">Jacobian computation</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#cartesianse">CartesianSE</a></li>
-<li><a class="reference internal" href="#kernel-blocks">Kernel blocks</a></li>
-<li><a class="reference internal" href="#hyperparameter-gradients">Hyperparameter gradients</a></li>
-<li><a class="reference internal" href="#data-dependent-initialization">Data-dependent initialization</a></li>
-<li><a class="reference internal" href="#rff-feature-modes">RFF feature modes</a></li>
+<li><a class="reference internal" href="#choose-coordinates-and-parameters">Choose coordinates and parameters</a></li>
+<li><a class="reference internal" href="#check-the-derivative-signs">Check the derivative signs</a></li>
+<li><a class="reference internal" href="#initialize-and-fit-the-kernel">Initialize and fit the kernel</a></li>
+<li><a class="reference internal" href="#verify-a-change">Verify a change</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/lode-org/ChemGP"
   data-type="github" data-user="lode-org" data-repo="ChemGP">
@@ -153,7 +141,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/source/reference/kernel_design.rst">Edit this page</a>
+  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/orgmode/reference/kernel_design.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -170,7 +158,7 @@ data-aria-dark="Switch to auto color mode">
         <span>/</span>
         <meta itemprop="position" content="1" />
       </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-        <strong itemprop="name">Kernel Design</strong>
+        <strong itemprop="name">Kernel design</strong>
         <meta itemprop="position" content="2" />
       </li></ol>
     <div class="xl:hidden ml-1">
@@ -182,224 +170,125 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://chemgp.rgoswami.me/_sources/reference/kernel_design.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://chemgp.rgoswami.me/_sources/reference/kernel_design.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://chemgp.rgoswami.me/_sources/reference/kernel_design.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//chemgp.rgoswami.me/_sources/reference/kernel_design.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//chemgp.rgoswami.me/_sources/reference/kernel_design.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="kernel-design">
-<h1>Kernel Design<a class="headerlink" href="#kernel-design" title="Link to this heading">¶</a></h1>
-<section id="the-kernel-enum">
-<h2>The Kernel Enum<a class="headerlink" href="#the-kernel-enum" title="Link to this heading">¶</a></h2>
-<p>ChemGP uses a <code class="docutils literal notranslate"><span class="pre">Kernel</span></code> enum to dispatch between two kernel types:</p>
-<div class="highlight-rust notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">Kernel</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="2"><span class="w">    </span><span class="n">MolInvDist</span><span class="p">(</span><span class="n">MolInvDistSE</span><span class="p">),</span>
-</span><span data-line="3"><span class="w">    </span><span class="n">Cartesian</span><span class="p">(</span><span class="n">CartesianSE</span><span class="p">),</span>
-</span><span data-line="4"><span class="p">}</span>
-</span></pre></div>
+<h1>Kernel design<a class="headerlink" href="#kernel-design" title="Link to this heading">¶</a></h1>
+<p>Use <a class="reference external" href="../rustdoc/chemgp_core/kernel/enum.Kernel.html">Kernel</a> to pass either a Cartesian or an inverse-distance
+covariance to the optimizer. For geometries <span class="math notranslate nohighlight">\(x\)</span> and <span class="math notranslate nohighlight">\(y\)</span> the squared
+exponential term is</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[k(x,y)=\sigma^2\exp\left[-\sum_i\theta_{p(i)}^2
+       \big(f_i(x)-f_i(y)\big)^2\right].\]</div>
 </div>
-<p>All optimizers, training, prediction, and RFF code accept <code class="docutils literal notranslate"><span class="pre">&amp;Kernel</span></code> and dispatch
-through unified methods (<code class="docutils literal notranslate"><span class="pre">kernel_blocks</span></code>, <code class="docutils literal notranslate"><span class="pre">kernel_blocks_and_hypergrads</span></code>,
-<code class="docutils literal notranslate"><span class="pre">with_params</span></code>, etc.). This avoids trait objects and generics while supporting
-both molecular and non-molecular surfaces with zero runtime overhead.</p>
+<p>The feature index <span class="math notranslate nohighlight">\(i\)</span> maps to a parameter index <span class="math notranslate nohighlight">\(p(i)\)</span>. In this
+convention the exponent has no factor of one half. At equal inputs the
+covariance is <span class="math notranslate nohighlight">\(\sigma^2\)</span>. A displacement of <span class="math notranslate nohighlight">\(1/\theta\)</span> in just one
+feature reduces the covariance by a factor of <span class="math notranslate nohighlight">\(e\)</span>.</p>
+<section id="choose-coordinates-and-parameters">
+<h2>Choose coordinates and parameters<a class="headerlink" href="#choose-coordinates-and-parameters" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Kernel::Cartesian</span></code> wraps <code class="docutils literal notranslate"><span class="pre">CartesianSE</span></code>. Its features are the input
+coordinates and it has one inverse length scale. A displacement on
+the <a class="reference external" href="../tutorials/gp_basics.html">Muller-Brown plane</a> has a meaning in the chosen coordinate frame.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Kernel::MolInvDist</span></code> wraps <code class="docutils literal notranslate"><span class="pre">MolInvDistSE</span></code>. It uses reciprocal distances
+between moving atoms and between moving and frozen atoms. With <span class="math notranslate nohighlight">\(m\)</span>
+moving atoms and <span class="math notranslate nohighlight">\(q\)</span> frozen atoms there are <span class="math notranslate nohighlight">\(m(m-1)/2+mq\)</span> features.
+There are no frozen-frozen terms. Moving a molecule relative to a
+frozen surface changes the moving-frozen distances.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">MolInvDistSE::isotropic</span></code> uses one scale for every pair.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MolInvDistSE::from_atomic_numbers</span></code> assigns a scale to each distinct
+species pair present. In water the two O-H distances share a scale.
+The H-H distance has its own. Keep the species and coordinates in the
+same order in every call.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MolInvDistSE::from_pair_scheme</span></code> takes an explicit <code class="docutils literal notranslate"><span class="pre">PairScheme</span></code>.
+Its <code class="docutils literal notranslate"><span class="pre">feature_params_map</span></code> selects the scale for each feature.</p></li>
+</ul>
+<p>Keep every included pair at a nonzero separation. The derivative of
+<span class="math notranslate nohighlight">\(1/r\)</span> diverges at coincidence. See <a class="reference external" href="../tutorials/molecular_kernels.html">Molecular Kernels</a> for a worked
+example of the Jacobian and the symmetry of the inputs.</p>
 </section>
-<section id="choosing-a-kernel">
-<h2>Choosing a kernel<a class="headerlink" href="#choosing-a-kernel" title="Link to this heading">¶</a></h2>
+<section id="check-the-derivative-signs">
+<h2>Check the derivative signs<a class="headerlink" href="#check-the-derivative-signs" title="Link to this heading">¶</a></h2>
+<p>The suffixes in <a class="reference external" href="../rustdoc/chemgp_core/kernel/struct.KernelBlocks.html">KernelBlocks</a> label the four blocks used with energy
+and gradient observations. For the Cartesian case let <span class="math notranslate nohighlight">\(r=x-y\)</span>.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>System</p></th>
-<th class="head"><p>Kernel</p></th>
-<th class="head"><p>Why</p></th>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Derivative</p></th>
+<th class="head"><p>Value</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Molecules (any size)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">MolInvDistSE</span></code></p></td>
-<td><p>Rotational/translational invariance</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">k_ee</span></code></p></td>
+<td><p>energy pair</p></td>
+<td><p><span class="math notranslate nohighlight">\(k\)</span></p></td>
 </tr>
-<tr class="row-odd"><td><p>2D test surfaces</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">CartesianSE</span></code></p></td>
-<td><p>Coordinates are the natural input</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">k_ef</span></code></p></td>
+<td><p><span class="math notranslate nohighlight">\(\partial_{y_j}\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(2\theta^2 r_j k\)</span></p></td>
 </tr>
-<tr class="row-even"><td><p>Rigid-body systems</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">MolInvDistSE</span></code></p></td>
-<td><p>Invariance still matters</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">k_fe</span></code></p></td>
+<td><p><span class="math notranslate nohighlight">\(\partial_{x_i}\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(-2\theta^2 r_i k\)</span></p></td>
 </tr>
-<tr class="row-odd"><td><p>Model potentials (LJ, Morse)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">MolInvDistSE</span></code></p></td>
-<td><p>Invariant features match the physics</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">k_ff</span></code></p></td>
+<td><p>mixed derivative</p></td>
+<td><p><span class="math notranslate nohighlight">\(2\theta^2 k(\delta_{ij}-2\theta^2 r_i r_j)\)</span></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The decision is simple: if the system has atoms, use <code class="docutils literal notranslate"><span class="pre">MolInvDistSE</span></code>. If it is a
-mathematical surface parameterized by coordinates, use <code class="docutils literal notranslate"><span class="pre">CartesianSE</span></code>.</p>
+<p>At <span class="math notranslate nohighlight">\(x=y\)</span> the two cross blocks vanish. The mixed derivative becomes
+<span class="math notranslate nohighlight">\(2\theta^2\sigma^2 I\)</span>. This gives a small check on units and signs.</p>
+<div class="highlight-rust notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">use</span><span class="w"> </span><span class="n">chemgp_core</span><span class="p">::</span><span class="n">kernel</span><span class="p">::{</span><span class="n">CartesianSE</span><span class="p">,</span><span class="w"> </span><span class="n">Kernel</span><span class="p">};</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="kd">let</span><span class="w"> </span><span class="n">kernel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Kernel</span><span class="p">::</span><span class="n">Cartesian</span><span class="p">(</span><span class="n">CartesianSE</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.5</span><span class="p">));</span>
+</span><span data-line="4"><span class="kd">let</span><span class="w"> </span><span class="n">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0</span><span class="p">];</span>
+</span><span data-line="5"><span class="kd">let</span><span class="w"> </span><span class="n">blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kernel</span><span class="p">.</span><span class="n">kernel_blocks</span><span class="p">(</span><span class="o">&amp;</span><span class="n">point</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">point</span><span class="p">);</span>
+</span><span data-line="6"><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">blocks</span><span class="p">.</span><span class="n">k_ee</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0</span><span class="p">);</span>
+</span><span data-line="7"><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">blocks</span><span class="p">.</span><span class="n">k_ef</span><span class="p">,</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">]);</span>
+</span><span data-line="8"><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">blocks</span><span class="p">.</span><span class="n">k_fe</span><span class="p">,</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">]);</span>
+</span><span data-line="9"><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">blocks</span><span class="p">.</span><span class="n">k_ff</span><span class="p">[(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)],</span><span class="w"> </span><span class="mf">1.0</span><span class="p">);</span>
+</span><span data-line="10"><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">blocks</span><span class="p">.</span><span class="n">k_ff</span><span class="p">[(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)],</span><span class="w"> </span><span class="mf">0.0</span><span class="p">);</span>
+</span></pre></div>
+</div>
+<p>For molecular inputs, let <span class="math notranslate nohighlight">\(J_x\)</span> be the derivative of the features
+with respect to the moving Cartesian coordinates. If <span class="math notranslate nohighlight">\(H\)</span> is the mixed
+derivative in feature space, <code class="docutils literal notranslate"><span class="pre">k_ff</span></code> is <span class="math notranslate nohighlight">\(J_x^{\mathsf T}H J_y\)</span>. Both
+the exact kernel and the random feature predictor call
+<code class="docutils literal notranslate"><span class="pre">invdist_jacobian</span></code> for these derivatives. An input force must change
+sign once to become an energy gradient.</p>
 </section>
-<section id="molinvdistse">
-<h2>MolInvDistSE<a class="headerlink" href="#molinvdistse" title="Link to this heading">¶</a></h2>
-<section id="why-inverse-distances">
-<h3>Why inverse distances?<a class="headerlink" href="#why-inverse-distances" title="Link to this heading">¶</a></h3>
-<p>Raw Cartesian coordinates break under rotation and translation: rotating a
-molecule changes all coordinates but not the energy. A kernel on Cartesian
-coordinates must learn this invariance from data, wasting training points on
-symmetry the physics guarantees.</p>
-<p>Inverse interatomic distances are invariant by construction:</p>
+<section id="initialize-and-fit-the-kernel">
+<h2>Initialize and fit the kernel<a class="headerlink" href="#initialize-and-fit-the-kernel" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">init_kernel</span></code> measures the range of the training energies <span class="math notranslate nohighlight">\(\Delta E\)</span>
+and the largest feature distance <span class="math notranslate nohighlight">\(d\)</span>. With <span class="math notranslate nohighlight">\(a=0.6744897501960817\)</span>,
+the starting values away from the numerical floors are</p>
 <div class="math-wrapper docutils container">
 <div class="math notranslate nohighlight">
-\[f_{ij}(\mathbf{x}) = \frac{1}{\|\mathbf{x}_i - \mathbf{x}_j\|}\]</div>
+\[\sigma^2=(a\,\Delta E/3)^2,\qquad
+\ell=a\sqrt{2}\,d/3,\qquad\theta=1/\ell.\]</div>
 </div>
-<p><em>Why inverse</em> (not plain distances): inverse distances emphasize short-range
-interactions (where <span class="math notranslate nohighlight">\(1/r\)</span> changes rapidly) and compress long-range interactions
-(where <span class="math notranslate nohighlight">\(1/r\)</span> is small and changes slowly). This matches the physics: bond
-stretching produces large energy changes, while distant atom pairs contribute
-weakly.</p>
+<p>A floor of <span class="math notranslate nohighlight">\(10^{-10}\)</span> on the ranges and on <span class="math notranslate nohighlight">\(\ell\)</span> protects the
+division. The length scales start equal. Their values can separate
+during fitting when the pair scheme uses multiple parameters.</p>
+<p><code class="docutils literal notranslate"><span class="pre">kernel_blocks_and_hypergrads</span></code> returns the blocks and their derivatives
+in the order <span class="math notranslate nohighlight">\(\log\sigma^2,\log\theta_1,\ldots\)</span>. A derivative with
+respect to <span class="math notranslate nohighlight">\(\log\theta\)</span> is <span class="math notranslate nohighlight">\(\theta\)</span> times the derivative with respect
+to <span class="math notranslate nohighlight">\(\theta\)</span>. The <a class="reference external" href="../tutorials/hyperparameter_training.html">LEPS parameter grid</a> uses the same ordering.</p>
 </section>
-<section id="pair-type-specific-length-scales">
-<h3>Pair-type-specific length scales<a class="headerlink" href="#pair-type-specific-length-scales" title="Link to this heading">¶</a></h3>
-<p>The kernel:</p>
-<div class="math-wrapper docutils container">
-<div class="math notranslate nohighlight">
-\[k(\mathbf{x}, \mathbf{y}) = \sigma^2 \exp\!\left(-\sum_p \theta_p^2 \|\mathbf{f}_p(\mathbf{x}) - \mathbf{f}_p(\mathbf{y})\|^2\right)\]</div>
+<section id="verify-a-change">
+<h2>Verify a change<a class="headerlink" href="#verify-a-change" title="Link to this heading">¶</a></h2>
+<p>Run the crate tests from the workspace root. With SymPy and NumPy
+available, the two scripts independently differentiate the Cartesian
+kernel and the reciprocal-distance map.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--locked<span class="w"> </span>-p<span class="w"> </span>chemgp-core
+</span><span data-line="2">python<span class="w"> </span>scripts/sympy/t1_cartesian_se_blocks.py
+</span><span data-line="3">python<span class="w"> </span>scripts/sympy/t3_invdist_jacobian.py
+</span></pre></div>
 </div>
-<p>has a separate length scale <span class="math notranslate nohighlight">\(\theta_p\)</span> for each pair type (H-H, H-C, C-C, etc.).
-<em>Why</em>: different bond types have different stiffness. A C-C bond stretch of 0.01
-A changes the energy significantly; a van der Waals contact between two atoms 5
-A apart barely matters. Per-pair length scales let the kernel capture these
-differences.</p>
-<p>The <code class="docutils literal notranslate"><span class="pre">build_pair_scheme</span></code> function constructs pair types from atomic numbers and
-prunes types with no representatives (e.g., a single H atom has no H-H pair).</p>
-</section>
-<section id="jacobian-computation">
-<h3>Jacobian computation<a class="headerlink" href="#jacobian-computation" title="Link to this heading">¶</a></h3>
-<p>The kernel blocks (<span class="math notranslate nohighlight">\(k_{ef}\)</span>, <span class="math notranslate nohighlight">\(k_{fe}\)</span>, <span class="math notranslate nohighlight">\(k_{ff}\)</span>) require the Jacobian <span class="math notranslate nohighlight">\(\partial \mathbf{f}/\partial \mathbf{x}\)</span> of the feature
-transformation. For inverse distances, this is:</p>
-<div class="math-wrapper docutils container">
-<div class="math notranslate nohighlight">
-\[\frac{\partial (1/r_{ij})}{\partial x_k} = -\frac{(x_i - x_j)_k}{r_{ij}^3} \quad \text{(for atom } i \text{ or } j\text{)}\]</div>
-</div>
-<p>This Jacobian is computed analytically in <code class="docutils literal notranslate"><span class="pre">invdist.rs</span></code>. The chain rule through
-the Jacobian produces the energy-gradient cross-covariance (<span class="math notranslate nohighlight">\(k_{ef}\)</span>) and
-gradient-gradient covariance (<span class="math notranslate nohighlight">\(k_{ff}\)</span>) blocks.</p>
-</section>
-</section>
-<section id="cartesianse">
-<h2>CartesianSE<a class="headerlink" href="#cartesianse" title="Link to this heading">¶</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">CartesianSE</span></code> kernel operates directly on coordinates:</p>
-<div class="math-wrapper docutils container">
-<div class="math notranslate nohighlight">
-\[k(\mathbf{x}, \mathbf{y}) = \sigma^2 \exp\!\left(-\theta^2 \|\mathbf{x} - \mathbf{y}\|^2\right)\]</div>
-</div>
-<p>Two hyperparameters: signal variance <span class="math notranslate nohighlight">\(\sigma^2\)</span> and inverse length scale <span class="math notranslate nohighlight">\(\theta\)</span>.</p>
-<p>Since features = coordinates and Jacobian = identity, the kernel blocks simplify:</p>
-<ul class="simple">
-<li><p><span class="math notranslate nohighlight">\(k_{ee} = \sigma^2 \exp(-\theta^2 d^2)\)</span></p></li>
-<li><p><span class="math notranslate nohighlight">\(k_{ef}[d] = 2\theta^2 r_d \, k_{ee}\)</span></p></li>
-<li><p><span class="math notranslate nohighlight">\(k_{fe}[d] = -k_{ef}[d]\)</span></p></li>
-<li><p><span class="math notranslate nohighlight">\(k_{ff}[d_1, d_2] = 2\theta^2 k_{ee} (\delta_{d_1 d_2} - 2\theta^2 r_{d_1} r_{d_2})\)</span></p></li>
-</ul>
-<p>where <span class="math notranslate nohighlight">\(r_d = x_d - y_d\)</span> and <span class="math notranslate nohighlight">\(d = \|\mathbf{x} - \mathbf{y}\|\)</span>.</p>
-</section>
-<section id="kernel-blocks">
-<h2>Kernel blocks<a class="headerlink" href="#kernel-blocks" title="Link to this heading">¶</a></h2>
-<p>For two training points, the kernel computes four blocks:</p>
-<dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">k_ee</span></code></dt><dd><p>Energy-energy covariance (scalar). Controls how correlated the
-energies are at two points. Near points have high covariance; distant points
-have low covariance.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">k_ef</span></code> / <code class="docutils literal notranslate"><span class="pre">k_fe</span></code></dt><dd><p>Energy-gradient cross-covariance (D-vectors). Knowing the
-energy at one point constrains the gradient at a nearby point (and vice versa).
-This coupling is why joint energy+gradient observations are so powerful.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">k_ff</span></code></dt><dd><p>Gradient-gradient covariance (D x D matrix). Correlates gradient
-components at two points. For close points, gradients are highly correlated
-(the surface is smooth). For distant points, they are independent.</p>
-</dd>
-</dl>
-<p>The full covariance matrix for <span class="math notranslate nohighlight">\(N\)</span> training points is <span class="math notranslate nohighlight">\(N(1+D) \times N(1+D)\)</span>. For LEPS
-(3 atoms, <span class="math notranslate nohighlight">\(D=9\)</span>), 30 training points give a <span class="math notranslate nohighlight">\(300 \times 300\)</span> matrix. For a protein (1000
-atoms, <span class="math notranslate nohighlight">\(D=3000\)</span>), even 10 points give a <span class="math notranslate nohighlight">\(30010 \times 30010\)</span> matrix. This scaling is why
-FPS and RFF are essential.</p>
-</section>
-<section id="hyperparameter-gradients">
-<h2>Hyperparameter gradients<a class="headerlink" href="#hyperparameter-gradients" title="Link to this heading">¶</a></h2>
-<p>SCG training requires analytical gradients of the NLL with respect to log-space
-hyperparameters. Both kernels provide <code class="docutils literal notranslate"><span class="pre">kernel_blocks_and_hypergrads</span></code> returning
-the blocks and their derivatives simultaneously.</p>
-<p>The most subtle correctness issue: for MolInvDistSE, the FF block hyperparameter
-gradient uses the PURE <span class="math notranslate nohighlight">\(\theta^2\)</span> derivative. The chain rule through kval is already
-accounted for in the outer product term. Including it again double-counts the
-contribution. This was validated against SymPy symbolic differentiation.</p>
-</section>
-<section id="data-dependent-initialization">
-<h2>Data-dependent initialization<a class="headerlink" href="#data-dependent-initialization" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">init_kernel()</span></code> dispatches to kernel-specific initialization:</p>
-<dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">MolInvDistSE</span></code></dt><dd><p>Computes features on the training data, estimates <span class="math notranslate nohighlight">\(\sigma\)</span> from
-the energy range, and <span class="math notranslate nohighlight">\(\theta_p\)</span> from pairwise feature distances. The GPstuff
-approach uses NORMINV<sub>075</sub>(75th percentile of a standard normal) to set the
-length scale at the median feature distance.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">CartesianSE</span></code></dt><dd><p>Estimates <span class="math notranslate nohighlight">\(\sigma\)</span> from the energy range and <span class="math notranslate nohighlight">\(\theta\)</span> from the
-maximum pairwise coordinate distance.</p>
-</dd>
-</dl>
-<p><em>Why data-dependent</em>: poor initial hyperparameters can leave the GP in a local
-minimum of the NLL landscape. If <span class="math notranslate nohighlight">\(\theta\)</span> is too small, every point is uncorrelated
-and the GP predicts zero everywhere. If <span class="math notranslate nohighlight">\(\theta\)</span> is too large, all points are
-perfectly correlated and the GP fits a constant. Data-dependent initialization
-places <span class="math notranslate nohighlight">\(\theta\)</span> in a sensible range where the GP captures the training data’s
-spatial structure.</p>
-</section>
-<section id="rff-feature-modes">
-<h2>RFF feature modes<a class="headerlink" href="#rff-feature-modes" title="Link to this heading">¶</a></h2>
-<p>RFF approximation dispatches on kernel type via <code class="docutils literal notranslate"><span class="pre">FeatureMode</span></code>:</p>
-<dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">InverseDistances</span></code></dt><dd><p>Computes inverse distance features + finite difference
-Jacobian (for MolInvDistSE). <em>Why finite difference</em>: the RFF feature map
-involves sin/cos of random projections of the features, and its Jacobian with
-respect to Cartesian coordinates is expensive to derive analytically. Finite
-differences (step size 1e-5) are cheaper and sufficiently accurate.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">Cartesian</span></code></dt><dd><p>Uses raw coordinates with identity Jacobian (for CartesianSE).
-No finite differences needed.</p>
-</dd>
-</dl>
-<p>RFF replaces the <span class="math notranslate nohighlight">\(\mathcal{O}(N^3)\)</span> exact GP with an <span class="math notranslate nohighlight">\(\mathcal{O}(D_{\text{rff}}^3)\)</span> linear model. The frequency
-matrix is sampled from a normal distribution scaled by the kernel length scales,
-seeded for reproducibility (<code class="docutils literal notranslate"><span class="pre">StdRng::seed_from_u64(seed)</span></code>).</p>
 </section>
 </section>
 
@@ -412,7 +301,7 @@ seeded for reproducibility (<code class="docutils literal notranslate"><span cla
     <a href="architecture.html">
       <i class="i-lucide chevron-left"></i>
       <div class="page-info">
-        <span>Previous</span><div class="title">Architecture</div></div>
+        <span>Previous</span><div class="title">Following a calculation through the crate</div></div>
     </a>
   </div><div class="navigation-next">
     <a href="trust_regions.html">

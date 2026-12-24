@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["StopReason"],"mod":["benchmarking","covariance","dimer","dimer_utils","distances","emd","error","hod","idpp","internal_coords","invdist","kernel","lbfgs","minimize","neb","neb_oie","neb_path","nll","optim_step","otgpd","potentials","predict","prior_mean","rff","sampling","scg","train","trust","types"]};

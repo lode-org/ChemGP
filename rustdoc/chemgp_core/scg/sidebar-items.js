@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["scg_optimize"],"struct":["ScgConfig","ScgResult"]};

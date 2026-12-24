@@ -1,0 +1,1 @@
+rd_("kchemgp_core")

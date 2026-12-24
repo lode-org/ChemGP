@@ -1,9 +1,23 @@
 # ChemGP
 
-> Gaussian-process-accelerated optimization, NEB, and saddle-point search in Rust with Python analysis tools.
-
-## Docs
-
-- [Documentation Home](https://chemgp.rgoswami.me/)
-- [GitHub Repository](https://github.com/lode-org/ChemGP)
-- [Full Reference](https://chemgp.rgoswami.me/llms-full.txt)
+- [ChemGP](https://chemgp.rgoswami.me/index.html)
+- [Quickstart](https://chemgp.rgoswami.me/quickstart.html)
+- [Installation](https://chemgp.rgoswami.me/installation.html)
+- [GP Basics](https://chemgp.rgoswami.me/tutorials/gp_basics.html)
+- [Minimization](https://chemgp.rgoswami.me/tutorials/minimization.html)
+- [Molecular Kernels](https://chemgp.rgoswami.me/tutorials/molecular_kernels.html)
+- [Fitting the kernel on LEPS](https://chemgp.rgoswami.me/tutorials/hyperparameter_training.html)
+- [Choosing a training subset and a feature count](https://chemgp.rgoswami.me/tutorials/scalability.html)
+- [Dimer Method](https://chemgp.rgoswami.me/tutorials/dimer_method.html)
+- [Nudged Elastic Band](https://chemgp.rgoswami.me/tutorials/neb_method.html)
+- [OTGPD](https://chemgp.rgoswami.me/tutorials/otgpd.html)
+- [Constant Kernel](https://chemgp.rgoswami.me/tutorials/constant_kernel.html)
+- [Production Minimization](https://chemgp.rgoswami.me/tutorials/production_minimize.html)
+- [Production Saddle Search](https://chemgp.rgoswami.me/tutorials/production_saddle.html)
+- [Production NEB](https://chemgp.rgoswami.me/tutorials/production_neb.html)
+- [Following a calculation through the crate](https://chemgp.rgoswami.me/reference/architecture.html)
+- [Kernel design](https://chemgp.rgoswami.me/reference/kernel_design.html)
+- [Trust Regions](https://chemgp.rgoswami.me/reference/trust_regions.html)
+- [API Reference](https://chemgp.rgoswami.me/api/index.html)
+- [Rust API](https://chemgp.rgoswami.me/rustdoc/chemgp_core/index.html)
+- [Full text](https://chemgp.rgoswami.me/llms-full.txt)

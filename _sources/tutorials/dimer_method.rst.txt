@@ -3,159 +3,110 @@
 Dimer Method
 ------------
 
-Why saddle points?
-~~~~~~~~~~~~~~~~~~
+Start with a structure near a barrier and a direction in which to
+look for the saddle. With two relaxed endpoints and no initial
+direction, the `band calculation <neb_method.html>`_ offers another starting point.
+A tangent near the top of the band can provide a trial orientation.
 
-A first-order saddle point on the PES is a transition state: the geometry where
-the system passes from one local minimum to another. The energy at the saddle
-determines the reaction barrier, which controls the rate. Finding transition
-states is therefore central to understanding reaction mechanisms and computing
-rate constants.
+Rotate and translate the dimer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Unlike minima (where all eigenvalues of the Hessian are positive), a saddle has
-exactly one negative eigenvalue. The corresponding eigenvector points along the
-reaction coordinate. The dimer method exploits this by following the lowest
-curvature mode uphill while relaxing in all other directions.
-
-How the dimer works
-~~~~~~~~~~~~~~~~~~~
-
-A "dimer" is a pair of points separated by a small distance (``dimer_sep``) along
-an orientation vector. The dimer does two things at each step:
-
-Rotation (finding the lowest mode)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-The curvature along the dimer axis is estimated from the gradient difference
-between the two images:
+The dimer samples the gradient at a midpoint and a nearby point a
+distance :math:`\Delta R` along a unit vector :math:`\hat{\mathbf n}`. The
+directional curvature estimate is
 
 
 
 .. math::
 
-    C \approx \frac{(\mathbf{G}_{1} - \mathbf{G}_{0}) \cdot \hat{\mathbf{n}}}{\Delta R}
+    C \approx \frac{(\mathbf G_1 - \mathbf G_0)\cdot\hat{\mathbf n}}{\Delta R}.
 
-where :math:`\mathbf{G}_{0}` and :math:`\mathbf{G}_{1}` are the gradients at the two dimer images,
-:math:`\hat{\mathbf{n}}` is the dimer orientation, and :math:`\Delta R` is the dimer separation.
-Rotation adjusts the orientation to minimize this curvature, aligning the dimer
-with the softest mode. This is equivalent to finding the lowest eigenvector of
-the Hessian, but without computing the full Hessian.
+Rotation seeks a direction of lower curvature. At negative curvature
+the translation step reverses the component of the physical force
+along the dimer direction. If :math:`\mathbf G_0` is the energy gradient,
+the resulting force is
 
-Translation (walking to the saddle)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The translational force drives the midpoint toward the saddle. The force
-construction depends on the curvature sign:
 
-- **Negative curvature** (already straddling the saddle): the force along the
-  dimer orientation is reversed. The midpoint walks uphill along the reaction
-  coordinate while minimizing perpendicular to it.
+.. math::
 
-- **Positive curvature** (not yet at the saddle): the midpoint steps along the
-  orientation toward the region of negative curvature.
+    \mathbf F_{\rm trans} = -\mathbf G_0 +
+      2(\mathbf G_0\cdot\hat{\mathbf n})\hat{\mathbf n}.
 
-For small molecular systems, both forces and orientations are projected onto the
-non-translational subspace (removing 6 COM + rotation degrees of freedom in 3D).
+That step climbs along the selected direction and relaxes across it.
+At positive curvature the search still has to reach a region of
+negative curvature. A poor orientation can miss that region. Removing
+a common translation from the atomic displacements removes three
+degrees of freedom in three dimensions. Rotations require a separate
+projection.
 
-The dimer method builds on the GP machinery introduced in earlier tutorials:
-the kernel (`T3 <molecular_kernels.rst>`_), hyperparameter training (`T4 <hyperparameter_training.rst>`_), and FPS/RFF
-scalability (`T5 <scalability.rst>`_). The GP-Dimer and OTGPD variants use the same
-``PredModel`` dispatch and trust region clipping as GP minimization.
+Compare three searches
+~~~~~~~~~~~~~~~~~~~~~~
 
-Three variants
-~~~~~~~~~~~~~~
+.. code:: sh
 
-Standard Dimer
-^^^^^^^^^^^^^^
+    cargo run --release --locked --example leps_dimer
 
-Evaluates the oracle at every rotation and translation step. Reliable but
-expensive: ~45 oracle calls on LEPS.
+The example displaces the known LEPS saddle by 0.05 along a normalized
+direction. It uses a separation of 0.005 and a force threshold of 0.1.
+Both GP searches take the supplied orientation and set ``max_rot_iter``
+to zero. This tests translation from a favorable starting point.
+A search with an unknown orientation also has to locate a suitable
+direction.
 
-GP-Dimer
-^^^^^^^^
-
-The outer loop follows the same rotation + translation, but oracle calls happen
-only at outer iterations:
-
-1. Train GP on all oracle data (FPS subset for hyperparameters, ``PredModel`` for
-   predictions on full data).
-
-2. Run rotation and translation on the GP surrogate.
-
-3. Oracle call at the proposed midpoint position.
-
-4. Add new data, retrain, repeat.
-
-This replaces dozens of per-step oracle calls with GP predictions. On LEPS: ~9
-oracle calls.
-
-OTGPD
-^^^^^
-
-Adds an adaptive threshold: the oracle is called only when the GP-predicted
-force exceeds a threshold that tightens as the optimizer approaches convergence.
-See `OTGPD <otgpd.rst>`_ for details. On LEPS: ~13 oracle calls.
-
-GP rotation considerations
-~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-With small ``dimer_sep`` (e.g., 0.005), the kernel correlation between the
-midpoint and the dimer image approaches 1.0 (~0.99985 for MolInvDistSE). The GP
-predicts nearly identical gradients at both points, making the finite-difference
-curvature estimate unreliable (the sign can flip from numerical noise).
-
-*When to skip rotation*: if the initial orientation comes from a known source
-(NEB climbing image tangent, Hessian eigenmode analysis), rotation is
-unnecessary. Set ``max_rot_iter = 0``. This saves oracle calls and avoids the
-correlation issue entirely.
-
-*When rotation is needed*: if the initial orientation is a random guess, rotation
-is essential. Use larger ``dimer_sep`` (0.01-0.1) where the GP can resolve the
-gradient difference, or use the oracle directly for rotation steps.
-
-LEPS example
-~~~~~~~~~~~~
-
-.. code:: bash
-
-    cargo run --release --example leps_dimer
-
-Starting from 0.05 A displaced from the known LEPS saddle along the negative
-eigenmode (from Hessian), GP-Dimer converges in ~9 oracle calls and OTGPD in
-~13. The standard dimer needs ~45 calls.
-
-.. figure:: /_static/figures/leps_dimer_convergence.png
-   :width: 70%
-
-   Translation force vs oracle calls for standard dimer, GP-Dimer, and OTGPD
-   on the LEPS surface. GP-Dimer converges fastest because the GP learns
-   the curvature near the saddle quickly. OTGPD is slightly slower due to
-   the adaptive threshold mechanism but more robust for difficult surfaces.
-
-The starting configuration avoids the rotation issue by providing the correct
-dimer orientation from the outset (``max_rot_iter = 0``).
-
-Configuration Reference
-~~~~~~~~~~~~~~~~~~~~~~~
+Read ``leps_dimer_comparison.jsonl``. Each method has its own ``step``
+counter. In one run the last records and summary gave
 
 .. table::
 
-    +----------------------+---------------+------------------------------------------+
-    | Parameter            |       Default | Description                              |
-    +======================+===============+==========================================+
-    | ``conv_tol``         |           0.1 | Force norm convergence threshold         |
-    +----------------------+---------------+------------------------------------------+
-    | ``dimer_sep``        |         0.005 | Half-length of the dimer                 |
-    +----------------------+---------------+------------------------------------------+
-    | ``max_iter``         |           200 | Maximum outer iterations                 |
-    +----------------------+---------------+------------------------------------------+
-    | ``max_rot_iter``     |             0 | Rotation steps per outer iter (0 = skip) |
-    +----------------------+---------------+------------------------------------------+
-    | ``max_oracle_calls`` | 0 (unlimited) | Oracle call budget                       |
-    +----------------------+---------------+------------------------------------------+
-    | ``rff_features``     |  0 (exact GP) | RFF feature count for PredModel          |
-    +----------------------+---------------+------------------------------------------+
-    | ``fps_history``      |   0 (use all) | FPS subset size                          |
-    +----------------------+---------------+------------------------------------------+
-    | ``trust_radius``     |           0.1 | Trust region radius                      |
-    +----------------------+---------------+------------------------------------------+
+    +----------------+----------------+--------------------+-----------+
+    | Method         | Reported calls | Last force measure | Converged |
+    +================+================+====================+===========+
+    | Standard dimer |             10 |            0.06152 | yes       |
+    +----------------+----------------+--------------------+-----------+
+    | GP-Dimer       |              8 |            0.09694 | yes       |
+    +----------------+----------------+--------------------+-----------+
+    | OTGPD          |              8 |            0.08504 | yes       |
+    +----------------+----------------+--------------------+-----------+
+
+.. figure:: /figures/leps_dimer_convergence.png
+   :width: 80%
+   :alt: Three LEPS dimer traces finish below 0.1 at eight or ten reported calls.
+
+   The horizontal axis counts potential evaluations reported by each
+   method. The vertical axis shows its own force measure.
+
+Interpret the stopping condition
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- ``standard_dimer`` uses the projected translational force norm and
+  checks for negative curvature. The run above reported curvature
+  -15.494.
+
+- ``gp_dimer`` takes inner steps on a fitted surface. It tests the
+  translational force norm at a midpoint evaluated on the potential
+  and the sign of the most recent GP curvature.
+
+- `OTGPD <otgpd.html>`_ uses the largest absolute gradient component for its outer
+  force test. A threshold on this component can be met while the
+  Euclidean norm still exceeds the same number.
+
+A first-order saddle has one negative Hessian eigenvalue in the
+physical subspace. Check that index independently before treating a
+candidate as a transition state. Relax short displacements on both
+sides of the mode and identify the minima they reach.
+
+Set the controls
+~~~~~~~~~~~~~~~~
+
+The `DimerConfig <../rustdoc/chemgp_core/dimer/struct.DimerConfig.html>`_ defaults differ from the LEPS example. In particular,
+``t_force_true`` is 0.001 by default. The example changes it to 0.1.
+``t_force_gp`` is the threshold on the model and defaults to 0.01.
+Use ``max_outer_iter`` for rounds of fitting and evaluation,
+``max_inner_iter`` for model steps and ``max_rot_iter`` for rotation.
+The separation is a separate argument to the dimer routines.
+
+If the sign of the curvature changes with very small adjustments to
+the separation, compare gradients on the potential itself. Subtracting
+nearly equal gradients can make the estimate sensitive to numerical
+error. See the `molecular saddle search <production_saddle.html>`_ for preparing a displacement.

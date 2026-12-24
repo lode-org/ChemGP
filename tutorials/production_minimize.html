@@ -45,14 +45,11 @@
               </a></li><li><a href="https://eondocs.org">
                 <span>eOn</span>
                 <small>Long-timescale molecular dynamics engine</small>
-              </a></li><li><a href="https://github.com/OmniPotentRPC/rgpot">
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
                 <span>rgpot</span>
                 <small>RPC potential evaluation for GP-accelerated optimization</small>
               </a></li></ul>
-      </li><li class="link">
-          <a href="https://crates.io/crates/chemgp-core">
-            <span>crates.io</span><i class="i-lucide external-link"></i></a>
-        </li></ul></nav>
+      </li><li class="link"><a href="../rustdoc/chemgp_core/index.html">Rust API</a></li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -90,8 +87,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="gp_basics.html">GP Basics</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="minimization.html">Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="molecular_kernels.html">Molecular Kernels</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="hyperparameter_training.html">Hyperparameter Training</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="scalability.html">Scalability: FPS + RFF</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="hyperparameter_training.html">Fitting the kernel on LEPS</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="scalability.html">Choosing a training subset and a feature count</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="otgpd.html">OTGPD</a></li>
@@ -102,8 +99,8 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Reference</span></p>
 <ul>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/architecture.html">Architecture</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/kernel_design.html">Kernel Design</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/architecture.html">Following a calculation through the crate</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/kernel_design.html">Kernel design</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/trust_regions.html">Trust Regions</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../api/index.html">API Reference</a></li>
 </ul>
@@ -117,11 +114,9 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#from-analytical-to-real-pes">From analytical to real PES</a></li>
-<li><a class="reference internal" href="#pet-mad-via-rpc">PET-MAD via RPC</a></li>
-<li><a class="reference internal" href="#running-gp-minimization">Running GP minimization</a></li>
-<li><a class="reference internal" href="#differences-from-2d-examples">Differences from 2D examples</a></li>
-<li><a class="reference internal" href="#when-to-use-gp-minimization">When to use GP minimization</a></li>
+<li><a class="reference internal" href="#read-a-recorded-run">Read a recorded run</a></li>
+<li><a class="reference internal" href="#check-the-connection">Check the connection</a></li>
+<li><a class="reference internal" href="#run-the-molecular-calculation">Run the molecular calculation</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/lode-org/ChemGP"
   data-type="github" data-user="lode-org" data-repo="ChemGP">
@@ -145,7 +140,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/source/tutorials/production_minimize.rst">Edit this page</a>
+  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/orgmode/tutorials/production_minimize.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -174,159 +169,116 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://chemgp.rgoswami.me/_sources/tutorials/production_minimize.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://chemgp.rgoswami.me/_sources/tutorials/production_minimize.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://chemgp.rgoswami.me/_sources/tutorials/production_minimize.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//chemgp.rgoswami.me/_sources/tutorials/production_minimize.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//chemgp.rgoswami.me/_sources/tutorials/production_minimize.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="production-minimization">
 <h1>Production Minimization<a class="headerlink" href="#production-minimization" title="Link to this heading">¶</a></h1>
-<p>This tutorial demonstrates GP-guided minimization on a real potential
-energy surface via an RPC oracle (PET-MAD universal ML potential).</p>
-<section id="from-analytical-to-real-pes">
-<h2>From analytical to real PES<a class="headerlink" href="#from-analytical-to-real-pes" title="Link to this heading">¶</a></h2>
-<p>The preceding tutorials used analytical surfaces (Muller-Brown, LEPS) where
-the oracle is a function call. For real chemistry, the oracle is a
-computational engine: DFT, coupled cluster, or an ML potential.</p>
-<p>ChemGP connects to external codes through two oracle interfaces:</p>
-<dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">RgpotOracle</span></code></dt><dd><p>links directly to a potential via the rgpot C API (in-process,
-lowest latency)</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">RpcOracle</span></code></dt><dd><p>connects to an eOn serve instance via Cap’n Proto RPC (network,
-any backend that eOn supports)</p>
-</dd>
-</dl>
-<p>Both implement the same interface: input Cartesian coordinates, output
-(energy, gradient).</p>
-</section>
-<section id="pet-mad-via-rpc">
-<h2>PET-MAD via RPC<a class="headerlink" href="#pet-mad-via-rpc" title="Link to this heading">¶</a></h2>
-<p>PET-MAD is a universal ML potential trained on the Alexandria dataset. It
-provides DFT-quality energies and forces at a fraction of the cost, making
-it useful as a production oracle for GP optimization.</p>
-<p>The RPC environment requires eOn (&gt;=2.11.1) and ASE. Install and verify:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>rpc<span class="w">          </span><span class="c1"># install eOn, ASE, Rust toolchain</span>
-</span><span data-line="2">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>rpc<span class="w"> </span>serve-petmad<span class="w"> </span><span class="c1"># start PET-MAD server on localhost:12345</span>
-</span></pre></div>
-</div>
-<p>The server runs in the foreground. Open a second terminal for the examples.
-Verify connectivity with the smoke test:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--features<span class="w"> </span>rgpot<span class="w"> </span>--example<span class="w"> </span>rpc_smoke_test
-</span></pre></div>
-</div>
-<p>The PET-MAD model weights are downloaded on first use (~500 MB) and cached
-by metatensor. Subsequent launches are near-instant.</p>
-<p>To change the host or port, set <code class="docutils literal notranslate"><span class="pre">RGPOT_HOST</span></code> and <code class="docutils literal notranslate"><span class="pre">RGPOT_PORT</span></code> environment
-variables before running examples.</p>
-</section>
-<section id="running-gp-minimization">
-<h2>Running GP minimization<a class="headerlink" href="#running-gp-minimization" title="Link to this heading">¶</a></h2>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--features<span class="w"> </span>rgpot<span class="w"> </span>--example<span class="w"> </span>petmad_minimize
-</span></pre></div>
-</div>
-<p>This loads a system100 geometry (pre-minimized endpoints from the nebviz
-reference pipeline), then runs GP-guided minimization with <code class="docutils literal notranslate"><span class="pre">MolInvDistSE</span></code>
-kernel and <code class="docutils literal notranslate"><span class="pre">const_sigma2</span> <span class="pre">=</span> <span class="pre">1.0</span></code>.</p>
-<p>Key configuration for molecular systems:</p>
-<div class="highlight-rust notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">cfg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MinimizationConfig</span><span class="p">::</span><span class="n">default</span><span class="p">();</span>
-</span><span data-line="2"><span class="n">cfg</span><span class="p">.</span><span class="n">conv_tol</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.01</span><span class="p">;</span><span class="w">           </span><span class="c1">// eV/A force convergence</span>
-</span><span data-line="3"><span class="n">cfg</span><span class="p">.</span><span class="n">trust_metric</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TrustMetric</span><span class="p">::</span><span class="n">Emd</span><span class="p">;</span><span class="w">  </span><span class="c1">// EMD for molecules</span>
-</span><span data-line="4"><span class="n">cfg</span><span class="p">.</span><span class="n">atom_types</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">atomic_numbers</span><span class="p">.</span><span class="n">clone</span><span class="p">();</span>
-</span><span data-line="5"><span class="n">cfg</span><span class="p">.</span><span class="n">fps_history</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">20</span><span class="p">;</span>
-</span><span data-line="6"><span class="n">cfg</span><span class="p">.</span><span class="n">const_sigma2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">;</span><span class="w">        </span><span class="c1">// constant kernel for molecules</span>
-</span></pre></div>
-</div>
-<figure class="align-center" id="id1">
-<a class="reference internal image-reference" href="_static/figures/petmad_minimize_convergence.png"><img alt="_static/figures/petmad_minimize_convergence.png" src="_static/figures/petmad_minimize_convergence.png" style="width: 80%;" />
-</a>
-<figcaption>
-<p><span class="caption-text">Convergence on system100 (C<sub>2</sub>H<sub>4</sub>NO, 9 atoms).
-GP minimization converges in 14 oracle calls vs 32 for classical L-BFGS
-at a 0.01 eV/A per-atom force threshold.</span><a class="headerlink" href="#id1" title="Link to this image">¶</a></p>
-</figcaption>
-</figure>
-</section>
-<section id="differences-from-2d-examples">
-<h2>Differences from 2D examples<a class="headerlink" href="#differences-from-2d-examples" title="Link to this heading">¶</a></h2>
+<p>How many energy and force evaluations does it take to relax the nine
+atoms in System 100? Compare GP minimization and direct L-BFGS at a
+maximum force of 0.01 eV/Angstrom per atom. Both methods start from
+the same C2H4N2O coordinates in <code class="docutils literal notranslate"><span class="pre">petmad_minimize.rs</span></code>.</p>
+<section id="read-a-recorded-run">
+<h2>Read a recorded run<a class="headerlink" href="#read-a-recorded-run" title="Link to this heading">¶</a></h2>
+<p><a class="reference download internal" download="" href="../_downloads/9e7cda0743723b388656026151cb9136/system100_minimize.jsonl"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">the</span> <span class="pre">minimization</span> <span class="pre">trace</span> <span class="pre">(JSON</span> <span class="pre">Lines)</span></code></a></p>
+<p>The last record gives the tolerance and the evaluation count for each
+method. In the iteration records, <code class="docutils literal notranslate"><span class="pre">max_fatom</span></code> is the largest norm of an
+individual atom’s force. Read the last row of each method to check that
+it crossed the threshold. The energy alone cannot tell you that.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>Aspect</p></th>
-<th class="head"><p>2D surfaces</p></th>
-<th class="head"><p>Real molecules</p></th>
+<tr class="row-odd"><th class="head"><p>Method</p></th>
+<th class="head"><p>Calls</p></th>
+<th class="head"><p>Final energy (eV)</p></th>
+<th class="head"><p>Max force (eV/Angstrom)</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Kernel</p></td>
-<td><p>CartesianSE</p></td>
-<td><p>MolInvDistSE</p></td>
+<tr class="row-even"><td><p>GP minimize</p></td>
+<td><p>14</p></td>
+<td><p>-56.585903</p></td>
+<td><p>0.00509</p></td>
 </tr>
-<tr class="row-odd"><td><p>Trust</p></td>
-<td><p>Euclidean</p></td>
-<td><p>EMD</p></td>
-</tr>
-<tr class="row-even"><td><p>const<sub>sigma2</sub></p></td>
-<td><p>0.0</p></td>
-<td><p>1.0</p></td>
-</tr>
-<tr class="row-odd"><td><p>Convergence</p></td>
-<td><p>gradient L2</p></td>
-<td><p>per-atom max force</p></td>
-</tr>
-<tr class="row-even"><td><p>Oracle cost</p></td>
-<td><p>microseconds</p></td>
-<td><p>milliseconds-seconds</p></td>
+<tr class="row-odd"><td><p>Direct L-BFGS</p></td>
+<td><p>45</p></td>
+<td><p>-56.585899</p></td>
+<td><p>0.00465</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The trust metric matters: EMD (Earth Mover’s Distance) measures structural
-similarity using interatomic distance distributions, while Euclidean
-distance can be misleading for molecules (a rigid rotation changes
-Euclidean distance but not the structure).</p>
+<figure class="align-center" id="id1">
+<a class="reference internal image-reference" href="../_images/system100_minimize_convergence.png"><img alt="Both curves end below 0.01 eV per Angstrom, at calls 14 and 45." src="../_images/system100_minimize_convergence.png" style="width: 85%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">System 100, archived run. Each marker is one recorded evaluation.
+The dashed line is the force threshold in the file.</span><a class="headerlink" href="#id1" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+<p>To redraw the figure from the repository root, use the archived data.
+This path needs Python and Matplotlib. It makes no RPC calls.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>rpc<span class="w"> </span>python<span class="w"> </span>scripts/plot_rpc_results.py<span class="w"> </span>--archive<span class="w"> </span>--only<span class="w"> </span>minimize
+</span></pre></div>
+</div>
+<p>Look for <code class="docutils literal notranslate"><span class="pre">system100_minimize_convergence.pdf</span></code> in
+<code class="docutils literal notranslate"><span class="pre">scripts/figures/tutorial/output/</span></code>. Compare elapsed times separately
+when deciding whether the calls saved justify the cost of fitting the GP.</p>
 </section>
-<section id="when-to-use-gp-minimization">
-<h2>When to use GP minimization<a class="headerlink" href="#when-to-use-gp-minimization" title="Link to this heading">¶</a></h2>
-<p>GP-guided minimization is most valuable when:</p>
-<ul class="simple">
-<li><p>The oracle is expensive (DFT: minutes per call, ML potentials: seconds)</p></li>
-<li><p>The system is near a minimum (small corrections needed)</p></li>
-<li><p>Gradients are available (mandatory for the GP energy+gradient model)</p></li>
-</ul>
-<p>For cheap oracles (empirical force fields &lt; 1ms per call), direct L-BFGS
-is faster because GP training overhead exceeds the oracle savings.</p>
+<section id="check-the-connection">
+<h2>Check the connection<a class="headerlink" href="#check-the-connection" title="Link to this heading">¶</a></h2>
+<p>For a new run, use two terminals at the repository root. First test a
+Lennard-Jones calculation on two argon atoms. Start the server in the
+first terminal and leave it running.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>rpc<span class="w"> </span>serve-lj
+</span></pre></div>
+</div>
+<p>In the second terminal, run the client.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>rpc<span class="w"> </span>rpc-smoke
+</span></pre></div>
+</div>
+<p>Look for <code class="docutils literal notranslate"><span class="pre">RPC</span> <span class="pre">smoke</span> <span class="pre">test</span> <span class="pre">PASSED</span></code>. If the connection fails, check that
+the server is listening on localhost, port 12345. The clients read
+<code class="docutils literal notranslate"><span class="pre">RGPOT_HOST</span></code> and <code class="docutils literal notranslate"><span class="pre">RGPOT_PORT</span></code> when set. Stop the test server with
+Ctrl-C before reusing that port.</p>
+<p>In a batch job, run the same check with one command. The wrapper
+starts the server on 127.0.0.1, waits up to two minutes for the
+listener, runs the client and stops the server on exit. Free port
+12345 first. A process already listening there could be serving a
+different potential.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>rpc<span class="w"> </span>python<span class="w"> </span>scripts/with_eon.py<span class="w"> </span>lj<span class="w"> </span>cargo<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>--release<span class="w"> </span>--features<span class="w"> </span>rgpot<span class="w"> </span>--example<span class="w"> </span>rpc_smoke_test
+</span></pre></div>
+</div>
+<p>The test checks that the energy and all six gradient components are
+finite. The norm of the sum of the two forces must be below 1e-10.</p>
+</section>
+<section id="run-the-molecular-calculation">
+<h2>Run the molecular calculation<a class="headerlink" href="#run-the-molecular-calculation" title="Link to this heading">¶</a></h2>
+<p>Use an eOn client built with serve mode and the potential specified in
+<code class="docutils literal notranslate"><span class="pre">config/eon_serve_petmad.ini</span></code>. Supply the exported weights at the
+relative path in <code class="docutils literal notranslate"><span class="pre">model_path</span></code> before starting the server. The
+<a class="reference external" href="https://github.com/lode-org/ChemGP/blob/main/.github/workflows/Documentation.yml">documentation workflow</a> includes the export command. The server reads
+this file at startup. Check the working directory and file permissions
+if loading fails.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>rpc<span class="w"> </span>serve-petmad
+</span></pre></div>
+</div>
+<p>Once the server is listening, run both methods in the second terminal.
+Save any previous output first. The example rewrites its trace.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>rpc<span class="w"> </span>cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--features<span class="w"> </span>rgpot<span class="w"> </span>--example<span class="w"> </span>petmad_minimize
+</span><span data-line="2">tail<span class="w"> </span>-n<span class="w"> </span><span class="m">1</span><span class="w"> </span>petmad_minimize_comparison.jsonl
+</span><span data-line="3">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>rpc<span class="w"> </span>python<span class="w"> </span>scripts/plot_rpc_results.py<span class="w"> </span>--only<span class="w"> </span>minimize
+</span></pre></div>
+</div>
+<p>Check <code class="docutils literal notranslate"><span class="pre">gp_converged</span></code>, <code class="docutils literal notranslate"><span class="pre">direct_max_fatom</span></code> and the last force of each
+method. The GP has a budget of 30 calls. A run that exhausts that
+budget with a large residual needs inspection. Record the potential,
+its weights, and the input revision alongside the trace when comparing
+your run with the archive.</p>
+<p>The GP uses inverse interatomic distances and a constant covariance
+term of 1.0. Its trust region compares distance distributions with
+Earth mover’s distance. A rigid rotation can change every Cartesian
+coordinate while leaving those distances unchanged.</p>
+<p>Keep the molecular server running for the <a class="reference external" href="production_neb.html">band calculation</a> or the
+<a class="reference external" href="production_saddle.html">dimer search</a>. Stop it with Ctrl-C when you finish.</p>
 </section>
 </section>
 

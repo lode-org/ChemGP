@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Trust Regions - ChemGP documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="API Reference" href="../api/index.html" /><link rel="prev" title="Kernel Design" href="kernel_design.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Trust Regions - ChemGP documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="API Reference" href="../api/index.html" /><link rel="prev" title="Kernel design" href="kernel_design.html" />
       <link rel="canonical" href="https://chemgp.rgoswami.me/reference/trust_regions.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
@@ -45,14 +45,11 @@
               </a></li><li><a href="https://eondocs.org">
                 <span>eOn</span>
                 <small>Long-timescale molecular dynamics engine</small>
-              </a></li><li><a href="https://github.com/OmniPotentRPC/rgpot">
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
                 <span>rgpot</span>
                 <small>RPC potential evaluation for GP-accelerated optimization</small>
               </a></li></ul>
-      </li><li class="link">
-          <a href="https://crates.io/crates/chemgp-core">
-            <span>crates.io</span><i class="i-lucide external-link"></i></a>
-        </li></ul></nav>
+      </li><li class="link"><a href="../rustdoc/chemgp_core/index.html">Rust API</a></li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -90,8 +87,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/gp_basics.html">GP Basics</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/minimization.html">Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/molecular_kernels.html">Molecular Kernels</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/hyperparameter_training.html">Hyperparameter Training</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/scalability.html">Scalability: FPS + RFF</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/hyperparameter_training.html">Fitting the kernel on LEPS</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/scalability.html">Choosing a training subset and a feature count</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/otgpd.html">OTGPD</a></li>
@@ -102,8 +99,8 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Reference</span></p>
 <ul class="current">
-<li class="toctree-l1 _expand"><a class="reference internal" href="architecture.html">Architecture</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="kernel_design.html">Kernel Design</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="architecture.html">Following a calculation through the crate</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="kernel_design.html">Kernel design</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Trust Regions</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../api/index.html">API Reference</a></li>
 </ul>
@@ -117,19 +114,10 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#why-trust-regions-are-necessary">Why trust regions are necessary</a></li>
-<li><a class="reference internal" href="#distance-metrics">Distance metrics</a><ul>
-<li><a class="reference internal" href="#emd-earth-mover-s-distance">EMD (Earth Mover&#8217;s Distance)</a></li>
-<li><a class="reference internal" href="#euclidean">Euclidean</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#trust-clipping">Trust clipping</a><ul>
-<li><a class="reference internal" href="#trust-radius-tuning">Trust radius tuning</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#d-max-log-distance">1D Max-Log Distance</a></li>
-<li><a class="reference internal" href="#soft-penalty-minimization">Soft penalty (minimization)</a></li>
-<li><a class="reference internal" href="#adaptive-threshold-otgpd">Adaptive threshold (OTGPD)</a></li>
+<li><a class="reference internal" href="#choose-a-distance">Choose a distance</a></li>
+<li><a class="reference internal" href="#trace-a-clipped-proposal">Trace a clipped proposal</a></li>
+<li><a class="reference internal" href="#change-the-radius-with-the-available-data">Change the radius with the available data</a></li>
+<li><a class="reference internal" href="#distinguish-the-inner-penalty-and-the-outer-check">Distinguish the inner penalty and the outer check</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/lode-org/ChemGP"
   data-type="github" data-user="lode-org" data-repo="ChemGP">
@@ -153,7 +141,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/source/reference/trust_regions.rst">Edit this page</a>
+  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/orgmode/reference/trust_regions.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -182,158 +170,88 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://chemgp.rgoswami.me/_sources/reference/trust_regions.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://chemgp.rgoswami.me/_sources/reference/trust_regions.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://chemgp.rgoswami.me/_sources/reference/trust_regions.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//chemgp.rgoswami.me/_sources/reference/trust_regions.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//chemgp.rgoswami.me/_sources/reference/trust_regions.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="trust-regions">
 <h1>Trust Regions<a class="headerlink" href="#trust-regions" title="Link to this heading">¶</a></h1>
-<section id="why-trust-regions-are-necessary">
-<h2>Why trust regions are necessary<a class="headerlink" href="#why-trust-regions-are-necessary" title="Link to this heading">¶</a></h2>
-<p>A Gaussian Process is a local model: its predictions are reliable near training
-data and degrade with distance. Far from any training point, the posterior mean
-reverts to the prior mean (typically zero) and the variance grows without bound.</p>
-<p>Without trust constraints, an optimizer can step to a point where the GP predicts
-a very low energy (an extrapolation artifact), call the oracle there, discover
-the energy is actually high, and waste an oracle call. Worse, the bad prediction
-can send the optimizer in entirely the wrong direction, requiring many more
-oracle calls to recover.</p>
-<p>Trust regions prevent this by constraining steps to regions where the GP has
-data coverage.</p>
+<p>The model may predict low energy far from any measurement. A trust
+region limits how far an optimizer can follow that prediction before
+consulting the potential. Its size depends on the distance measure,
+the training data and the coordinate units.</p>
 <figure class="align-default" id="id1">
-<a class="reference internal image-reference" href="_static/figures/mb_trust_illustration.pdf"><img alt="_static/figures/mb_trust_illustration.pdf" src="_static/figures/mb_trust_illustration.pdf" style="width: 90%;" />
+<a class="reference internal image-reference" href="../_images/mb_trust_illustration.png"><img alt="Energy and model prediction along y = 0.5 with the trusted interval shaded." src="../_images/mb_trust_illustration.png" style="width: 90%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Trust region on a 1D slice of the Muller-Brown surface. Inside the trust
-region (teal), the GP prediction tracks the true surface closely. Outside
-(coral shading), the GP extrapolates and diverges. The dashed lines mark
-the trust boundary at distance 0.4 from the nearest training point.</span><a class="headerlink" href="#id1" title="Link to this image">¶</a></p>
+<p><span class="caption-text">A one-dimensional slice through the Muller-Brown surface. The
+illustration uses a radius of 0.4. The minimization example uses 0.3.</span><a class="headerlink" href="#id1" title="Link to this image">¶</a></p>
 </figcaption>
 </figure>
-</section>
-<section id="distance-metrics">
-<h2>Distance metrics<a class="headerlink" href="#distance-metrics" title="Link to this heading">¶</a></h2>
-<p>ChemGP supports two trust distance metrics via <code class="docutils literal notranslate"><span class="pre">TrustMetric</span></code>:</p>
-<section id="emd-earth-mover-s-distance">
-<h3>EMD (Earth Mover’s Distance)<a class="headerlink" href="#emd-earth-mover-s-distance" title="Link to this heading">¶</a></h3>
-<p>For molecular systems, the relevant distance between two geometries is not how
-far atoms moved in Cartesian space, but how different the molecular structure is.
-A rigid rotation moves every atom but changes no bond lengths. A small shift of
-one atom in a floppy molecule barely changes the energy.</p>
-<p>EMD operates on the inverse-distance features: it computes the minimum-cost
-assignment between the sorted feature vectors of two geometries. This gives a
-structural distance that is:</p>
+<section id="choose-a-distance">
+<h2>Choose a distance<a class="headerlink" href="#choose-a-distance" title="Link to this heading">¶</a></h2>
+<p>The <a class="reference external" href="../rustdoc/chemgp_core/trust/enum.TrustMetric.html">TrustMetric</a> variants answer different questions.</p>
 <ul class="simple">
-<li><p>Invariant under rotation and translation (by construction of the features)</p></li>
-<li><p>Sensitive to bond-length changes (which dominate the energy landscape)</p></li>
-<li><p>Cheap to compute (<span class="math notranslate nohighlight">\(\mathcal{O}(n_{\text{pairs}} \log n_{\text{pairs}})\)</span> for sorting + <span class="math notranslate nohighlight">\(\mathcal{O}(n_{\text{pairs}})\)</span> for the
-1D assignment)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Euclidean</span></code> measures the length of the displacement vector. Use it
+when the coordinates themselves describe the surface, as in the
+<a class="reference external" href="../tutorials/minimization.html">two-dimensional example</a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Emd</span></code> measures Cartesian displacements after matching atoms within
+each type. An empty <code class="docutils literal notranslate"><span class="pre">atom_types</span></code> list puts every atom in one group.
+Supply a type for each atom when an exchange of different species
+would be unphysical. With a coordinate count indivisible by three
+the implementation falls back to Euclidean distance.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Max1dLog</span></code> takes the largest absolute log ratio of corresponding
+pair distances. It measures relative changes in those distances.
+Preserve the order of the atoms and avoid coincident sites.</p></li>
 </ul>
-<p>Use EMD for all molecular systems.</p>
+<p>The EMD calculation uses the minimum total assignment cost for a group
+of at most eight atoms and a greedy assignment for larger groups. It
+divides each group’s cost by the number of atoms in that group, then
+takes the largest mean. It does no rigid alignment. A translated
+structure can therefore have the same inverse-distance kernel features
+and a nonzero EMD.</p>
 </section>
-<section id="euclidean">
-<h3>Euclidean<a class="headerlink" href="#euclidean" title="Link to this heading">¶</a></h3>
-<p>For non-molecular surfaces (Muller-Brown, analytical potentials), coordinates
-have direct physical meaning and there are no interatomic distances. Euclidean
-distance is the natural metric.</p>
-<p>Use Euclidean for analytical test surfaces and systems where coordinates directly
-parameterize the PES.</p>
-</section>
-</section>
-<section id="trust-clipping">
-<h2>Trust clipping<a class="headerlink" href="#trust-clipping" title="Link to this heading">¶</a></h2>
-<p>When the proposed step places the new point beyond <code class="docutils literal notranslate"><span class="pre">trust_radius</span></code> from the
-nearest training point:</p>
+<section id="trace-a-clipped-proposal">
+<h2>Trace a clipped proposal<a class="headerlink" href="#trace-a-clipped-proposal" title="Link to this heading">¶</a></h2>
+<p>Let <span class="math notranslate nohighlight">\(x\)</span> be the proposed point, <span class="math notranslate nohighlight">\(p\)</span> its nearest training point in the
+chosen metric, <span class="math notranslate nohighlight">\(d\)</span> their distance and <span class="math notranslate nohighlight">\(r\)</span> the current threshold. If
+<span class="math notranslate nohighlight">\(d \leq r\)</span>, the point stays where it is. Otherwise
+<cite>clip:sub:`point</cite><sub>to</sub><sub>trust</sub>&lt;../rustdoc/chemgp_core/trust/fn.clip_point_to_trust.html&gt;`_ replaces it by</p>
 <div class="math-wrapper docutils container">
 <div class="math notranslate nohighlight">
-\[\mathbf{x}_{\text{clip}} = \mathbf{x}_{\text{cur}} + (\mathbf{x}_{\text{prop}} - \mathbf{x}_{\text{cur}}) \frac{r_{\text{trust}}}{d(\mathbf{x}_{\text{prop}},\, \mathbf{x}_{\text{nn}})}
-\quad \text{if } d(\mathbf{x}_{\text{prop}},\, \mathbf{x}_{\text{nn}}) &gt; r_{\text{trust}}\]</div>
+\[p + 0.95 \frac{r}{d}(x-p).\]</div>
 </div>
-<p>The direction is preserved; only the magnitude is reduced. <em>Why preserve direction</em>: the GP’s gradient prediction is most reliable near training data, so
-the direction (determined by the GP gradient) is more trustworthy than the
-magnitude (determined by the GP curvature, which degrades faster with distance).</p>
-<section id="trust-radius-tuning">
-<h3>Trust radius tuning<a class="headerlink" href="#trust-radius-tuning" title="Link to this heading">¶</a></h3>
-<ul class="simple">
-<li><p><strong>Too large</strong>: the optimizer steps into extrapolation territory. Oracle calls are
-wasted validating bad GP predictions. The trajectory oscillates.</p></li>
-<li><p><strong>Too small</strong>: the optimizer takes tiny steps, needing many iterations (and
-oracle calls) to reach the minimum. The GP is overly conservative.</p></li>
-<li><p><strong>Rule of thumb</strong>: start with 0.1 for molecular systems (inverse distance units)
-and 0.3 for Cartesian surfaces.</p></li>
-</ul>
+<p>For example, with <span class="math notranslate nohighlight">\(p=(0,0)\)</span>, <span class="math notranslate nohighlight">\(x=(3,4)\)</span> and Euclidean radius 2, the
+proposal lies five units from the observation. The clipped point is
+<span class="math notranslate nohighlight">\((1.14,1.52)\)</span> at distance 1.9. The interpolation takes place in
+coordinate space. With a nonlinear distance measure, check the
+resulting distance separately.</p>
+<p>The corresponding <a class="reference external" href="../rustdoc/chemgp_core/trust/fn.clip_images_to_trust.html">band operation</a> considers the interior images and
+leaves both endpoints fixed.</p>
 </section>
-</section>
-<section id="d-max-log-distance">
-<h2>1D Max-Log Distance<a class="headerlink" href="#d-max-log-distance" title="Link to this heading">¶</a></h2>
-<p>A faster alternative to full EMD: computes the maximum absolute difference in
-log-space features across all dimensions:</p>
+<section id="change-the-radius-with-the-available-data">
+<h2>Change the radius with the available data<a class="headerlink" href="#change-the-radius-with-the-available-data" title="Link to this heading">¶</a></h2>
+<p>By default the threshold equals <code class="docutils literal notranslate"><span class="pre">trust_radius</span></code>. With
+<code class="docutils literal notranslate"><span class="pre">use_adaptive_threshold</span></code> enabled, the implementation computes a
+data-dependent radius and a size-dependent cap. For <span class="math notranslate nohighlight">\(N\)</span> training
+points, <span class="math notranslate nohighlight">\(A\)</span> atoms and a positive half count <span class="math notranslate nohighlight">\(h\)</span>,</p>
 <div class="math-wrapper docutils container">
 <div class="math notranslate nohighlight">
-\[d(\mathbf{x}, \mathbf{y}) = \max_i \left| \log f_i(\mathbf{x}) - \log f_i(\mathbf{y}) \right|\]</div>
+\[r_{\rm data}=t_{\min}+\Delta t (1-2^{-N/h}),\qquad
+r_{\rm cap}=\max(r_{\rm floor}, a/\sqrt{\max(1,A)}).\]</div>
 </div>
-<p>Used for FPS subset selection and coarse trust screening, where ranking
-(which point is nearest?) matters more than the exact distance value.</p>
+<p>The smaller value wins. The half count is at least one. At <span class="math notranslate nohighlight">\(N=h\)</span> the
+data term has gained half its total increment. Check the cap when
+raising the increment appears to have no effect.</p>
 </section>
-<section id="soft-penalty-minimization">
-<h2>Soft penalty (minimization)<a class="headerlink" href="#soft-penalty-minimization" title="Link to this heading">¶</a></h2>
-<p>The inner L-BFGS for minimization uses a soft quadratic penalty instead of hard
-clipping:</p>
-<div class="math-wrapper docutils container">
-<div class="math notranslate nohighlight">
-\[P = \lambda_{\text{pen}} \left[\max\!\left(0,\; d - r_{\text{trust}}\right)\right]^2\]</div>
-</div>
-<p><em>Why soft instead of hard</em>: L-BFGS builds a curvature model from gradient
-history. Hard clipping introduces gradient discontinuities at the trust boundary,
-corrupting the curvature model. The soft penalty provides smooth gradients
-everywhere, letting L-BFGS work correctly. The penalty<sub>coeff</sub>controls stiffness:
-larger values keep the optimizer closer to the trust region but may slow
-convergence.</p>
-</section>
-<section id="adaptive-threshold-otgpd">
-<h2>Adaptive threshold (OTGPD)<a class="headerlink" href="#adaptive-threshold-otgpd" title="Link to this heading">¶</a></h2>
-<p>OTGPD replaces the geometric trust region with a force-based decision:</p>
-<div class="math-wrapper docutils container">
-<div class="math notranslate nohighlight">
-\[T_{\text{gp}} = \max\!\left(\frac{\min(\|\mathbf{F}_{\text{true}}\|)}{\text{divisor}},\; \frac{T_{\text{dimer}}}{10}\right)\]</div>
-</div>
-<p>When the GP-predicted force is below <span class="math notranslate nohighlight">\(T_{\text{gp}}\)</span>, trust the GP and skip the oracle.
-This is not a spatial trust region but a prediction-quality threshold: it asks
-“is the GP good enough?” rather than “is the point close enough?”</p>
-<p>The threshold tightens as the search progresses (forces decrease toward
-convergence), providing automatic adaptation without manual tuning.</p>
+<section id="distinguish-the-inner-penalty-and-the-outer-check">
+<h2>Distinguish the inner penalty and the outer check<a class="headerlink" href="#distinguish-the-inner-penalty-and-the-outer-check" title="Link to this heading">¶</a></h2>
+<p>The minimizer uses a quadratic penalty beyond the radius while
+searching the model. The outer check clips the proposed coordinates
+before evaluation. If most proposals are clipped, compare distances
+to the nearest observations and inspect whether the training points
+cover the direction of travel.</p>
+<p>The <a class="reference external" href="../tutorials/otgpd.html">dimer’s inner force threshold</a> controls when to leave a model
+relaxation. The spatial limit controls where that relaxation can go.
+The uncertainty setting for skipping a potential evaluation is a
+separate control.</p>
 </section>
 </section>
 
@@ -346,7 +264,7 @@ convergence), providing automatic adaptation without manual tuning.</p>
     <a href="kernel_design.html">
       <i class="i-lucide chevron-left"></i>
       <div class="page-info">
-        <span>Previous</span><div class="title">Kernel Design</div></div>
+        <span>Previous</span><div class="title">Kernel design</div></div>
     </a>
   </div><div class="navigation-next">
     <a href="../api/index.html">

@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Hyperparameter Training - ChemGP documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Scalability: FPS + RFF" href="scalability.html" /><link rel="prev" title="Molecular Kernels" href="molecular_kernels.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Fitting the kernel on LEPS - ChemGP documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Choosing a training subset and a feature count" href="scalability.html" /><link rel="prev" title="Molecular Kernels" href="molecular_kernels.html" />
       <link rel="canonical" href="https://chemgp.rgoswami.me/tutorials/hyperparameter_training.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
@@ -20,7 +20,7 @@
 </style>
     <meta property="og:type" content="website"/>
   <meta property="og:url" content="https://chemgp.rgoswami.me/tutorials/hyperparameter_training.html"/>
-  <meta property="og:title" content="Hyperparameter Training"/>
+  <meta property="og:title" content="Fitting the kernel on LEPS"/>
     <meta name="twitter:card" content="summary"/>
   <!-- Antics analytics -->
 <script defer src="https://antics-api.turtletech.us/antics.js" data-token="317f37c4e08948f29e273217acdf4ab0"></script>
@@ -45,14 +45,11 @@
               </a></li><li><a href="https://eondocs.org">
                 <span>eOn</span>
                 <small>Long-timescale molecular dynamics engine</small>
-              </a></li><li><a href="https://github.com/OmniPotentRPC/rgpot">
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
                 <span>rgpot</span>
                 <small>RPC potential evaluation for GP-accelerated optimization</small>
               </a></li></ul>
-      </li><li class="link">
-          <a href="https://crates.io/crates/chemgp-core">
-            <span>crates.io</span><i class="i-lucide external-link"></i></a>
-        </li></ul></nav>
+      </li><li class="link"><a href="../rustdoc/chemgp_core/index.html">Rust API</a></li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -90,8 +87,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="gp_basics.html">GP Basics</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="minimization.html">Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="molecular_kernels.html">Molecular Kernels</a></li>
-<li class="toctree-l1 current"><a class="current reference internal" href="#">Hyperparameter Training</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="scalability.html">Scalability: FPS + RFF</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Fitting the kernel on LEPS</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="scalability.html">Choosing a training subset and a feature count</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="otgpd.html">OTGPD</a></li>
@@ -102,8 +99,8 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Reference</span></p>
 <ul>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/architecture.html">Architecture</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/kernel_design.html">Kernel Design</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/architecture.html">Following a calculation through the crate</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/kernel_design.html">Kernel design</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/trust_regions.html">Trust Regions</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../api/index.html">API Reference</a></li>
 </ul>
@@ -117,14 +114,9 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#why-train-hyperparameters">Why train hyperparameters?</a></li>
-<li><a class="reference internal" href="#map-nll-objective">MAP-NLL objective</a></li>
-<li><a class="reference internal" href="#log-space-optimization">Log-space optimization</a></li>
-<li><a class="reference internal" href="#scg-optimizer">SCG optimizer</a></li>
-<li><a class="reference internal" href="#upper-barrier-on-sigma-2">Upper barrier on <span class="math notranslate nohighlight">\(\sigma^2\)</span></a></li>
-<li><a class="reference internal" href="#nll-landscape-visualization">NLL landscape visualization</a></li>
-<li><a class="reference internal" href="#data-dependent-initialization">Data-dependent initialization</a></li>
-<li><a class="reference internal" href="#sympy-verification">SymPy verification</a></li>
+<li><a class="reference internal" href="#inspect-a-fit">Inspect a fit</a></li>
+<li><a class="reference internal" href="#reconstruct-the-objective">Reconstruct the objective</a></li>
+<li><a class="reference internal" href="#check-the-gradient">Check the gradient</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/lode-org/ChemGP"
   data-type="github" data-user="lode-org" data-repo="ChemGP">
@@ -148,7 +140,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/source/tutorials/hyperparameter_training.rst">Edit this page</a>
+  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/orgmode/tutorials/hyperparameter_training.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -165,7 +157,7 @@ data-aria-dark="Switch to auto color mode">
         <span>/</span>
         <meta itemprop="position" content="1" />
       </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-        <strong itemprop="name">Hyperparameter Training</strong>
+        <strong itemprop="name">Fitting the kernel on LEPS</strong>
         <meta itemprop="position" content="2" />
       </li></ol>
     <div class="xl:hidden ml-1">
@@ -177,165 +169,121 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://chemgp.rgoswami.me/_sources/tutorials/hyperparameter_training.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://chemgp.rgoswami.me/_sources/tutorials/hyperparameter_training.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://chemgp.rgoswami.me/_sources/tutorials/hyperparameter_training.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//chemgp.rgoswami.me/_sources/tutorials/hyperparameter_training.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//chemgp.rgoswami.me/_sources/tutorials/hyperparameter_training.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
-          <section id="hyperparameter-training">
-<h1>Hyperparameter Training<a class="headerlink" href="#hyperparameter-training" title="Link to this heading">¶</a></h1>
-<p>This tutorial explains how ChemGP trains GP hyperparameters (signal variance
-and length scales) using MAP-NLL optimization with the SCG algorithm.</p>
-<section id="why-train-hyperparameters">
-<h2>Why train hyperparameters?<a class="headerlink" href="#why-train-hyperparameters" title="Link to this heading">¶</a></h2>
-<p>A GP with fixed hyperparameters makes poor predictions. If the length scales
-are too small, every pair of training points is uncorrelated and the GP
-interpolates aggressively (overfitting). If they are too large, all points
-are equally correlated and the GP returns the training mean everywhere
-(underfitting).</p>
-<p>MAP-NLL training finds hyperparameters that balance fitting the data
-(small NLL) against overfitting (MAP prior penalty). This balance is
-essential in the GP optimization regime: with only 5-10 training points,
-the GP must extrapolate, and unconstrained hyperparameters produce
-overconfident predictions that mislead the optimizer.</p>
-</section>
-<section id="map-nll-objective">
-<h2>MAP-NLL objective<a class="headerlink" href="#map-nll-objective" title="Link to this heading">¶</a></h2>
-<p>The negative log-marginal-likelihood:</p>
-<div class="math-wrapper docutils container">
-<div class="math notranslate nohighlight">
-\[\mathrm{NLL} = \frac{1}{2} \mathbf{y}^\top K^{-1} \mathbf{y} + \frac{1}{2} \log |K| + \frac{1}{2} N_{\mathrm{total}} \log(2\pi)\]</div>
-</div>
-<p>where <span class="math notranslate nohighlight">\(N_{\mathrm{total}} = N(1+D)\)</span> is the total number of observations (energies +
-gradient components) and <span class="math notranslate nohighlight">\(K\)</span> is the covariance matrix.</p>
-<p>The three terms have distinct roles:</p>
-<ul class="simple">
-<li><p><strong>Data fit</strong> (<span class="math notranslate nohighlight">\(\mathbf{y}^\top K^{-1} \mathbf{y}\)</span>): penalizes hyperparameters that predict the data
-poorly</p></li>
-<li><p><strong>Complexity</strong> (<span class="math notranslate nohighlight">\(\log |K|\)</span>): penalizes overly flexible models (small length
-scales inflate <span class="math notranslate nohighlight">\(K\)</span>’s determinant)</p></li>
-<li><p><strong>Constant</strong>: normalization, independent of hyperparameters</p></li>
-</ul>
-<p>The MAP prior adds a Gaussian penalty on each log-hyperparameter:</p>
-<div class="math-wrapper docutils container">
-<div class="math notranslate nohighlight">
-\[\mathrm{prior} = \frac{1}{2} \sum_j \frac{(w_j - w_{\mathrm{prior},j})^2}{\sigma_{\mathrm{prior},j}^2}\]</div>
-</div>
-<p>where <span class="math notranslate nohighlight">\(w_j = \log(\theta_j)\)</span> operates in log-space. The prior variance is
-adaptive: pair types with many features (many atom pairs of that type) get
-tighter priors.</p>
-</section>
-<section id="log-space-optimization">
-<h2>Log-space optimization<a class="headerlink" href="#log-space-optimization" title="Link to this heading">¶</a></h2>
-<p>All hyperparameters are optimized in log-space: <span class="math notranslate nohighlight">\(w_j = \log(\theta_j)\)</span>. This
-ensures positivity (<span class="math notranslate nohighlight">\(\exp(w) &gt; 0\)</span> for all <span class="math notranslate nohighlight">\(w\)</span>) and makes the optimization
-landscape smoother.</p>
-<p>The NLL gradient in log-space:</p>
-<div class="math-wrapper docutils container">
-<div class="math notranslate nohighlight">
-\[\frac{\partial \mathrm{NLL}}{\partial w_j} = \frac{1}{2} \mathrm{tr}\!\left(W \frac{\partial K}{\partial w_j}\right)\]</div>
-</div>
-<p>where <span class="math notranslate nohighlight">\(W = K^{-1} - \boldsymbol{\alpha} \boldsymbol{\alpha}^\top\)</span>, <span class="math notranslate nohighlight">\(\boldsymbol{\alpha} = K^{-1} \mathbf{y}\)</span>, and <span class="math notranslate nohighlight">\(\partial K / \partial w_j\)</span> is the
-derivative of the covariance matrix with respect to <span class="math notranslate nohighlight">\(w_j = \log(\theta_j)\)</span>.</p>
-<p>The <code class="docutils literal notranslate"><span class="pre">kernel_blocks_and_hypergrads</span></code> method returns <span class="math notranslate nohighlight">\(\partial K / \partial w_j\)</span> directly (already
-absorbing the chain rule from log-space), so the NLL gradient is a single
-trace computation. See <code class="docutils literal notranslate"><span class="pre">scripts/sympy/t4_nll_gradient.py</span></code> for the derivation.</p>
-</section>
-<section id="scg-optimizer">
-<h2>SCG optimizer<a class="headerlink" href="#scg-optimizer" title="Link to this heading">¶</a></h2>
-<p>ChemGP uses Scaled Conjugate Gradient (Moller 1993) rather than L-BFGS
-for NLL optimization. SCG combines:</p>
-<ul class="simple">
-<li><p>Conjugate directions (faster convergence than steepest descent)</p></li>
-<li><p>Hessian-vector products via finite differences (no explicit Hessian)</p></li>
-<li><p>Adaptive trust region (the “scaled” part: step size control)</p></li>
-</ul>
-<p>SCG avoids line search, which matters because each NLL evaluation requires
-a Cholesky factorization (<span class="math notranslate nohighlight">\(\mathcal{O}(N^3(1+D)^3)\)</span>). Line search methods like L-BFGS
-need 2-10 evaluations per iteration; SCG needs exactly 2 (one for the
-gradient, one for the Hessian-vector product).</p>
-</section>
-<section id="upper-barrier-on-sigma-2">
-<h2>Upper barrier on <span class="math notranslate nohighlight">\(\sigma^2\)</span><a class="headerlink" href="#upper-barrier-on-sigma-2" title="Link to this heading">¶</a></h2>
-<p>A log-barrier prevents <span class="math notranslate nohighlight">\(\sigma^2\)</span> from growing unboundedly:</p>
-<div class="math-wrapper docutils container">
-<div class="math notranslate nohighlight">
-\[\mathrm{barrier} = -s \cdot \ln(\log_{\max} \sigma^2 - w_0)\]</div>
-</div>
-<p>where <span class="math notranslate nohighlight">\(\log_{\max} \sigma^2 = \ln 2\)</span> and <span class="math notranslate nohighlight">\(s = \min(10^{-4} + 10^{-3} N,\; 0.5)\)</span>.</p>
-<p>This matches the C++ gpr<sub>optim</sub>implementation. The strength grows with
-dataset size: as more data constrains the model, the barrier tightens,
-preventing <span class="math notranslate nohighlight">\(\sigma^2\)</span> from compensating for poor length scales.</p>
-</section>
-<section id="nll-landscape-visualization">
-<h2>NLL landscape visualization<a class="headerlink" href="#nll-landscape-visualization" title="Link to this heading">¶</a></h2>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--example<span class="w"> </span>leps_nll_landscape
+  <article class="yue dark-code" role="main">
+          <section id="fitting-the-kernel-on-leps">
+<h1>Fitting the kernel on LEPS<a class="headerlink" href="#fitting-the-kernel-on-leps" title="Link to this heading">¶</a></h1>
+<p>A length scale controls how far one energy and gradient measurement
+influences nearby predictions. ChemGP stores its reciprocal <span class="math notranslate nohighlight">\(\theta\)</span>.
+Larger <span class="math notranslate nohighlight">\(\theta\)</span> makes a given difference between features matter more.
+This example varies one shared <span class="math notranslate nohighlight">\(\theta\)</span> and the signal variance
+<span class="math notranslate nohighlight">\(\sigma^2\)</span> while keeping the observation noise fixed.</p>
+<section id="inspect-a-fit">
+<h2>Inspect a fit<a class="headerlink" href="#inspect-a-fit" title="Link to this heading">¶</a></h2>
+<p>From the workspace root run</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--locked<span class="w"> </span>--example<span class="w"> </span>leps_nll_landscape
 </span></pre></div>
 </div>
-<p>This evaluates the MAP-NLL on a 40x40 grid of <span class="math notranslate nohighlight">\((\log \sigma^2, \log \theta)\)</span>
-values using 5 LEPS training points. The output can be contour-plotted
-to visualize the optimization landscape that SCG navigates.</p>
-<p>The landscape typically shows:</p>
-<ul class="simple">
-<li><p>A single well-defined minimum (the optimal hyperparameters)</p></li>
-<li><p>A barrier wall at high <span class="math notranslate nohighlight">\(\sigma^2\)</span> (from the log-barrier)</p></li>
-<li><p>Cholesky failure regions where <span class="math notranslate nohighlight">\(K\)</span> is not positive definite (near-zero
-<span class="math notranslate nohighlight">\(\sigma^2\)</span> or extreme length scales)</p></li>
-</ul>
-</section>
-<section id="data-dependent-initialization">
-<h2>Data-dependent initialization<a class="headerlink" href="#data-dependent-initialization" title="Link to this heading">¶</a></h2>
-<p>Good starting hyperparameters accelerate SCG convergence. The <code class="docutils literal notranslate"><span class="pre">init_kernel</span></code>
-function estimates initial values from the training data:</p>
-<ul class="simple">
-<li><p>Signal variance: <span class="math notranslate nohighlight">\(\sigma^2 \sim (0.67 \cdot \mathrm{range}(\mathbf{y}) / 3)^2\)</span>, where <span class="math notranslate nohighlight">\(\mathrm{range}(\mathbf{y})\)</span> is
-the energy range in the training set</p></li>
-<li><p>Length scales: <span class="math notranslate nohighlight">\(\theta_p \sim 0.67 \sqrt{2} \cdot d_{\max,p} / 3\)</span>, where
-<span class="math notranslate nohighlight">\(d_{\max,p}\)</span> is the maximum pairwise distance in feature space for pair
-type <span class="math notranslate nohighlight">\(p\)</span></p></li>
-</ul>
-<p>The 0.67 factor is NORMINV(0.75), following the MATLAB GPstuff convention.</p>
-</section>
-<section id="sympy-verification">
-<h2>SymPy verification<a class="headerlink" href="#sympy-verification" title="Link to this heading">¶</a></h2>
-<p>The NLL gradient derivation (including the trace formula, MAP prior, and
-log-barrier) is verified in:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">python<span class="w"> </span>scripts/sympy/t4_nll_gradient.py
+<p>The example samples ten geometries between the reactant and product.
+Five more displace the middle atom near the midpoint. Each geometry
+contributes one energy and nine derivatives, giving 150 observations.
+The example centers the energies and divides both the centered
+energies and the gradients by the sample standard deviation of the
+energies.</p>
+<p>Scaled conjugate gradients (SCG) fit the kernel with a budget of
+200 iterations. The program then samples a 50 by 50 grid in log
+coordinates near the fitted point. It writes only finite objective
+values to <code class="docutils literal notranslate"><span class="pre">leps_nll_landscape.jsonl</span></code>, followed by a record of the fit.
+Read the result with Python 3.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">math</span><span class="w"> </span><span class="kn">import</span> <span class="n">exp</span><span class="p">,</span> <span class="n">isfinite</span>
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="4">
+</span><span data-line="5"><span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">&quot;leps_nll_landscape.jsonl&quot;</span><span class="p">)</span>
+</span><span data-line="6"><span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">()</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+</span><span data-line="7">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">stream</span><span class="p">]</span>
+</span><span data-line="8"><span class="n">fit</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+</span><span data-line="9"><span class="k">assert</span> <span class="n">fit</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;scg_optimum&quot;</span>
+</span><span data-line="10"><span class="k">assert</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">50</span> <span class="o">*</span> <span class="mi">50</span>
+</span><span data-line="11"><span class="k">assert</span> <span class="nb">all</span><span class="p">(</span><span class="n">isfinite</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">&quot;nll&quot;</span><span class="p">])</span> <span class="ow">and</span> <span class="n">isfinite</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">&quot;grad_norm&quot;</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span>
+</span><span data-line="12"><span class="n">best</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">&quot;nll&quot;</span><span class="p">])</span>
+</span><span data-line="13"><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;finite grid points&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">))</span>
+</span><span data-line="14"><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;signal variance&quot;</span><span class="p">,</span> <span class="n">exp</span><span class="p">(</span><span class="n">fit</span><span class="p">[</span><span class="s2">&quot;log_sigma2&quot;</span><span class="p">]))</span>
+</span><span data-line="15"><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;length scale&quot;</span><span class="p">,</span> <span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">fit</span><span class="p">[</span><span class="s2">&quot;log_theta&quot;</span><span class="p">]))</span>
+</span><span data-line="16"><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;grid minimum minus fit&quot;</span><span class="p">,</span> <span class="n">best</span><span class="p">[</span><span class="s2">&quot;nll&quot;</span><span class="p">]</span> <span class="o">-</span> <span class="n">fit</span><span class="p">[</span><span class="s2">&quot;fit_nll&quot;</span><span class="p">])</span>
+</span><span data-line="17"><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;gradient norm at fit&quot;</span><span class="p">,</span> <span class="n">fit</span><span class="p">[</span><span class="s2">&quot;fit_grad_norm&quot;</span><span class="p">])</span>
 </span></pre></div>
 </div>
-<p>This compares the analytical gradient against finite differences for a
-2-point energy-only GP, confirming the trace formula to machine precision.</p>
+<p>For example, one run gave the following values, rounded to six
+places. The fitted signal variance and length scale are in the
+original parameterization.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">finite</span> <span class="n">grid</span> <span class="n">points</span> <span class="mi">1750</span>
+</span><span data-line="2"><span class="n">signal</span> <span class="n">variance</span> <span class="mf">0.583639</span>
+</span><span data-line="3"><span class="n">length</span> <span class="n">scale</span> <span class="mf">0.330237</span>
+</span><span data-line="4"><span class="n">grid</span> <span class="n">minimum</span> <span class="n">minus</span> <span class="n">fit</span> <span class="mf">0.585098</span>
+</span><span data-line="5"><span class="n">gradient</span> <span class="n">norm</span> <span class="n">at</span> <span class="n">fit</span> <span class="mf">0.132303</span>
+</span></pre></div>
+</div>
+<p>A positive difference means that the fit achieved a lower objective
+than any sampled grid point. A negative one identifies a sampled
+point worth investigating. The fit need not coincide with a node.
+The gradient here is with respect to the two log parameters. The
+force on an atom is the negative derivative of its energy with
+respect to its position. The nonzero gradient at the fit also shows
+why a lower value than the grid minimum alone cannot establish
+stationarity.</p>
+</section>
+<section id="reconstruct-the-objective">
+<h2>Reconstruct the objective<a class="headerlink" href="#reconstruct-the-objective" title="Link to this heading">¶</a></h2>
+<p>Write <span class="math notranslate nohighlight">\(w=(\log\sigma^2,\log\theta)\)</span> and let <span class="math notranslate nohighlight">\(K\)</span> be the covariance
+matrix of the <span class="math notranslate nohighlight">\(M\)</span> observations including noise and diagonal jitter.
+With targets <span class="math notranslate nohighlight">\(y\)</span>, the negative log marginal likelihood is</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[L(w)=\tfrac12 y^{\mathsf T}K^{-1}y+
+\tfrac12\log |K|+\tfrac M2\log(2\pi).\]</div>
+</div>
+<p>The program adds a prior penalty and a barrier to this quantity.
+The <code class="docutils literal notranslate"><span class="pre">nll</span></code> column includes both additions. When comparing the fit and
+the grid, keep the starting kernel as well as the training data fixed.
+Calling <code class="docutils literal notranslate"><span class="pre">training_prior</span></code> on the fitted kernel would recenter the prior.</p>
+<p>For the Gaussian prior, <code class="docutils literal notranslate"><span class="pre">training_prior</span></code> returns the initial log
+parameters <span class="math notranslate nohighlight">\(w^{(0)}\)</span> and their variances <span class="math notranslate nohighlight">\(v\)</span>. The contribution is</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[P(w)=\tfrac12\sum_j(w_j-w^{(0)}_j)^2/v_j.\]</div>
+</div>
+<p>The log signal variance has prior variance 1. In this isotropic
+example the log inverse length scale has prior variance <span class="math notranslate nohighlight">\(1/6\)</span>.
+For an explicit feature map with <span class="math notranslate nohighlight">\(m\)</span> features assigned to a scale,
+the variance is <span class="math notranslate nohighlight">\(0.5\,\mathrm{clamp}(m/3,0.3,1)\)</span>. A positive
+<code class="docutils literal notranslate"><span class="pre">prior_dof</span></code> selects a Student distribution on the signal standard
+deviation in place of the Gaussian term for <span class="math notranslate nohighlight">\(w_0\)</span>.</p>
+<p>For <span class="math notranslate nohighlight">\(N\)</span> geometries the barrier is</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[B(w)=-\min(10^{-4}+10^{-3}N,0.5)\log(\log 2-w_0).\]</div>
+</div>
+<p>Points with <span class="math notranslate nohighlight">\(\sigma^2\geq2\)</span> are infeasible. A failed Cholesky
+factorization can also remove a grid point. Treat missing values as
+missing when drawing contours. Filling them with zero can introduce
+a spurious minimum.</p>
+</section>
+<section id="check-the-gradient">
+<h2>Check the gradient<a class="headerlink" href="#check-the-gradient" title="Link to this heading">¶</a></h2>
+<p>With SymPy and NumPy installed, run</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">python<span class="w"> </span>scripts/sympy/t4_nll_gradient.py
+</span></pre></div>
+</div>
+<p>The script compares the derivative with a finite difference. For
+the likelihood term the trace formula uses <span class="math notranslate nohighlight">\(\alpha=K^{-1}y\)</span> and</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\partial_j L=\tfrac12\mathrm{tr}
+\left[(K^{-1}-\alpha\alpha^{\mathsf T})\,\partial_j K\right].\]</div>
+</div>
+<p>Add the prior and barrier derivatives when comparing against the
+full objective. See <a class="reference external" href="../reference/kernel_design.html">the covariance blocks</a> for the kernel derivatives
+and <a class="reference external" href="scalability.html">the feature comparison</a> for a test on held-out geometries.</p>
 </section>
 </section>
 
@@ -354,7 +302,7 @@ log-barrier) is verified in:</p>
     <a href="scalability.html">
       <div class="page-info">
         <span>Next</span>
-        <div class="title">Scalability: FPS + RFF</div>
+        <div class="title">Choosing a training subset and a feature count</div>
       </div>
       <i class="i-lucide chevron-right"></i>
     </a>

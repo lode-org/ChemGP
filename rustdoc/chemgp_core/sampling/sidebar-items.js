@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["farthest_point_sampling","prune_training_data","select_optim_subset"]};

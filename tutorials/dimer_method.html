@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Dimer Method - ChemGP documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Nudged Elastic Band" href="neb_method.html" /><link rel="prev" title="Scalability: FPS + RFF" href="scalability.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Dimer Method - ChemGP documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Nudged Elastic Band" href="neb_method.html" /><link rel="prev" title="Choosing a training subset and a feature count" href="scalability.html" />
       <link rel="canonical" href="https://chemgp.rgoswami.me/tutorials/dimer_method.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
@@ -45,14 +45,11 @@
               </a></li><li><a href="https://eondocs.org">
                 <span>eOn</span>
                 <small>Long-timescale molecular dynamics engine</small>
-              </a></li><li><a href="https://github.com/OmniPotentRPC/rgpot">
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
                 <span>rgpot</span>
                 <small>RPC potential evaluation for GP-accelerated optimization</small>
               </a></li></ul>
-      </li><li class="link">
-          <a href="https://crates.io/crates/chemgp-core">
-            <span>crates.io</span><i class="i-lucide external-link"></i></a>
-        </li></ul></nav>
+      </li><li class="link"><a href="../rustdoc/chemgp_core/index.html">Rust API</a></li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -90,8 +87,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="gp_basics.html">GP Basics</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="minimization.html">Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="molecular_kernels.html">Molecular Kernels</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="hyperparameter_training.html">Hyperparameter Training</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="scalability.html">Scalability: FPS + RFF</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="hyperparameter_training.html">Fitting the kernel on LEPS</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="scalability.html">Choosing a training subset and a feature count</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="otgpd.html">OTGPD</a></li>
@@ -102,8 +99,8 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Reference</span></p>
 <ul>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/architecture.html">Architecture</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/kernel_design.html">Kernel Design</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/architecture.html">Following a calculation through the crate</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/kernel_design.html">Kernel design</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/trust_regions.html">Trust Regions</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../api/index.html">API Reference</a></li>
 </ul>
@@ -117,21 +114,10 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#why-saddle-points">Why saddle points?</a></li>
-<li><a class="reference internal" href="#how-the-dimer-works">How the dimer works</a><ul>
-<li><a class="reference internal" href="#rotation-finding-the-lowest-mode">Rotation (finding the lowest mode)</a></li>
-<li><a class="reference internal" href="#translation-walking-to-the-saddle">Translation (walking to the saddle)</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#three-variants">Three variants</a><ul>
-<li><a class="reference internal" href="#standard-dimer">Standard Dimer</a></li>
-<li><a class="reference internal" href="#gp-dimer">GP-Dimer</a></li>
-<li><a class="reference internal" href="#otgpd">OTGPD</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#gp-rotation-considerations">GP rotation considerations</a></li>
-<li><a class="reference internal" href="#leps-example">LEPS example</a></li>
-<li><a class="reference internal" href="#configuration-reference">Configuration Reference</a></li>
+<li><a class="reference internal" href="#rotate-and-translate-the-dimer">Rotate and translate the dimer</a></li>
+<li><a class="reference internal" href="#compare-three-searches">Compare three searches</a></li>
+<li><a class="reference internal" href="#interpret-the-stopping-condition">Interpret the stopping condition</a></li>
+<li><a class="reference internal" href="#set-the-controls">Set the controls</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/lode-org/ChemGP"
   data-type="github" data-user="lode-org" data-repo="ChemGP">
@@ -155,7 +141,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/source/tutorials/dimer_method.rst">Edit this page</a>
+  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/orgmode/tutorials/dimer_method.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -184,202 +170,118 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://chemgp.rgoswami.me/_sources/tutorials/dimer_method.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://chemgp.rgoswami.me/_sources/tutorials/dimer_method.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://chemgp.rgoswami.me/_sources/tutorials/dimer_method.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//chemgp.rgoswami.me/_sources/tutorials/dimer_method.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//chemgp.rgoswami.me/_sources/tutorials/dimer_method.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="dimer-method">
 <h1>Dimer Method<a class="headerlink" href="#dimer-method" title="Link to this heading">¶</a></h1>
-<section id="why-saddle-points">
-<h2>Why saddle points?<a class="headerlink" href="#why-saddle-points" title="Link to this heading">¶</a></h2>
-<p>A first-order saddle point on the PES is a transition state: the geometry where
-the system passes from one local minimum to another. The energy at the saddle
-determines the reaction barrier, which controls the rate. Finding transition
-states is therefore central to understanding reaction mechanisms and computing
-rate constants.</p>
-<p>Unlike minima (where all eigenvalues of the Hessian are positive), a saddle has
-exactly one negative eigenvalue. The corresponding eigenvector points along the
-reaction coordinate. The dimer method exploits this by following the lowest
-curvature mode uphill while relaxing in all other directions.</p>
-</section>
-<section id="how-the-dimer-works">
-<h2>How the dimer works<a class="headerlink" href="#how-the-dimer-works" title="Link to this heading">¶</a></h2>
-<p>A “dimer” is a pair of points separated by a small distance (<code class="docutils literal notranslate"><span class="pre">dimer_sep</span></code>) along
-an orientation vector. The dimer does two things at each step:</p>
-<section id="rotation-finding-the-lowest-mode">
-<h3>Rotation (finding the lowest mode)<a class="headerlink" href="#rotation-finding-the-lowest-mode" title="Link to this heading">¶</a></h3>
-<p>The curvature along the dimer axis is estimated from the gradient difference
-between the two images:</p>
+<p>Start with a structure near a barrier and a direction in which to
+look for the saddle. With two relaxed endpoints and no initial
+direction, the <a class="reference external" href="neb_method.html">band calculation</a> offers another starting point.
+A tangent near the top of the band can provide a trial orientation.</p>
+<section id="rotate-and-translate-the-dimer">
+<h2>Rotate and translate the dimer<a class="headerlink" href="#rotate-and-translate-the-dimer" title="Link to this heading">¶</a></h2>
+<p>The dimer samples the gradient at a midpoint and a nearby point a
+distance <span class="math notranslate nohighlight">\(\Delta R\)</span> along a unit vector <span class="math notranslate nohighlight">\(\hat{\mathbf n}\)</span>. The
+directional curvature estimate is</p>
 <div class="math-wrapper docutils container">
 <div class="math notranslate nohighlight">
-\[C \approx \frac{(\mathbf{G}_{1} - \mathbf{G}_{0}) \cdot \hat{\mathbf{n}}}{\Delta R}\]</div>
+\[C \approx \frac{(\mathbf G_1 - \mathbf G_0)\cdot\hat{\mathbf n}}{\Delta R}.\]</div>
 </div>
-<p>where <span class="math notranslate nohighlight">\(\mathbf{G}_{0}\)</span> and <span class="math notranslate nohighlight">\(\mathbf{G}_{1}\)</span> are the gradients at the two dimer images,
-<span class="math notranslate nohighlight">\(\hat{\mathbf{n}}\)</span> is the dimer orientation, and <span class="math notranslate nohighlight">\(\Delta R\)</span> is the dimer separation.
-Rotation adjusts the orientation to minimize this curvature, aligning the dimer
-with the softest mode. This is equivalent to finding the lowest eigenvector of
-the Hessian, but without computing the full Hessian.</p>
+<p>Rotation seeks a direction of lower curvature. At negative curvature
+the translation step reverses the component of the physical force
+along the dimer direction. If <span class="math notranslate nohighlight">\(\mathbf G_0\)</span> is the energy gradient,
+the resulting force is</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\mathbf F_{\rm trans} = -\mathbf G_0 +
+  2(\mathbf G_0\cdot\hat{\mathbf n})\hat{\mathbf n}.\]</div>
+</div>
+<p>That step climbs along the selected direction and relaxes across it.
+At positive curvature the search still has to reach a region of
+negative curvature. A poor orientation can miss that region. Removing
+a common translation from the atomic displacements removes three
+degrees of freedom in three dimensions. Rotations require a separate
+projection.</p>
 </section>
-<section id="translation-walking-to-the-saddle">
-<h3>Translation (walking to the saddle)<a class="headerlink" href="#translation-walking-to-the-saddle" title="Link to this heading">¶</a></h3>
-<p>The translational force drives the midpoint toward the saddle. The force
-construction depends on the curvature sign:</p>
-<ul class="simple">
-<li><p><strong>Negative curvature</strong> (already straddling the saddle): the force along the
-dimer orientation is reversed. The midpoint walks uphill along the reaction
-coordinate while minimizing perpendicular to it.</p></li>
-<li><p><strong>Positive curvature</strong> (not yet at the saddle): the midpoint steps along the
-orientation toward the region of negative curvature.</p></li>
-</ul>
-<p>For small molecular systems, both forces and orientations are projected onto the
-non-translational subspace (removing 6 COM + rotation degrees of freedom in 3D).</p>
-<p>The dimer method builds on the GP machinery introduced in earlier tutorials:
-the kernel (<a class="reference external" href="molecular_kernels.rst">T3</a>), hyperparameter training (<a class="reference external" href="hyperparameter_training.rst">T4</a>), and FPS/RFF
-scalability (<a class="reference external" href="scalability.rst">T5</a>). The GP-Dimer and OTGPD variants use the same
-<code class="docutils literal notranslate"><span class="pre">PredModel</span></code> dispatch and trust region clipping as GP minimization.</p>
-</section>
-</section>
-<section id="three-variants">
-<h2>Three variants<a class="headerlink" href="#three-variants" title="Link to this heading">¶</a></h2>
-<section id="standard-dimer">
-<h3>Standard Dimer<a class="headerlink" href="#standard-dimer" title="Link to this heading">¶</a></h3>
-<p>Evaluates the oracle at every rotation and translation step. Reliable but
-expensive: ~45 oracle calls on LEPS.</p>
-</section>
-<section id="gp-dimer">
-<h3>GP-Dimer<a class="headerlink" href="#gp-dimer" title="Link to this heading">¶</a></h3>
-<p>The outer loop follows the same rotation + translation, but oracle calls happen
-only at outer iterations:</p>
-<ol class="arabic simple">
-<li><p>Train GP on all oracle data (FPS subset for hyperparameters, <code class="docutils literal notranslate"><span class="pre">PredModel</span></code> for
-predictions on full data).</p></li>
-<li><p>Run rotation and translation on the GP surrogate.</p></li>
-<li><p>Oracle call at the proposed midpoint position.</p></li>
-<li><p>Add new data, retrain, repeat.</p></li>
-</ol>
-<p>This replaces dozens of per-step oracle calls with GP predictions. On LEPS: ~9
-oracle calls.</p>
-</section>
-<section id="otgpd">
-<h3>OTGPD<a class="headerlink" href="#otgpd" title="Link to this heading">¶</a></h3>
-<p>Adds an adaptive threshold: the oracle is called only when the GP-predicted
-force exceeds a threshold that tightens as the optimizer approaches convergence.
-See <a class="reference external" href="otgpd.rst">OTGPD</a> for details. On LEPS: ~13 oracle calls.</p>
-</section>
-</section>
-<section id="gp-rotation-considerations">
-<h2>GP rotation considerations<a class="headerlink" href="#gp-rotation-considerations" title="Link to this heading">¶</a></h2>
-<p>With small <code class="docutils literal notranslate"><span class="pre">dimer_sep</span></code> (e.g., 0.005), the kernel correlation between the
-midpoint and the dimer image approaches 1.0 (~0.99985 for MolInvDistSE). The GP
-predicts nearly identical gradients at both points, making the finite-difference
-curvature estimate unreliable (the sign can flip from numerical noise).</p>
-<p><em>When to skip rotation</em>: if the initial orientation comes from a known source
-(NEB climbing image tangent, Hessian eigenmode analysis), rotation is
-unnecessary. Set <code class="docutils literal notranslate"><span class="pre">max_rot_iter</span> <span class="pre">=</span> <span class="pre">0</span></code>. This saves oracle calls and avoids the
-correlation issue entirely.</p>
-<p><em>When rotation is needed</em>: if the initial orientation is a random guess, rotation
-is essential. Use larger <code class="docutils literal notranslate"><span class="pre">dimer_sep</span></code> (0.01-0.1) where the GP can resolve the
-gradient difference, or use the oracle directly for rotation steps.</p>
-</section>
-<section id="leps-example">
-<h2>LEPS example<a class="headerlink" href="#leps-example" title="Link to this heading">¶</a></h2>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--example<span class="w"> </span>leps_dimer
+<section id="compare-three-searches">
+<h2>Compare three searches<a class="headerlink" href="#compare-three-searches" title="Link to this heading">¶</a></h2>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--locked<span class="w"> </span>--example<span class="w"> </span>leps_dimer
 </span></pre></div>
 </div>
-<p>Starting from 0.05 A displaced from the known LEPS saddle along the negative
-eigenmode (from Hessian), GP-Dimer converges in ~9 oracle calls and OTGPD in
-~13. The standard dimer needs ~45 calls.</p>
-<figure class="align-default" id="id2">
-<a class="reference internal image-reference" href="_static/figures/leps_dimer_convergence.png"><img alt="_static/figures/leps_dimer_convergence.png" src="_static/figures/leps_dimer_convergence.png" style="width: 70%;" />
-</a>
-<figcaption>
-<p><span class="caption-text">Translation force vs oracle calls for standard dimer, GP-Dimer, and OTGPD
-on the LEPS surface. GP-Dimer converges fastest because the GP learns
-the curvature near the saddle quickly. OTGPD is slightly slower due to
-the adaptive threshold mechanism but more robust for difficult surfaces.</span><a class="headerlink" href="#id2" title="Link to this image">¶</a></p>
-</figcaption>
-</figure>
-<p>The starting configuration avoids the rotation issue by providing the correct
-dimer orientation from the outset (<code class="docutils literal notranslate"><span class="pre">max_rot_iter</span> <span class="pre">=</span> <span class="pre">0</span></code>).</p>
-</section>
-<section id="configuration-reference">
-<h2>Configuration Reference<a class="headerlink" href="#configuration-reference" title="Link to this heading">¶</a></h2>
+<p>The example displaces the known LEPS saddle by 0.05 along a normalized
+direction. It uses a separation of 0.005 and a force threshold of 0.1.
+Both GP searches take the supplied orientation and set <code class="docutils literal notranslate"><span class="pre">max_rot_iter</span></code>
+to zero. This tests translation from a favorable starting point.
+A search with an unknown orientation also has to locate a suitable
+direction.</p>
+<p>Read <code class="docutils literal notranslate"><span class="pre">leps_dimer_comparison.jsonl</span></code>. Each method has its own <code class="docutils literal notranslate"><span class="pre">step</span></code>
+counter. In one run the last records and summary gave</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>Parameter</p></th>
-<th class="head"><p>Default</p></th>
-<th class="head"><p>Description</p></th>
+<tr class="row-odd"><th class="head"><p>Method</p></th>
+<th class="head"><p>Reported calls</p></th>
+<th class="head"><p>Last force measure</p></th>
+<th class="head"><p>Converged</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">conv_tol</span></code></p></td>
-<td><p>0.1</p></td>
-<td><p>Force norm convergence threshold</p></td>
+<tr class="row-even"><td><p>Standard dimer</p></td>
+<td><p>10</p></td>
+<td><p>0.06152</p></td>
+<td><p>yes</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dimer_sep</span></code></p></td>
-<td><p>0.005</p></td>
-<td><p>Half-length of the dimer</p></td>
+<tr class="row-odd"><td><p>GP-Dimer</p></td>
+<td><p>8</p></td>
+<td><p>0.09694</p></td>
+<td><p>yes</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_iter</span></code></p></td>
-<td><p>200</p></td>
-<td><p>Maximum outer iterations</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">max_rot_iter</span></code></p></td>
-<td><p>0</p></td>
-<td><p>Rotation steps per outer iter (0 = skip)</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_oracle_calls</span></code></p></td>
-<td><p>0 (unlimited)</p></td>
-<td><p>Oracle call budget</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">rff_features</span></code></p></td>
-<td><p>0 (exact GP)</p></td>
-<td><p>RFF feature count for PredModel</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fps_history</span></code></p></td>
-<td><p>0 (use all)</p></td>
-<td><p>FPS subset size</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">trust_radius</span></code></p></td>
-<td><p>0.1</p></td>
-<td><p>Trust region radius</p></td>
+<tr class="row-even"><td><p>OTGPD</p></td>
+<td><p>8</p></td>
+<td><p>0.08504</p></td>
+<td><p>yes</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<figure class="align-default" id="id1">
+<a class="reference internal image-reference" href="../_images/leps_dimer_convergence.png"><img alt="Three LEPS dimer traces finish below 0.1 at eight or ten reported calls." src="../_images/leps_dimer_convergence.png" style="width: 80%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The horizontal axis counts potential evaluations reported by each
+method. The vertical axis shows its own force measure.</span><a class="headerlink" href="#id1" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+</section>
+<section id="interpret-the-stopping-condition">
+<h2>Interpret the stopping condition<a class="headerlink" href="#interpret-the-stopping-condition" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">standard_dimer</span></code> uses the projected translational force norm and
+checks for negative curvature. The run above reported curvature
+-15.494.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">gp_dimer</span></code> takes inner steps on a fitted surface. It tests the
+translational force norm at a midpoint evaluated on the potential
+and the sign of the most recent GP curvature.</p></li>
+<li><p><a class="reference external" href="otgpd.html">OTGPD</a> uses the largest absolute gradient component for its outer
+force test. A threshold on this component can be met while the
+Euclidean norm still exceeds the same number.</p></li>
+</ul>
+<p>A first-order saddle has one negative Hessian eigenvalue in the
+physical subspace. Check that index independently before treating a
+candidate as a transition state. Relax short displacements on both
+sides of the mode and identify the minima they reach.</p>
+</section>
+<section id="set-the-controls">
+<h2>Set the controls<a class="headerlink" href="#set-the-controls" title="Link to this heading">¶</a></h2>
+<p>The <a class="reference external" href="../rustdoc/chemgp_core/dimer/struct.DimerConfig.html">DimerConfig</a> defaults differ from the LEPS example. In particular,
+<code class="docutils literal notranslate"><span class="pre">t_force_true</span></code> is 0.001 by default. The example changes it to 0.1.
+<code class="docutils literal notranslate"><span class="pre">t_force_gp</span></code> is the threshold on the model and defaults to 0.01.
+Use <code class="docutils literal notranslate"><span class="pre">max_outer_iter</span></code> for rounds of fitting and evaluation,
+<code class="docutils literal notranslate"><span class="pre">max_inner_iter</span></code> for model steps and <code class="docutils literal notranslate"><span class="pre">max_rot_iter</span></code> for rotation.
+The separation is a separate argument to the dimer routines.</p>
+<p>If the sign of the curvature changes with very small adjustments to
+the separation, compare gradients on the potential itself. Subtracting
+nearly equal gradients can make the estimate sensitive to numerical
+error. See the <a class="reference external" href="production_saddle.html">molecular saddle search</a> for preparing a displacement.</p>
 </section>
 </section>
 
@@ -392,7 +294,7 @@ dimer orientation from the outset (<code class="docutils literal notranslate"><s
     <a href="scalability.html">
       <i class="i-lucide chevron-left"></i>
       <div class="page-info">
-        <span>Previous</span><div class="title">Scalability: FPS + RFF</div></div>
+        <span>Previous</span><div class="title">Choosing a training subset and a feature count</div></div>
     </a>
   </div><div class="navigation-next">
     <a href="neb_method.html">

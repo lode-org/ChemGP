@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["build_feature_map","build_pair_scheme","compute_inverse_distances"],"struct":["PairScheme"]};

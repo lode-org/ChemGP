@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["AcquisitionStrategy"],"fn":["compute_all_neb_forces","energy_weighted_k","get_hessian_points","linear_interpolation","max_atom_force","neb_force","path_tangent","spring_force"],"struct":["NEBConfig","NEBForces","NEBPath"]};

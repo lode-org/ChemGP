@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["FeatureMode"],"fn":["build_rff","rff_predict","rff_predict_with_variance"],"struct":["RffConfig","RffModel"]};

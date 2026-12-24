@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["clip_to_max_move","optim_step"],"struct":["OptimState"]};

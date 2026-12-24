@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["LEPS_PRODUCT","LEPS_REACTANT","LEPS_SADDLE","MULLER_BROWN_MINIMA","MULLER_BROWN_SADDLES"],"fn":["leps_energy_gradient","leps_energy_gradient_2d","lj_energy_gradient","muller_brown_energy_gradient"]};

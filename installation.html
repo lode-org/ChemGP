@@ -45,14 +45,11 @@
               </a></li><li><a href="https://eondocs.org">
                 <span>eOn</span>
                 <small>Long-timescale molecular dynamics engine</small>
-              </a></li><li><a href="https://github.com/OmniPotentRPC/rgpot">
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
                 <span>rgpot</span>
                 <small>RPC potential evaluation for GP-accelerated optimization</small>
               </a></li></ul>
-      </li><li class="link">
-          <a href="https://crates.io/crates/chemgp-core">
-            <span>crates.io</span><i class="i-lucide external-link"></i></a>
-        </li></ul></nav>
+      </li><li class="link"><a href="rustdoc/chemgp_core/index.html">Rust API</a></li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -90,8 +87,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/gp_basics.html">GP Basics</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/minimization.html">Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/molecular_kernels.html">Molecular Kernels</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/hyperparameter_training.html">Hyperparameter Training</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/scalability.html">Scalability: FPS + RFF</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/hyperparameter_training.html">Fitting the kernel on LEPS</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/scalability.html">Choosing a training subset and a feature count</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/otgpd.html">OTGPD</a></li>
@@ -102,8 +99,8 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Reference</span></p>
 <ul>
-<li class="toctree-l1 _expand"><a class="reference internal" href="reference/architecture.html">Architecture</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="reference/kernel_design.html">Kernel Design</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="reference/architecture.html">Following a calculation through the crate</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="reference/kernel_design.html">Kernel design</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="reference/trust_regions.html">Trust Regions</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="api/index.html">API Reference</a></li>
 </ul>
@@ -117,10 +114,9 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#requirements">Requirements</a></li>
-<li><a class="reference internal" href="#building-from-source">Building from source</a></li>
-<li><a class="reference internal" href="#running-tests">Running tests</a></li>
-<li><a class="reference internal" href="#optional-features">Optional features</a></li>
+<li><a class="reference internal" href="#run-from-a-source-checkout">Run from a source checkout</a></li>
+<li><a class="reference internal" href="#use-the-library-from-another-workspace">Use the library from another workspace</a></li>
+<li><a class="reference internal" href="#select-the-features-your-example-uses">Select the features your example uses</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/lode-org/ChemGP"
   data-type="github" data-user="lode-org" data-repo="ChemGP">
@@ -144,7 +140,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/source/installation.rst">Edit this page</a>
+  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/orgmode/installation.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -173,93 +169,78 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://chemgp.rgoswami.me/_sources/installation.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://chemgp.rgoswami.me/_sources/installation.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://chemgp.rgoswami.me/_sources/installation.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//chemgp.rgoswami.me/_sources/installation.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//chemgp.rgoswami.me/_sources/installation.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="installation">
 <h1>Installation<a class="headerlink" href="#installation" title="Link to this heading">¶</a></h1>
-<section id="requirements">
-<h2>Requirements<a class="headerlink" href="#requirements" title="Link to this heading">¶</a></h2>
-<ul class="simple">
-<li><p>Rust 1.75+ (for building from source)</p></li>
-<li><p><a class="reference external" href="https://prefix.dev/pixi">pixi</a> (recommended, handles dependencies)</p></li>
-</ul>
+<section id="run-from-a-source-checkout">
+<h2>Run from a source checkout<a class="headerlink" href="#run-from-a-source-checkout" title="Link to this heading">¶</a></h2>
+<p>The examples live in the ChemGP workspace. Use a current stable Rust
+toolchain, Cargo and Git. The first build needs access to the dependency
+sources in <code class="docutils literal notranslate"><span class="pre">Cargo.lock</span></code>. Start in the directory containing that file.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--locked<span class="w"> </span>-p<span class="w"> </span>chemgp-core
+</span><span data-line="2">cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--locked<span class="w"> </span>-p<span class="w"> </span>chemgp-core
+</span><span data-line="3">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--locked<span class="w"> </span>--example<span class="w"> </span>mb_minimize
+</span></pre></div>
+</div>
+<p>Check that the tests pass and that the example writes
+<code class="docutils literal notranslate"><span class="pre">mb_minimize_comparison.jsonl</span></code>. Follow the <a class="reference external" href="quickstart.html">quickstart</a> to interpret the
+last record. This example uses an analytic surface and needs no server.</p>
+<p>A lockfile error can mean that Cargo is too old for the checked-in
+format or that the manifest and lockfile describe different revisions.
+Check <code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">--version</span></code> and <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">status</span></code> before changing dependencies.</p>
 </section>
-<section id="building-from-source">
-<h2>Building from source<a class="headerlink" href="#building-from-source" title="Link to this heading">¶</a></h2>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">git<span class="w"> </span>clone<span class="w"> </span>https://github.com/lode-org/ChemGP.git
-</span><span data-line="2"><span class="nb">cd</span><span class="w"> </span>ChemGP
-</span><span data-line="3">cargo<span class="w"> </span>build<span class="w"> </span>--release
-</span></pre></div>
-</div>
-<p>Or using pixi:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>dev<span class="w"> </span>build
-</span></pre></div>
-</div>
-</section>
-<section id="running-tests">
-<h2>Running tests<a class="headerlink" href="#running-tests" title="Link to this heading">¶</a></h2>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-p<span class="w"> </span>chemgp-core
-</span></pre></div>
-</div>
-<p>Or:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>dev<span class="w"> </span><span class="nb">test</span>
-</span></pre></div>
-</div>
-</section>
-<section id="optional-features">
-<h2>Optional features<a class="headerlink" href="#optional-features" title="Link to this heading">¶</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">chemgp-core</span></code> crate has three optional feature flags:</p>
-<dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">io</span></code></dt><dd><p>Enables file I/O through <code class="docutils literal notranslate"><span class="pre">chemfiles</span></code> (for <code class="docutils literal notranslate"><span class="pre">.extxyz</span></code>) and
-<code class="docutils literal notranslate"><span class="pre">readcon-core</span></code> (for <code class="docutils literal notranslate"><span class="pre">.con</span></code> files).</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">rgpot</span></code></dt><dd><p>Enables the RPC oracle interface through <code class="docutils literal notranslate"><span class="pre">rgpot-core</span></code> for
-connecting to external potential energy calculators.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">rgdesc</span></code></dt><dd><p>Enables <code class="docutils literal notranslate"><span class="pre">chemgp_core::rgdesc_adapter</span></code> backed by <code class="docutils literal notranslate"><span class="pre">rgdesc-core</span></code>
-0.1.0 for differentiable inverse-distance, Morse pair, SOAP, and ACE
-descriptors and analytic Jacobians.</p>
-</dd>
-</dl>
-<p>Enable features in your <code class="docutils literal notranslate"><span class="pre">Cargo.toml</span></code>:</p>
+<section id="use-the-library-from-another-workspace">
+<h2>Use the library from another workspace<a class="headerlink" href="#use-the-library-from-another-workspace" title="Link to this heading">¶</a></h2>
+<p>For a local checkout next to your application, add the following entry
+to its manifest. Adjust the relative path to point at the crate inside
+the ChemGP workspace.</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[dependencies]</span>
-</span><span data-line="2"><span class="n">chemgp-core</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;io&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;rgpot&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;rgdesc&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="2"><span class="n">chemgp-core</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;../ChemGP/crates/chemgp-core&quot;</span><span class="w"> </span><span class="p">}</span>
 </span></pre></div>
 </div>
+<p>Run <code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">check</span></code> from the application. In Rust, import the crate as
+<code class="docutils literal notranslate"><span class="pre">chemgp_core</span></code>. See the <a class="reference external" href="api/index.html">API reference</a> for the function signatures and
+configuration types.</p>
+</section>
+<section id="select-the-features-your-example-uses">
+<h2>Select the features your example uses<a class="headerlink" href="#select-the-features-your-example-uses" title="Link to this heading">¶</a></h2>
+<p>The default build enables none of the optional features.</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Feature</p></th>
+<th class="head"><p>What it adds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>io</p></td>
+<td><p>Extended XYZ and CON structure readers and writers</p></td>
+</tr>
+<tr class="row-odd"><td><p>rgpot</p></td>
+<td><p>Communication with a potential server over RPC</p></td>
+</tr>
+<tr class="row-even"><td><p>rgpot<sub>local</sub></p></td>
+<td><p>In-process evaluation with a local potential</p></td>
+</tr>
+<tr class="row-odd"><td><p>cli</p></td>
+<td><p>Command line parsing for the band example</p></td>
+</tr>
+<tr class="row-even"><td><p>rgdesc</p></td>
+<td><p>Descriptor adapter and its coordinate derivatives</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For example, the System 100 band uses <code class="docutils literal notranslate"><span class="pre">io,rgpot,cli</span></code>. To check the
+available options before starting the molecular server, run</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>rpc<span class="w"> </span>cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--features<span class="w"> </span>io,rgpot,cli<span class="w"> </span>--example<span class="w"> </span>system100_neb<span class="w"> </span>--<span class="w"> </span>--help
+</span></pre></div>
+</div>
+<p>The repository defines Pixi environments for Linux on x86-64. Use
+<code class="docutils literal notranslate"><span class="pre">rpc</span></code> for the server and its client, <code class="docutils literal notranslate"><span class="pre">dev</span></code> for the examples and
+benchmarks, and <code class="docutils literal notranslate"><span class="pre">docs</span></code> to export the Org sources and build the manual.
+The RPC examples need the Cap’n Proto compiler on the path. See
+<a class="reference external" href="tutorials/production_minimize.html">Production Minimization</a> for a connection test and the weights file.</p>
 </section>
 </section>
 

@@ -45,14 +45,11 @@
               </a></li><li><a href="https://eondocs.org">
                 <span>eOn</span>
                 <small>Long-timescale molecular dynamics engine</small>
-              </a></li><li><a href="https://github.com/OmniPotentRPC/rgpot">
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
                 <span>rgpot</span>
                 <small>RPC potential evaluation for GP-accelerated optimization</small>
               </a></li></ul>
-      </li><li class="link">
-          <a href="https://crates.io/crates/chemgp-core">
-            <span>crates.io</span><i class="i-lucide external-link"></i></a>
-        </li></ul></nav>
+      </li><li class="link"><a href="rustdoc/chemgp_core/index.html">Rust API</a></li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -90,8 +87,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/gp_basics.html">GP Basics</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/minimization.html">Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/molecular_kernels.html">Molecular Kernels</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/hyperparameter_training.html">Hyperparameter Training</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/scalability.html">Scalability: FPS + RFF</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/hyperparameter_training.html">Fitting the kernel on LEPS</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/scalability.html">Choosing a training subset and a feature count</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/otgpd.html">OTGPD</a></li>
@@ -102,8 +99,8 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Reference</span></p>
 <ul>
-<li class="toctree-l1 _expand"><a class="reference internal" href="reference/architecture.html">Architecture</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="reference/kernel_design.html">Kernel Design</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="reference/architecture.html">Following a calculation through the crate</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="reference/kernel_design.html">Kernel design</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="reference/trust_regions.html">Trust Regions</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="api/index.html">API Reference</a></li>
 </ul>
@@ -117,22 +114,10 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#from-rust">From Rust</a></li>
-<li><a class="reference internal" href="#examples">Examples</a><ul>
-<li><a class="reference internal" href="#mbminimize-2d-cartesianse">mb<sub>minimize</sub>(2D, CartesianSE)</a></li>
-<li><a class="reference internal" href="#lepsminimize-molecular-molinvdistse">leps<sub>minimize</sub>(molecular, MolInvDistSE)</a></li>
-<li><a class="reference internal" href="#lepsdimer-saddle-point-search">leps<sub>dimer</sub>(saddle point search)</a></li>
-<li><a class="reference internal" href="#lepsneb-minimum-energy-path">leps<sub>neb</sub>(minimum energy path)</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#interpreting-jsonl-output">Interpreting JSONL output</a><ul>
-<li><a class="reference internal" href="#minimize-jsonl">Minimize JSONL</a></li>
-<li><a class="reference internal" href="#dimer-jsonl">Dimer JSONL</a></li>
-<li><a class="reference internal" href="#neb-jsonl">NEB JSONL</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#plotting">Plotting</a></li>
-<li><a class="reference internal" href="#next-steps">Next steps</a></li>
+<li><a class="reference internal" href="#find-a-minimum-on-a-plane">Find a minimum on a plane</a></li>
+<li><a class="reference internal" href="#inspect-the-result">Inspect the result</a></li>
+<li><a class="reference internal" href="#use-the-rust-api">Use the Rust API</a></li>
+<li><a class="reference internal" href="#change-the-question">Change the question</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/lode-org/ChemGP"
   data-type="github" data-user="lode-org" data-repo="ChemGP">
@@ -156,7 +141,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/source/quickstart.rst">Edit this page</a>
+  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/orgmode/quickstart.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -185,161 +170,164 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://chemgp.rgoswami.me/_sources/quickstart.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://chemgp.rgoswami.me/_sources/quickstart.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://chemgp.rgoswami.me/_sources/quickstart.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//chemgp.rgoswami.me/_sources/quickstart.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//chemgp.rgoswami.me/_sources/quickstart.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="quickstart">
 <h1>Quickstart<a class="headerlink" href="#quickstart" title="Link to this heading">¶</a></h1>
-<p>This page covers running the included examples and interpreting their output.</p>
-<section id="from-rust">
-<h2>From Rust<a class="headerlink" href="#from-rust" title="Link to this heading">¶</a></h2>
-<p>Add <code class="docutils literal notranslate"><span class="pre">chemgp-core</span></code> to your <code class="docutils literal notranslate"><span class="pre">Cargo.toml</span></code>:</p>
-<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[dependencies]</span>
-</span><span data-line="2"><span class="n">chemgp-core</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
+<section id="find-a-minimum-on-a-plane">
+<h2>Find a minimum on a plane<a class="headerlink" href="#find-a-minimum-on-a-plane" title="Link to this heading">¶</a></h2>
+<p>Start in the root of a <a class="reference external" href="installation.html">ChemGP checkout</a> with a stable Rust toolchain.
+The Muller-Brown example supplies the energy and gradient analytically.
+It needs neither a server nor a training file.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--locked<span class="w"> </span>--example<span class="w"> </span>mb_minimize
 </span></pre></div>
 </div>
-<p>Run the Muller-Brown minimization example (2D, <code class="docutils literal notranslate"><span class="pre">CartesianSE</span></code> kernel):</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--example<span class="w"> </span>mb_minimize
-</span></pre></div>
-</div>
-<p>Expected output:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">GP</span> <span class="n">minimize</span><span class="p">:</span> <span class="mi">7</span> <span class="n">oracle</span> <span class="n">calls</span><span class="p">,</span> <span class="n">final</span> <span class="n">E</span> <span class="o">=</span> <span class="o">-</span><span class="mf">108.1667</span><span class="p">,</span> <span class="n">converged</span> <span class="o">=</span> <span class="n">true</span>
-</span><span data-line="2"><span class="n">Direct</span> <span class="n">minimize</span><span class="p">:</span> <span class="mi">34</span> <span class="n">oracle</span> <span class="n">calls</span><span class="p">,</span> <span class="n">final</span> <span class="n">E</span> <span class="o">=</span> <span class="o">-</span><span class="mf">108.1667</span>
-</span><span data-line="3"><span class="n">Output</span><span class="p">:</span> <span class="n">mb_minimize_comparison</span><span class="o">.</span><span class="n">jsonl</span>
-</span></pre></div>
-</div>
-<p>The GP minimizer found the same minimum in 7 oracle calls that gradient descent
-needed 34 for. The <code class="docutils literal notranslate"><span class="pre">.jsonl</span></code> file contains per-step convergence data.</p>
+<p>The example starts at <code class="docutils literal notranslate"><span class="pre">(0.4,</span> <span class="pre">0.2)</span></code>. A Gaussian process (GP) suggests
+steps using a Cartesian kernel. A second run follows the gradient of
+the same surface directly. Both ask for a gradient norm below 1.0.
+The GP search has a budget of 50 reported calls. The direct loop
+allows 200. One call returns both the energy and its gradient.</p>
 </section>
-<section id="examples">
-<h2>Examples<a class="headerlink" href="#examples" title="Link to this heading">¶</a></h2>
-<p>Four self-contained examples demonstrate the core methods. Each produces a
-<code class="docutils literal notranslate"><span class="pre">.jsonl</span></code> file with per-step data:</p>
-<section id="mbminimize-2d-cartesianse">
-<h3>mb<sub>minimize</sub>(2D, CartesianSE)<a class="headerlink" href="#mbminimize-2d-cartesianse" title="Link to this heading">¶</a></h3>
-<p>GP-guided minimization on the Muller-Brown 2D surface. Demonstrates the
-<code class="docutils literal notranslate"><span class="pre">CartesianSE</span></code> kernel and the importance of <code class="docutils literal notranslate"><span class="pre">dedup_tol</span></code> for non-molecular
-surfaces. GP: 7 calls, direct GD: 34 calls.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--example<span class="w"> </span>mb_minimize
+<section id="inspect-the-result">
+<h2>Inspect the result<a class="headerlink" href="#inspect-the-result" title="Link to this heading">¶</a></h2>
+<p>Open <code class="docutils literal notranslate"><span class="pre">mb_minimize_comparison.jsonl</span></code> in the directory where you ran
+Cargo. Each line is one JSON object. The first line gives the initial
+energy. The last line summarizes both runs. Use Python 3 to inspect the
+file.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">&quot;mb_minimize_comparison.jsonl&quot;</span><span class="p">)</span>
+</span><span data-line="5"><span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">()</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+</span><span data-line="6">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">stream</span><span class="p">]</span>
+</span><span data-line="7"><span class="n">summary</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+</span><span data-line="8"><span class="k">assert</span> <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;summary&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">True</span>
+</span><span data-line="9"><span class="k">for</span> <span class="n">method</span> <span class="ow">in</span> <span class="p">(</span><span class="n">summary</span><span class="p">[</span><span class="s2">&quot;gp_method&quot;</span><span class="p">],</span> <span class="s2">&quot;classical&quot;</span><span class="p">):</span>
+</span><span data-line="10">    <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span><span class="n">row</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;method&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="n">method</span><span class="p">]</span>
+</span><span data-line="11">    <span class="nb">print</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="s2">&quot;initial energy&quot;</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;energy&quot;</span><span class="p">],</span> <span class="mi">4</span><span class="p">))</span>
+</span><span data-line="12">    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;last recorded step&quot;</span><span class="p">,</span> <span class="n">steps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">&quot;step&quot;</span><span class="p">])</span>
+</span><span data-line="13"><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;GP&quot;</span><span class="p">,</span> <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;gp_calls&quot;</span><span class="p">],</span> <span class="nb">round</span><span class="p">(</span><span class="n">summary</span><span class="p">[</span><span class="s2">&quot;gp_energy&quot;</span><span class="p">],</span> <span class="mi">4</span><span class="p">))</span>
+</span><span data-line="14"><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Direct&quot;</span><span class="p">,</span> <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;direct_calls&quot;</span><span class="p">],</span> <span class="nb">round</span><span class="p">(</span><span class="n">summary</span><span class="p">[</span><span class="s2">&quot;direct_energy&quot;</span><span class="p">],</span> <span class="mi">4</span><span class="p">))</span>
+</span><span data-line="15"><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;GP converged&quot;</span><span class="p">,</span> <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;gp_converged&quot;</span><span class="p">])</span>
+</span></pre></div>
+</div>
+<p>For the default example, a run gave</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">chemgp</span> <span class="n">initial</span> <span class="n">energy</span> <span class="o">-</span><span class="mf">80.9006</span>
+</span><span data-line="2"><span class="n">last</span> <span class="n">recorded</span> <span class="n">step</span> <span class="mi">49</span>
+</span><span data-line="3"><span class="n">classical</span> <span class="n">initial</span> <span class="n">energy</span> <span class="o">-</span><span class="mf">80.9006</span>
+</span><span data-line="4"><span class="n">last</span> <span class="n">recorded</span> <span class="n">step</span> <span class="mi">33</span>
+</span><span data-line="5"><span class="n">GP</span> <span class="mi">50</span> <span class="o">-</span><span class="mf">106.8686</span>
+</span><span data-line="6"><span class="n">Direct</span> <span class="mi">34</span> <span class="o">-</span><span class="mf">108.1667</span>
+</span><span data-line="7"><span class="n">GP</span> <span class="n">converged</span> <span class="kc">False</span>
+</span></pre></div>
+</div>
+<p>The shared starting energy checks that the two traces begin at the
+same point. The last two energies differ. The GP run reached its call
+budget before the gradient met the tolerance. The direct loop stopped
+when the gradient met that tolerance. An exit status of zero means the
+example ran successfully. Check <code class="docutils literal notranslate"><span class="pre">gp_converged</span></code> before using its final
+point as a minimum.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">step</span></code> index starts at zero. Use <code class="docutils literal notranslate"><span class="pre">oracle_calls</span></code> on the horizontal
+axis for the recorded search. The solver evaluates its returned point
+again outside that count. The <a class="reference external" href="tutorials/minimization.html">minimization tutorial</a> explains why
+the last trial and the returned point can differ.</p>
+<p>For a new run, save the trace under a different
+name by setting <code class="docutils literal notranslate"><span class="pre">CHEMGP_BENCH_OUTPUT</span></code> to a file path. Check that
+<code class="docutils literal notranslate"><span class="pre">CHEMGP_BENCH_VARIANT</span></code> is unset to reproduce the default method.</p>
+</section>
+<section id="use-the-rust-api">
+<h2>Use the Rust API<a class="headerlink" href="#use-the-rust-api" title="Link to this heading">¶</a></h2>
+<p>Run a three-atom example that calls <code class="docutils literal notranslate"><span class="pre">gp_minimize</span></code> directly and fits
+a GP to the returned observations.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--locked<span class="w"> </span>--example<span class="w"> </span>first_minimum
+</span></pre></div>
+</div>
+<p>Check for <code class="docutils literal notranslate"><span class="pre">CONVERGED</span></code> and a maximum force below 0.01. A run with
+the default settings printed</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">CONVERGED</span> <span class="n">E</span><span class="o">=-</span><span class="mf">4.514934</span> <span class="n">max_force</span><span class="o">=</span><span class="mf">0.009885</span>
+</span><span data-line="2"><span class="n">first</span> <span class="n">energy</span><span class="o">=-</span><span class="mf">4.506026</span> <span class="n">prediction</span><span class="o">=-</span><span class="mf">4.506071</span>
+</span></pre></div>
+</div>
+<p>The first line describes the returned geometry. The second compares
+the energy of the starting point with its prediction from the fitted
+GP. Restore the energy offset before comparing them. The starting
+point belongs to the training set, so this check tells you little
+about errors at new geometries. The <a class="reference external" href="https://github.com/lode-org/ChemGP/blob/main/CHEATSHEET.org">quick reference</a> explains the
+arguments.</p>
+<div class="highlight-rust notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">use</span><span class="w"> </span><span class="n">chemgp_core</span><span class="p">::</span><span class="n">error</span><span class="p">::</span><span class="n">GpResult</span><span class="p">;</span>
+</span><span data-line="2"><span class="k">use</span><span class="w"> </span><span class="n">chemgp_core</span><span class="p">::</span><span class="n">kernel</span><span class="p">::{</span><span class="n">Kernel</span><span class="p">,</span><span class="w"> </span><span class="n">MolInvDistSE</span><span class="p">};</span>
+</span><span data-line="3"><span class="k">use</span><span class="w"> </span><span class="n">chemgp_core</span><span class="p">::</span><span class="n">minimize</span><span class="p">::{</span><span class="n">gp_minimize</span><span class="p">,</span><span class="w"> </span><span class="n">MinimizationConfig</span><span class="p">};</span>
+</span><span data-line="4"><span class="k">use</span><span class="w"> </span><span class="n">chemgp_core</span><span class="p">::</span><span class="n">neb_path</span><span class="p">::</span><span class="n">max_atom_force</span><span class="p">;</span>
+</span><span data-line="5"><span class="k">use</span><span class="w"> </span><span class="n">chemgp_core</span><span class="p">::</span><span class="n">potentials</span><span class="p">::{</span><span class="n">leps_energy_gradient</span><span class="p">,</span><span class="w"> </span><span class="n">LEPS_REACTANT</span><span class="p">};</span>
+</span><span data-line="6"><span class="k">use</span><span class="w"> </span><span class="n">chemgp_core</span><span class="p">::</span><span class="n">predict</span><span class="p">::</span><span class="n">predict_with_variance</span><span class="p">;</span>
+</span><span data-line="7"><span class="k">use</span><span class="w"> </span><span class="n">chemgp_core</span><span class="p">::</span><span class="n">train</span><span class="p">::{</span><span class="n">prepare_training_targets</span><span class="p">,</span><span class="w"> </span><span class="n">train_model</span><span class="p">};</span>
+</span><span data-line="8"><span class="k">use</span><span class="w"> </span><span class="n">chemgp_core</span><span class="p">::</span><span class="n">types</span><span class="p">::{</span><span class="n">init_kernel</span><span class="p">,</span><span class="w"> </span><span class="n">GPModel</span><span class="p">};</span>
+</span><span data-line="9">
+</span><span data-line="10"><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GpResult</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="11"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">kernel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Kernel</span><span class="p">::</span><span class="n">MolInvDist</span><span class="p">(</span><span class="n">MolInvDistSE</span><span class="p">::</span><span class="n">isotropic</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[]));</span>
+</span><span data-line="12"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MinimizationConfig</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="13"><span class="w">        </span><span class="n">max_iter</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span><span class="p">,</span>
+</span><span data-line="14"><span class="w">        </span><span class="n">max_oracle_calls</span><span class="p">:</span><span class="w"> </span><span class="mi">50</span><span class="p">,</span>
+</span><span data-line="15"><span class="w">        </span><span class="n">conv_tol</span><span class="p">:</span><span class="w"> </span><span class="mf">0.01</span><span class="p">,</span>
+</span><span data-line="16"><span class="w">        </span><span class="n">verbose</span><span class="p">:</span><span class="w"> </span><span class="nc">false</span><span class="p">,</span>
+</span><span data-line="17"><span class="w">        </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span>
+</span><span data-line="18"><span class="w">    </span><span class="p">};</span>
+</span><span data-line="19"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gp_minimize</span><span class="p">(</span>
+</span><span data-line="20"><span class="w">        </span><span class="o">&amp;</span><span class="n">leps_energy_gradient</span><span class="p">,</span>
+</span><span data-line="21"><span class="w">        </span><span class="o">&amp;</span><span class="n">LEPS_REACTANT</span><span class="p">,</span>
+</span><span data-line="22"><span class="w">        </span><span class="o">&amp;</span><span class="n">kernel</span><span class="p">,</span>
+</span><span data-line="23"><span class="w">        </span><span class="o">&amp;</span><span class="n">config</span><span class="p">,</span>
+</span><span data-line="24"><span class="w">        </span><span class="nb">None</span><span class="p">,</span>
+</span><span data-line="25"><span class="w">    </span><span class="p">);</span>
+</span><span data-line="26"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">force</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">max_atom_force</span><span class="p">(</span><span class="o">&amp;</span><span class="n">result</span><span class="p">.</span><span class="n">g_final</span><span class="p">,</span><span class="w"> </span><span class="n">LEPS_REACTANT</span><span class="p">.</span><span class="n">len</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+</span><span data-line="27"><span class="w">    </span><span class="fm">println!</span><span class="p">(</span>
+</span><span data-line="28"><span class="w">        </span><span class="s">&quot;{} E={:.6} max_force={force:.6}&quot;</span><span class="p">,</span>
+</span><span data-line="29"><span class="w">        </span><span class="n">result</span><span class="p">.</span><span class="n">stop_reason</span><span class="p">,</span><span class="w"> </span><span class="n">result</span><span class="p">.</span><span class="n">e_final</span>
+</span><span data-line="30"><span class="w">    </span><span class="p">);</span>
+</span><span data-line="31"><span class="w">    </span><span class="fm">assert!</span><span class="p">(</span><span class="n">result</span><span class="p">.</span><span class="n">converged</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">force</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">config</span><span class="p">.</span><span class="n">conv_tol</span><span class="p">);</span>
+</span><span data-line="32">
+</span><span data-line="33"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">result</span><span class="p">.</span><span class="n">final_training_data</span><span class="p">;</span>
+</span><span data-line="34"><span class="w">    </span><span class="fm">assert!</span><span class="p">(</span><span class="n">samples</span><span class="p">.</span><span class="n">npoints</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span data-line="35"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">targets</span><span class="p">,</span><span class="w"> </span><span class="n">reference</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">prepare_training_targets</span><span class="p">(</span><span class="n">samples</span><span class="p">);</span>
+</span><span data-line="36"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">fitted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init_kernel</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">kernel</span><span class="p">);</span>
+</span><span data-line="37"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GPModel</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">fitted</span><span class="p">,</span><span class="w"> </span><span class="n">samples</span><span class="p">,</span><span class="w"> </span><span class="n">targets</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-4</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span data-line="38"><span class="w">    </span><span class="n">train_model</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">model</span><span class="p">,</span><span class="w"> </span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+</span><span data-line="39"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">mean</span><span class="p">,</span><span class="w"> </span><span class="n">variance</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">predict_with_variance</span><span class="p">(</span><span class="o">&amp;</span><span class="n">model</span><span class="p">,</span><span class="w"> </span><span class="n">samples</span><span class="p">.</span><span class="n">col</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span data-line="40"><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">mean</span><span class="p">.</span><span class="n">len</span><span class="p">(),</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">LEPS_REACTANT</span><span class="p">.</span><span class="n">len</span><span class="p">());</span>
+</span><span data-line="41"><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">variance</span><span class="p">.</span><span class="n">len</span><span class="p">(),</span><span class="w"> </span><span class="n">mean</span><span class="p">.</span><span class="n">len</span><span class="p">());</span>
+</span><span data-line="42"><span class="w">    </span><span class="fm">assert!</span><span class="p">(</span><span class="n">mean</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">chain</span><span class="p">(</span><span class="o">&amp;</span><span class="n">variance</span><span class="p">).</span><span class="n">all</span><span class="p">(</span><span class="o">|</span><span class="n">v</span><span class="o">|</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">is_finite</span><span class="p">()));</span>
+</span><span data-line="43"><span class="w">    </span><span class="fm">println!</span><span class="p">(</span>
+</span><span data-line="44"><span class="w">        </span><span class="s">&quot;first energy={reference:.6} prediction={:.6}&quot;</span><span class="p">,</span>
+</span><span data-line="45"><span class="w">        </span><span class="n">reference</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">mean</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="46"><span class="w">    </span><span class="p">);</span>
+</span><span data-line="47"><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span>
+</span><span data-line="48"><span class="p">}</span>
 </span></pre></div>
 </div>
 </section>
-<section id="lepsminimize-molecular-molinvdistse">
-<h3>leps<sub>minimize</sub>(molecular, MolInvDistSE)<a class="headerlink" href="#lepsminimize-molecular-molinvdistse" title="Link to this heading">¶</a></h3>
-<p>GP-guided minimization on the LEPS surface (collinear H + H2). Demonstrates the
-<code class="docutils literal notranslate"><span class="pre">MolInvDistSE</span></code> kernel with molecular invariances. GP: 9 calls, direct GD: 200+
-calls (still not converged).</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--example<span class="w"> </span>leps_minimize
-</span></pre></div>
-</div>
-</section>
-<section id="lepsdimer-saddle-point-search">
-<h3>leps<sub>dimer</sub>(saddle point search)<a class="headerlink" href="#lepsdimer-saddle-point-search" title="Link to this heading">¶</a></h3>
-<p>Standard dimer vs GP-Dimer vs OTGPD for transition state search. Demonstrates
-how the GP surrogate reduces saddle point search cost by ~3.5x.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--example<span class="w"> </span>leps_dimer
-</span></pre></div>
-</div>
-</section>
-<section id="lepsneb-minimum-energy-path">
-<h3>leps<sub>neb</sub>(minimum energy path)<a class="headerlink" href="#lepsneb-minimum-energy-path" title="Link to this heading">¶</a></h3>
-<p>Standard NEB vs GP-NEB AIE vs GP-NEB OIE for finding the minimum energy path.
-Demonstrates per-bead FPS and LCB image selection. OIE: 49 calls, standard: 127
-calls.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--example<span class="w"> </span>leps_neb
-</span></pre></div>
-</div>
-</section>
-</section>
-<section id="interpreting-jsonl-output">
-<h2>Interpreting JSONL output<a class="headerlink" href="#interpreting-jsonl-output" title="Link to this heading">¶</a></h2>
-<p>Each example writes a <code class="docutils literal notranslate"><span class="pre">.jsonl</span></code> file (one JSON object per line). The fields vary
-by method:</p>
-<section id="minimize-jsonl">
-<h3>Minimize JSONL<a class="headerlink" href="#minimize-jsonl" title="Link to this heading">¶</a></h3>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="s2">&quot;method&quot;</span><span class="p">:</span><span class="s2">&quot;gp_minimize&quot;</span><span class="p">,</span><span class="s2">&quot;step&quot;</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="s2">&quot;energy&quot;</span><span class="p">:</span><span class="o">-</span><span class="mf">45.123</span><span class="p">,</span><span class="s2">&quot;oracle_calls&quot;</span><span class="p">:</span><span class="mi">1</span><span class="p">}</span>
-</span><span data-line="2"><span class="p">{</span><span class="s2">&quot;method&quot;</span><span class="p">:</span><span class="s2">&quot;gp_minimize&quot;</span><span class="p">,</span><span class="s2">&quot;step&quot;</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="s2">&quot;energy&quot;</span><span class="p">:</span><span class="o">-</span><span class="mf">87.456</span><span class="p">,</span><span class="s2">&quot;oracle_calls&quot;</span><span class="p">:</span><span class="mi">2</span><span class="p">}</span>
-</span><span data-line="3"><span class="o">...</span>
-</span><span data-line="4"><span class="p">{</span><span class="s2">&quot;method&quot;</span><span class="p">:</span><span class="s2">&quot;direct_minimize&quot;</span><span class="p">,</span><span class="s2">&quot;step&quot;</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="s2">&quot;energy&quot;</span><span class="p">:</span><span class="o">-</span><span class="mf">45.123</span><span class="p">,</span><span class="s2">&quot;oracle_calls&quot;</span><span class="p">:</span><span class="mi">1</span><span class="p">}</span>
+<section id="change-the-question">
+<h2>Change the question<a class="headerlink" href="#change-the-question" title="Link to this heading">¶</a></h2>
+<p>The LEPS examples model three collinear hydrogen atoms. Run one at a
+time and inspect both its console output and its trace.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--locked<span class="w"> </span>--example<span class="w"> </span>leps_minimize
+</span><span data-line="2">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--locked<span class="w"> </span>--example<span class="w"> </span>leps_dimer
+</span><span data-line="3">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--locked<span class="w"> </span>--example<span class="w"> </span>leps_neb
 </span></pre></div>
 </div>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">method</span></code>: “gp<sub>minimize</sub>&quot; or “direct<sub>minimize</sub>&quot;</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">step</span></code>: iteration index</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">energy</span></code>: energy at this step</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">oracle_calls</span></code>: cumulative oracle call count</p></li>
+<li><p>For <a class="reference external" href="tutorials/minimization.html">relaxation</a>, read <code class="docutils literal notranslate"><span class="pre">leps_minimize_comparison.jsonl</span></code>. The
+<code class="docutils literal notranslate"><span class="pre">max_fatom</span></code> field gives the largest force on an atom. Check the
+final energies too. Two structures can satisfy the force tolerance
+in different parts of the surface.</p></li>
+<li><p>For a <a class="reference external" href="tutorials/dimer_method.html">saddle point</a>, read <code class="docutils literal notranslate"><span class="pre">leps_dimer_comparison.jsonl</span></code>. Compare
+<code class="docutils literal notranslate"><span class="pre">force</span></code> for each method. A small force alone cannot distinguish a
+minimum from a saddle. Check the curvature along the dimer direction.</p></li>
+<li><p>For a <a class="reference external" href="tutorials/neb_method.html">reaction path</a>, read <code class="docutils literal notranslate"><span class="pre">leps_neb_comparison.jsonl</span></code>. Compare
+<code class="docutils literal notranslate"><span class="pre">max_force</span></code> against <code class="docutils literal notranslate"><span class="pre">conv_tol</span></code> and check the convergence messages.
+The final record counts evaluations, including calls between plotted
+steps. Read the convergence flags for each method separately.</p></li>
 </ul>
-<p>Plot <code class="docutils literal notranslate"><span class="pre">energy</span></code> vs <code class="docutils literal notranslate"><span class="pre">oracle_calls</span></code> to compare GP efficiency against direct GD.</p>
-</section>
-<section id="dimer-jsonl">
-<h3>Dimer JSONL<a class="headerlink" href="#dimer-jsonl" title="Link to this heading">¶</a></h3>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="s2">&quot;method&quot;</span><span class="p">:</span><span class="s2">&quot;gp_dimer&quot;</span><span class="p">,</span><span class="s2">&quot;step&quot;</span><span class="p">:</span><span class="mi">5</span><span class="p">,</span><span class="s2">&quot;energy&quot;</span><span class="p">:</span><span class="o">-</span><span class="mf">0.012</span><span class="p">,</span><span class="s2">&quot;force&quot;</span><span class="p">:</span><span class="mf">0.045</span><span class="p">,</span><span class="s2">&quot;oracle_calls&quot;</span><span class="p">:</span><span class="mi">8</span><span class="p">}</span>
-</span></pre></div>
-</div>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">force</span></code>: gradient norm (should decrease toward convergence)</p></li>
-</ul>
-<p>Plot <code class="docutils literal notranslate"><span class="pre">force</span></code> vs <code class="docutils literal notranslate"><span class="pre">oracle_calls</span></code> on a log scale to compare convergence rates.</p>
-</section>
-<section id="neb-jsonl">
-<h3>NEB JSONL<a class="headerlink" href="#neb-jsonl" title="Link to this heading">¶</a></h3>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="s2">&quot;method&quot;</span><span class="p">:</span><span class="s2">&quot;gp_neb_oie&quot;</span><span class="p">,</span><span class="s2">&quot;step&quot;</span><span class="p">:</span><span class="mi">10</span><span class="p">,</span><span class="s2">&quot;max_force&quot;</span><span class="p">:</span><span class="mf">0.078</span><span class="p">,</span><span class="s2">&quot;oracle_calls&quot;</span><span class="p">:</span><span class="mi">30</span><span class="p">}</span>
-</span></pre></div>
-</div>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">max_force</span></code>: maximum NEB force across all images</p></li>
-</ul>
-<p>Plot <code class="docutils literal notranslate"><span class="pre">max_force</span></code> vs <code class="docutils literal notranslate"><span class="pre">oracle_calls</span></code> on a log scale.</p>
-</section>
-</section>
-<section id="plotting">
-<h2>Plotting<a class="headerlink" href="#plotting" title="Link to this heading">¶</a></h2>
-<p>Generate comparison plots from the JSONL data:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>dev<span class="w"> </span>figures
-</span></pre></div>
-</div>
-<p>This runs all examples and produces PDF figures in <code class="docutils literal notranslate"><span class="pre">scripts/figures/tutorial/output/</span></code>.</p>
-</section>
-<section id="next-steps">
-<h2>Next steps<a class="headerlink" href="#next-steps" title="Link to this heading">¶</a></h2>
-<ul class="simple">
-<li><p><a class="reference external" href="tutorials/gp_basics.rst">GP Basics</a>: understand the GP model underlying all methods</p></li>
-<li><p><a class="reference external" href="tutorials/minimization.rst">Minimization</a>: detailed tutorial on GP-guided minimization</p></li>
-<li><p><a class="reference external" href="reference/architecture.rst">Architecture</a>: how the four shared components work together</p></li>
-</ul>
+<p>For the model behind the first example, see <a class="reference external" href="tutorials/gp_basics.html">Gaussian process regression</a>.
+The <a class="reference external" href="api/index.html">Rust API</a> links to the configuration and result types.</p>
 </section>
 </section>
 

@@ -45,14 +45,11 @@
               </a></li><li><a href="https://eondocs.org">
                 <span>eOn</span>
                 <small>Long-timescale molecular dynamics engine</small>
-              </a></li><li><a href="https://github.com/OmniPotentRPC/rgpot">
+              </a></li><li><a href="https://rgpot.rgoswami.me/">
                 <span>rgpot</span>
                 <small>RPC potential evaluation for GP-accelerated optimization</small>
               </a></li></ul>
-      </li><li class="link">
-          <a href="https://crates.io/crates/chemgp-core">
-            <span>crates.io</span><i class="i-lucide external-link"></i></a>
-        </li></ul></nav>
+      </li><li class="link"><a href="../rustdoc/chemgp_core/index.html">Rust API</a></li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
   <input type="text" name="q" placeholder="Search" />
   <kbd>/</kbd>
@@ -90,8 +87,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="gp_basics.html">GP Basics</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="minimization.html">Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="molecular_kernels.html">Molecular Kernels</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="hyperparameter_training.html">Hyperparameter Training</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="scalability.html">Scalability: FPS + RFF</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="hyperparameter_training.html">Fitting the kernel on LEPS</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="scalability.html">Choosing a training subset and a feature count</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="otgpd.html">OTGPD</a></li>
@@ -102,8 +99,8 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Reference</span></p>
 <ul>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/architecture.html">Architecture</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/kernel_design.html">Kernel Design</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/architecture.html">Following a calculation through the crate</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/kernel_design.html">Kernel design</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/trust_regions.html">Trust Regions</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../api/index.html">API Reference</a></li>
 </ul>
@@ -117,25 +114,10 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#why-minimum-energy-paths">Why minimum energy paths?</a></li>
-<li><a class="reference internal" href="#how-neb-works">How NEB works</a><ul>
-<li><a class="reference internal" href="#climbing-image">Climbing image</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#path-initialization">Path initialization</a></li>
-<li><a class="reference internal" href="#gp-neb-aie-and-oie">GP-NEB: AIE and OIE</a><ul>
-<li><a class="reference internal" href="#aie-all-image-evaluation">AIE (All Image Evaluation)</a></li>
-<li><a class="reference internal" href="#oie-one-image-evaluation">OIE (One Image Evaluation)</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#lcb-scoring-in-oie">LCB scoring in OIE</a></li>
-<li><a class="reference internal" href="#scalability">Scalability</a><ul>
-<li><a class="reference internal" href="#per-bead-fps-subset">Per-bead FPS subset</a></li>
-<li><a class="reference internal" href="#rff-for-inner-loop-prediction">RFF for inner-loop prediction</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#leps-example">LEPS example</a></li>
-<li><a class="reference internal" href="#configuration-reference">Configuration Reference</a></li>
+<li><a class="reference internal" href="#reproduce-the-leps-band">Reproduce the LEPS band</a></li>
+<li><a class="reference internal" href="#relax-the-images">Relax the images</a></li>
+<li><a class="reference internal" href="#choose-where-to-evaluate-the-potential">Choose where to evaluate the potential</a></li>
+<li><a class="reference internal" href="#match-the-controls-to-the-calculation">Match the controls to the calculation</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/lode-org/ChemGP"
   data-type="github" data-user="lode-org" data-repo="ChemGP">
@@ -159,7 +141,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/source/tutorials/neb_method.rst">Edit this page</a>
+  <a href="https://github.com/lode-org/ChemGP/blob/main/docs/orgmode/tutorials/neb_method.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -188,243 +170,166 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://chemgp.rgoswami.me/_sources/tutorials/neb_method.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://chemgp.rgoswami.me/_sources/tutorials/neb_method.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://chemgp.rgoswami.me/_sources/tutorials/neb_method.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//chemgp.rgoswami.me/_sources/tutorials/neb_method.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//chemgp.rgoswami.me/_sources/tutorials/neb_method.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="nudged-elastic-band">
 <h1>Nudged Elastic Band<a class="headerlink" href="#nudged-elastic-band" title="Link to this heading">¶</a></h1>
-<section id="why-minimum-energy-paths">
-<h2>Why minimum energy paths?<a class="headerlink" href="#why-minimum-energy-paths" title="Link to this heading">¶</a></h2>
-<p>A minimum energy path (MEP) between two states (reactant and product) reveals
-the reaction mechanism: the sequence of structural changes the molecule undergoes,
-the transition state geometry, and the energy barrier that controls the rate.</p>
-<p>Unlike saddle point search (dimer), which finds a single transition state, NEB
-maps the <em>entire</em> pathway. This is essential when the reaction involves multiple
-intermediate states, or when the connectivity between reactant and product is
-unknown.</p>
-</section>
-<section id="how-neb-works">
-<h2>How NEB works<a class="headerlink" href="#how-neb-works" title="Link to this heading">¶</a></h2>
-<p>An elastic band of I images (geometries) is initialized between fixed endpoints
-(reactant and product). At each iteration:</p>
-<ol class="arabic simple">
-<li><p><strong>Tangent</strong>: compute the path tangent at each image from its neighbors.</p></li>
-<li><p><strong>Force decomposition</strong>: the true force at each image is decomposed into:</p>
-<ul class="simple">
-<li><p>Perpendicular component (drives relaxation toward the MEP)</p></li>
-<li><p>Parallel component (removed, replaced by spring force)</p></li>
-</ul>
-</li>
-<li><p><strong>Spring force</strong>: artificial springs between adjacent images keep them
-distributed along the path: <code class="docutils literal notranslate"><span class="pre">F_spring</span> <span class="pre">=</span> <span class="pre">k</span> <span class="pre">*</span> <span class="pre">(||x_{i+1}</span> <span class="pre">-</span> <span class="pre">x_i||</span> <span class="pre">-</span> <span class="pre">||x_i</span> <span class="pre">-</span> <span class="pre">x_{i-1}||)</span> <span class="pre">*</span> <span class="pre">tangent</span></code>.</p></li>
-<li><p><strong>NEB force</strong>: the total force on each image is <code class="docutils literal notranslate"><span class="pre">F_neb</span> <span class="pre">=</span> <span class="pre">F_perp</span> <span class="pre">+</span> <span class="pre">F_spring</span></code>.
-This nudges images toward the MEP while keeping them evenly spaced.</p></li>
-<li><p><strong>Relaxation</strong>: images are moved under NEB forces until convergence.</p></li>
-</ol>
-<section id="climbing-image">
-<h3>Climbing image<a class="headerlink" href="#climbing-image" title="Link to this heading">¶</a></h3>
-<p>Once the band is partially converged, the highest-energy image is modified: its
-NEB force is replaced by the full force with the parallel component <em>reversed</em>.
-This drives the highest image uphill along the path, refining the saddle point
-estimate. CI-NEB gives a better saddle energy than plain NEB.</p>
-</section>
-</section>
-<section id="path-initialization">
-<h2>Path initialization<a class="headerlink" href="#path-initialization" title="Link to this heading">¶</a></h2>
-<p>The initial path matters: a poor initial guess requires many more iterations.</p>
-<ul class="simple">
-<li><p><strong>Linear interpolation</strong>: straight-line in Cartesian coordinates. Simple, fast,
-but can produce unphysical geometries (atoms passing through each other).</p></li>
-<li><p><strong>IDPP (Image Dependent Pair Potential)</strong>: optimizes the initial path so that
-interatomic distances are interpolated smoothly between endpoints. Produces
-physically reasonable starting paths for molecular rearrangements. Recommended
-for molecular systems.</p></li>
-</ul>
-</section>
-<section id="gp-neb-aie-and-oie">
-<h2>GP-NEB: AIE and OIE<a class="headerlink" href="#gp-neb-aie-and-oie" title="Link to this heading">¶</a></h2>
-<p>The standard NEB evaluates the oracle at every image at every iteration. For I
-images and M iterations, that is I*M oracle calls. GP-NEB reduces this by
-training a GP surrogate and relaxing on it.</p>
-<section id="aie-all-image-evaluation">
-<h3>AIE (All Image Evaluation)<a class="headerlink" href="#aie-all-image-evaluation" title="Link to this heading">¶</a></h3>
-<p>Each outer iteration evaluates <em>all</em> images with the oracle, then relaxes the
-band on the GP surrogate for several inner iterations.</p>
-<ul class="simple">
-<li><p>Cost: I oracle calls per outer iteration</p></li>
-<li><p>Advantage: every image has fresh oracle data, so the GP is well-trained</p></li>
-<li><p>On LEPS: ~62 total oracle calls (vs 127 standard)</p></li>
-</ul>
-</section>
-<section id="oie-one-image-evaluation">
-<h3>OIE (One Image Evaluation)<a class="headerlink" href="#oie-one-image-evaluation" title="Link to this heading">¶</a></h3>
-<p>Each outer iteration evaluates <em>one</em> image, selected by an LCB criterion. The
-other images are predicted by the GP.</p>
-<ul class="simple">
-<li><p>Cost: 1 oracle call per outer iteration</p></li>
-<li><p>Advantage: maximally oracle-efficient</p></li>
-<li><p>Challenge: must choose <em>which</em> image to evaluate wisely</p></li>
-<li><p>On LEPS: ~49 total oracle calls</p></li>
-</ul>
-<p>OIE is the most oracle-efficient variant, but requires good image selection.</p>
-<p>NEB builds on the GP machinery from earlier tutorials: the kernel (<a class="reference external" href="molecular_kernels.rst">T3</a>),
-hyperparameter training (<a class="reference external" href="hyperparameter_training.rst">T4</a>), and FPS/RFF scalability (<a class="reference external" href="scalability.rst">T5</a>).
-The GP-NEB variants use the same <code class="docutils literal notranslate"><span class="pre">PredModel</span></code> dispatch and trust region
-clipping as GP minimization.</p>
-</section>
-</section>
-<section id="lcb-scoring-in-oie">
-<h2>LCB scoring in OIE<a class="headerlink" href="#lcb-scoring-in-oie" title="Link to this heading">¶</a></h2>
-<p>OIE selects the image to evaluate by scoring each with:</p>
-<div class="math-wrapper docutils container">
-<div class="math notranslate nohighlight">
-\[s_{i} = \lVert \mathbf{F}^{\perp}_{i} \rVert + \kappa \, \sigma^{\perp}_{i}\]</div>
-</div>
-<p>where <span class="math notranslate nohighlight">\(\lVert \mathbf{F}^{\perp}_{i} \rVert\)</span> is the magnitude of the NEB force
-perpendicular to the path (a large perpendicular force means the image is far
-from the MEP) and <span class="math notranslate nohighlight">\(\sigma^{\perp}_{i}\)</span> is the GP gradient uncertainty projected
-perpendicular to the path (high variance means the GP is uncertain about the
-perpendicular force).</p>
-<p>The combination prioritizes images that are both far from the MEP <em>and</em>
-uncertain. This is more effective than either criterion alone: force magnitude
-catches images the GP thinks are wrong; variance catches images where the GP does
-not know. See <code class="docutils literal notranslate"><span class="pre">scripts/sympy/t7_lcb_scoring.py</span></code> for the derivation.</p>
-<p>Priority cascade: before LCB scoring, two special cases take precedence:</p>
-<ol class="arabic simple">
-<li><p><strong>Early-stop image</strong>: if an image’s force increased after the last oracle call,
-it is re-evaluated immediately (the GP went wrong there).</p></li>
-<li><p><strong>Climbing image</strong>: the saddle-point image gets priority to ensure the barrier
-estimate is accurate.</p></li>
-</ol>
-</section>
-<section id="scalability">
-<h2>Scalability<a class="headerlink" href="#scalability" title="Link to this heading">¶</a></h2>
-<p>For N training points in D dimensions, the GP covariance matrix is N*(1+D) x
-N*(1+D). In the NEB inner loop with I images and M relaxation steps, each image
-calls predict, for I*M predict calls. This is untenable with large N.</p>
-<section id="per-bead-fps-subset">
-<h3>Per-bead FPS subset<a class="headerlink" href="#per-bead-fps-subset" title="Link to this heading">¶</a></h3>
-<p>For each NEB image, select the K nearest training points (by trust distance).
-Take the union across all images. If the union exceeds <code class="docutils literal notranslate"><span class="pre">max_gp_points</span></code>, trim
-with global FPS.</p>
-<p><em>Why per-bead instead of global FPS</em>: global FPS selects points spread across
-the entire training set. This can leave individual images without nearby training
-data (all K selected points might cluster near one end of the path). Per-bead FPS
-ensures each image retains local coverage, then the global union merges them.</p>
-</section>
-<section id="rff-for-inner-loop-prediction">
-<h3>RFF for inner-loop prediction<a class="headerlink" href="#rff-for-inner-loop-prediction" title="Link to this heading">¶</a></h3>
-<p>Train hyperparameters on the FPS subset (exact GP via SCG), then build an RFF
-model on ALL training data. The RFF model has O(D<sub>rff</sub>) prediction cost vs
-O(N*(1+D)) for exact GP.</p>
-<p><em>Why seeded RFF for OIE</em>: RFF sampling is stochastic (random frequency matrix).
-With different random seeds, the same GP gives slightly different predictions.
-In OIE, this stochasticity causes the LCB scoring to oscillate: different images
-are selected each iteration, and the path never settles. Seeding the RFF
-(<code class="docutils literal notranslate"><span class="pre">seed=42</span></code>, 1000 features) eliminates this source of non-determinism. AIE is
-less sensitive because all images get oracle data anyway.</p>
-</section>
-</section>
-<section id="leps-example">
-<h2>LEPS example<a class="headerlink" href="#leps-example" title="Link to this heading">¶</a></h2>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--example<span class="w"> </span>leps_neb
+<p>Given a reactant and a product, a nudged elastic band (NEB) relaxes
+a sequence of intermediate structures called images. Start with both
+endpoints relaxed, in the same coordinate frame, with the atoms in
+the same order. Check the trial path for close contacts before spending
+calls on it.</p>
+<section id="reproduce-the-leps-band">
+<h2>Reproduce the LEPS band<a class="headerlink" href="#reproduce-the-leps-band" title="Link to this heading">¶</a></h2>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--locked<span class="w"> </span>--example<span class="w"> </span>leps_neb
 </span></pre></div>
 </div>
-<p>On the LEPS surface: OIE converges in ~49 oracle calls, AIE in ~62, standard NEB
-in ~127.</p>
+<p>This example uses seven moving images and two fixed endpoints. All
+three runs use a maximum force tolerance of 0.15 with the climbing
+image disabled. The standard band allows 120 iterations. The two GP
+runs allow 40 inner iterations per model and use different outer
+limits. All-image evaluation (AIE) allows 12 outer iterations with
+200 random Fourier features. One-image evaluation (OIE) allows 20 with
+400 features.</p>
+<p>Read <code class="docutils literal notranslate"><span class="pre">leps_neb_comparison.jsonl</span></code> in one pass. Its summary comes
+between the force histories and the records for the contour plot.
+The last line describes an endpoint.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="n">last</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="5"><span class="k">with</span> <span class="n">Path</span><span class="p">(</span><span class="s2">&quot;leps_neb_comparison.jsonl&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">open</span><span class="p">()</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+</span><span data-line="6">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">stream</span><span class="p">:</span>
+</span><span data-line="7">        <span class="n">row</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="8">        <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;summary&quot;</span><span class="p">):</span>
+</span><span data-line="9">            <span class="n">summary</span> <span class="o">=</span> <span class="n">row</span>
+</span><span data-line="10">            <span class="k">break</span>
+</span><span data-line="11">        <span class="n">last</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;method&quot;</span><span class="p">]]</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;max_force&quot;</span><span class="p">]</span>
+</span><span data-line="12">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="13">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;No band summary found&quot;</span><span class="p">)</span>
+</span><span data-line="14"><span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">&quot;neb&quot;</span><span class="p">,</span> <span class="s2">&quot;classical&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;aie&quot;</span><span class="p">,</span> <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;variant&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="s2">&quot;_aie&quot;</span><span class="p">),</span>
+</span><span data-line="15">                  <span class="p">(</span><span class="s2">&quot;oie&quot;</span><span class="p">,</span> <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;variant&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="s2">&quot;_oie&quot;</span><span class="p">)]:</span>
+</span><span data-line="16">    <span class="nb">print</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">summary</span><span class="p">[</span><span class="n">key</span> <span class="o">+</span> <span class="s2">&quot;_calls&quot;</span><span class="p">],</span> <span class="nb">round</span><span class="p">(</span><span class="n">last</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="mi">5</span><span class="p">),</span>
+</span><span data-line="17">          <span class="n">summary</span><span class="p">[</span><span class="n">key</span> <span class="o">+</span> <span class="s2">&quot;_converged&quot;</span><span class="p">])</span>
+</span></pre></div>
+</div>
+<p>One run with the default potential gave</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">classical</span> <span class="mi">142</span> <span class="mf">0.13828</span> <span class="kc">True</span>
+</span><span data-line="2"><span class="n">chemgp_aie</span> <span class="mi">93</span> <span class="mf">0.76388</span> <span class="kc">False</span>
+</span><span data-line="3"><span class="n">chemgp_oie</span> <span class="mi">29</span> <span class="mf">1.96089</span> <span class="kc">False</span>
+</span></pre></div>
+</div>
+<p>Only the standard band met its tolerance. The OIE run made the fewest
+reported evaluations and stopped with the largest residual force.
+These results cannot establish a speedup at equal accuracy.</p>
 <figure class="align-default" id="id1">
-<a class="reference internal image-reference" href="_static/figures/leps_neb_convergence.png"><img alt="_static/figures/leps_neb_convergence.png" src="_static/figures/leps_neb_convergence.png" style="width: 70%;" />
+<a class="reference internal image-reference" href="../_images/leps_neb_convergence.png"><img alt="The standard band drops below 0.15. Both GP bands end above the dashed threshold." src="../_images/leps_neb_convergence.png" style="width: 85%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Maximum NEB force vs oracle calls for standard NEB, GP-NEB AIE, and GP-NEB
-OIE on the LEPS surface. OIE converges fastest because it selects only the
-most informative image at each iteration.</span><a class="headerlink" href="#id1" title="Link to this image">¶</a></p>
+<p><span class="caption-text">The dashed line marks the target force. A trace ends at the last
+recorded force. Use the summary for the total evaluation count.</span><a class="headerlink" href="#id1" title="Link to this image">¶</a></p>
 </figcaption>
 </figure>
+<p>The <code class="docutils literal notranslate"><span class="pre">neb_path</span></code> records describe the last OIE path. Check <code class="docutils literal notranslate"><span class="pre">path_method</span></code>
+and <code class="docutils literal notranslate"><span class="pre">oie_converged</span></code> before using it. Only a converged OIE run writes a
+<code class="docutils literal notranslate"><span class="pre">saddle</span></code> candidate. The highest interior image still needs refinement
+and a curvature check. See the <a class="reference external" href="dimer_method.html">dimer tutorial</a>.</p>
 </section>
-<section id="configuration-reference">
-<h2>Configuration Reference<a class="headerlink" href="#configuration-reference" title="Link to this heading">¶</a></h2>
+<section id="relax-the-images">
+<h2>Relax the images<a class="headerlink" href="#relax-the-images" title="Link to this heading">¶</a></h2>
+<p>For each interior image the tangent follows the band. Resolve the
+physical force into parts parallel and perpendicular to that tangent.
+The perpendicular force moves the image toward a minimum energy path.
+A spring force along the tangent controls the spacing. With a constant
+spring and a unit tangent <span class="math notranslate nohighlight">\(\hat{\tau}_i\)</span>, the band force is</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\mathbf F_i^{\rm NEB}=\mathbf F_i-
+(\mathbf F_i\cdot\hat{\tau}_i)\hat{\tau}_i+
+k\left(\|\mathbf x_{i+1}-\mathbf x_i\|-
+\|\mathbf x_i-\mathbf x_{i-1}\|\right)\hat{\tau}_i.\]</div>
+</div>
+<p>A climbing image omits the spring and reverses the component of the
+physical force along the tangent. Use it to refine a high-energy region
+once neighboring images give a reliable direction. A coarse path may
+miss an intermediate basin or pass through the wrong saddle.</p>
+<p>Linear interpolation is the default. The <code class="docutils literal notranslate"><span class="pre">idpp</span></code> and <code class="docutils literal notranslate"><span class="pre">sidpp</span></code>
+initializers use pair distances to construct the starting path.
+Inspect the bond lengths and atomic correspondence under any
+initializer.</p>
+</section>
+<section id="choose-where-to-evaluate-the-potential">
+<h2>Choose where to evaluate the potential<a class="headerlink" href="#choose-where-to-evaluate-the-potential" title="Link to this heading">¶</a></h2>
+<p>Standard NEB evaluates each moving image on the potential. GP methods
+can relax the images between evaluations on a fitted model. AIE
+refreshes the images together. OIE normally selects an image to
+evaluate and keeps the other observations. A climbing image or a
+request for neighboring evaluations can increase that count.</p>
+<p>With the default <code class="docutils literal notranslate"><span class="pre">Ucb</span></code> acquisition, the score combines an image force
+measure and a term for uncertainty across the band,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[s_i = F_i + \kappa \sigma_i^\perp .\]</div>
+</div>
+<p>For Cartesian atomic coordinates, <span class="math notranslate nohighlight">\(F_i\)</span> is the largest atomic force
+norm on that image. The uncertainty term uses the diagonal gradient
+variances and the path tangent. <code class="docutils literal notranslate"><span class="pre">lcb_kappa</span></code> controls its weight.
+An image that stopped the inner search by leaving the allowed region
+can take priority over this score. The <a class="reference external" href="../reference/trust_regions.html">trust region</a> limits how far
+the fitted model can guide a step.</p>
+</section>
+<section id="match-the-controls-to-the-calculation">
+<h2>Match the controls to the calculation<a class="headerlink" href="#match-the-controls-to-the-calculation" title="Link to this heading">¶</a></h2>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<tr class="row-odd"><th class="head"><p>NEBConfig field</p></th>
 <th class="head"><p>Default</p></th>
-<th class="head"><p>Description</p></th>
+<th class="head"><p>Meaning</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">n_images</span></code></p></td>
-<td><p>7</p></td>
-<td><p>Number of interior NEB images</p></td>
+<tr class="row-even"><td><p>images</p></td>
+<td><p>5</p></td>
+<td><p>Number of moving images</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">k_spring</span></code></p></td>
+<tr class="row-odd"><td><p>spring<sub>constant</sub></p></td>
 <td><p>5.0</p></td>
-<td><p>Spring constant for image spacing</p></td>
+<td><p>Spring constant for uniform spacing</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">conv_tol</span></code></p></td>
+<tr class="row-even"><td><p>conv<sub>tol</sub></p></td>
 <td><p>0.05</p></td>
-<td><p>Max perpendicular NEB force for convergence</p></td>
+<td><p>Target force</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">max_iter</span></code></p></td>
-<td><p>200</p></td>
-<td><p>Maximum outer iterations</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_oracle_calls</span></code></p></td>
-<td><p>0 (unlimited)</p></td>
-<td><p>Oracle call budget</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">climbing_image</span></code></p></td>
+<tr class="row-odd"><td><p>climbing<sub>image</sub></p></td>
 <td><p>true</p></td>
-<td><p>Enable CI-NEB for saddle refinement</p></td>
+<td><p>Enable refinement of a high-energy image</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_gp_points</span></code></p></td>
+<tr class="row-even"><td><p>max<sub>iter</sub></p></td>
+<td><p>1000</p></td>
+<td><p>Relaxation iteration limit</p></td>
+</tr>
+<tr class="row-odd"><td><p>max<sub>outer</sub><sub>iter</sub></p></td>
 <td><p>50</p></td>
-<td><p>Trigger per-bead subset when N &gt; this</p></td>
+<td><p>GP outer iteration limit</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">rff_features</span></code></p></td>
-<td><p>0 (exact GP)</p></td>
-<td><p>RFF feature count (0 = exact GP)</p></td>
+<tr class="row-even"><td><p>max<sub>gp</sub><sub>points</sub></p></td>
+<td><p>0</p></td>
+<td><p>No positive cutoff for the training subset</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">use_idpp</span></code></p></td>
-<td><p>true</p></td>
-<td><p>IDPP path initialization</p></td>
+<tr class="row-odd"><td><p>rff<sub>features</sub></p></td>
+<td><p>0</p></td>
+<td><p>Use exact GP prediction</p></td>
+</tr>
+<tr class="row-even"><td><p>lcb<sub>kappa</sub></p></td>
+<td><p>2.0</p></td>
+<td><p>Uncertainty weight for image selection</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>See <a class="reference external" href="../rustdoc/chemgp_core/neb_path/struct.NEBConfig.html">NEBConfig</a> for all fields, <a class="reference external" href="scalability.html">subset and feature selection</a> for
+the cost of fitting, and the <a class="reference external" href="production_neb.html">molecular example</a> for a complete
+trajectory from a different system.</p>
 </section>
 </section>
 

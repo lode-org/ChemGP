@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["TrustMetric"],"fn":["adaptive_trust_threshold","check_interatomic_ratio","clip_images_to_trust","clip_point_to_trust","exceeds_trust_radius","min_distance_to_data","remove_rigid_body_modes","trust_distance","trust_min_distance"],"struct":["AdaptiveTrustParams","TrustClipParams"]};

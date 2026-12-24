@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["gp_dimer","standard_dimer"],"struct":["DimerConfig","DimerHistory","DimerResult","DimerState"],"type":["OracleFn"]};

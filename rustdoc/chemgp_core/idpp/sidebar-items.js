@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["idpp_interpolation","pairwise_distances","sidpp_interpolation"],"struct":["IdppConfig"]};

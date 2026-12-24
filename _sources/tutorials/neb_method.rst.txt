@@ -3,204 +3,155 @@
 Nudged Elastic Band
 -------------------
 
-Why minimum energy paths?
-~~~~~~~~~~~~~~~~~~~~~~~~~
+Given a reactant and a product, a nudged elastic band (NEB) relaxes
+a sequence of intermediate structures called images. Start with both
+endpoints relaxed, in the same coordinate frame, with the atoms in
+the same order. Check the trial path for close contacts before spending
+calls on it.
 
-A minimum energy path (MEP) between two states (reactant and product) reveals
-the reaction mechanism: the sequence of structural changes the molecule undergoes,
-the transition state geometry, and the energy barrier that controls the rate.
+Reproduce the LEPS band
+~~~~~~~~~~~~~~~~~~~~~~~
 
-Unlike saddle point search (dimer), which finds a single transition state, NEB
-maps the *entire* pathway. This is essential when the reaction involves multiple
-intermediate states, or when the connectivity between reactant and product is
-unknown.
+.. code:: sh
 
-How NEB works
-~~~~~~~~~~~~~
+    cargo run --release --locked --example leps_neb
 
-An elastic band of I images (geometries) is initialized between fixed endpoints
-(reactant and product). At each iteration:
+This example uses seven moving images and two fixed endpoints. All
+three runs use a maximum force tolerance of 0.15 with the climbing
+image disabled. The standard band allows 120 iterations. The two GP
+runs allow 40 inner iterations per model and use different outer
+limits. All-image evaluation (AIE) allows 12 outer iterations with
+200 random Fourier features. One-image evaluation (OIE) allows 20 with
+400 features.
 
-1. **Tangent**: compute the path tangent at each image from its neighbors.
+Read ``leps_neb_comparison.jsonl`` in one pass. Its summary comes
+between the force histories and the records for the contour plot.
+The last line describes an endpoint.
 
-2. **Force decomposition**: the true force at each image is decomposed into:
+.. code:: python
 
-   - Perpendicular component (drives relaxation toward the MEP)
+    import json
+    from pathlib import Path
 
-   - Parallel component (removed, replaced by spring force)
+    last = {}
+    with Path("leps_neb_comparison.jsonl").open() as stream:
+        for line in stream:
+            row = json.loads(line)
+            if row.get("summary"):
+                summary = row
+                break
+            last[row["method"]] = row["max_force"]
+        else:
+            raise ValueError("No band summary found")
+    for key, name in [("neb", "classical"), ("aie", summary["variant"] + "_aie"),
+                      ("oie", summary["variant"] + "_oie")]:
+        print(name, summary[key + "_calls"], round(last[name], 5),
+              summary[key + "_converged"])
 
-3. **Spring force**: artificial springs between adjacent images keep them
-   distributed along the path: ``F_spring = k * (||x_{i+1} - x_i|| - ||x_i - x_{i-1}||) * tangent``.
+One run with the default potential gave
 
-4. **NEB force**: the total force on each image is ``F_neb = F_perp + F_spring``.
-   This nudges images toward the MEP while keeping them evenly spaced.
+::
 
-5. **Relaxation**: images are moved under NEB forces until convergence.
+    classical 142 0.13828 True
+    chemgp_aie 93 0.76388 False
+    chemgp_oie 29 1.96089 False
 
-Climbing image
-^^^^^^^^^^^^^^
+Only the standard band met its tolerance. The OIE run made the fewest
+reported evaluations and stopped with the largest residual force.
+These results cannot establish a speedup at equal accuracy.
 
-Once the band is partially converged, the highest-energy image is modified: its
-NEB force is replaced by the full force with the parallel component *reversed*.
-This drives the highest image uphill along the path, refining the saddle point
-estimate. CI-NEB gives a better saddle energy than plain NEB.
+.. figure:: /figures/leps_neb_convergence.png
+   :width: 85%
+   :alt: The standard band drops below 0.15. Both GP bands end above the dashed threshold.
 
-Path initialization
-~~~~~~~~~~~~~~~~~~~
+   The dashed line marks the target force. A trace ends at the last
+   recorded force. Use the summary for the total evaluation count.
 
-The initial path matters: a poor initial guess requires many more iterations.
+The ``neb_path`` records describe the last OIE path. Check ``path_method``
+and ``oie_converged`` before using it. Only a converged OIE run writes a
+``saddle`` candidate. The highest interior image still needs refinement
+and a curvature check. See the `dimer tutorial <dimer_method.html>`_.
 
-- **Linear interpolation**: straight-line in Cartesian coordinates. Simple, fast,
-  but can produce unphysical geometries (atoms passing through each other).
+Relax the images
+~~~~~~~~~~~~~~~~
 
-- **IDPP (Image Dependent Pair Potential)**: optimizes the initial path so that
-  interatomic distances are interpolated smoothly between endpoints. Produces
-  physically reasonable starting paths for molecular rearrangements. Recommended
-  for molecular systems.
-
-GP-NEB: AIE and OIE
-~~~~~~~~~~~~~~~~~~~
-
-The standard NEB evaluates the oracle at every image at every iteration. For I
-images and M iterations, that is I\*M oracle calls. GP-NEB reduces this by
-training a GP surrogate and relaxing on it.
-
-AIE (All Image Evaluation)
-^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Each outer iteration evaluates *all* images with the oracle, then relaxes the
-band on the GP surrogate for several inner iterations.
-
-- Cost: I oracle calls per outer iteration
-
-- Advantage: every image has fresh oracle data, so the GP is well-trained
-
-- On LEPS: ~62 total oracle calls (vs 127 standard)
-
-OIE (One Image Evaluation)
-^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Each outer iteration evaluates *one* image, selected by an LCB criterion. The
-other images are predicted by the GP.
-
-- Cost: 1 oracle call per outer iteration
-
-- Advantage: maximally oracle-efficient
-
-- Challenge: must choose *which* image to evaluate wisely
-
-- On LEPS: ~49 total oracle calls
-
-OIE is the most oracle-efficient variant, but requires good image selection.
-
-NEB builds on the GP machinery from earlier tutorials: the kernel (`T3 <molecular_kernels.rst>`_),
-hyperparameter training (`T4 <hyperparameter_training.rst>`_), and FPS/RFF scalability (`T5 <scalability.rst>`_).
-The GP-NEB variants use the same ``PredModel`` dispatch and trust region
-clipping as GP minimization.
-
-LCB scoring in OIE
-~~~~~~~~~~~~~~~~~~
-
-OIE selects the image to evaluate by scoring each with:
+For each interior image the tangent follows the band. Resolve the
+physical force into parts parallel and perpendicular to that tangent.
+The perpendicular force moves the image toward a minimum energy path.
+A spring force along the tangent controls the spacing. With a constant
+spring and a unit tangent :math:`\hat{\tau}_i`, the band force is
 
 
 
 .. math::
 
-    s_{i} = \lVert \mathbf{F}^{\perp}_{i} \rVert + \kappa \, \sigma^{\perp}_{i}
+    \mathbf F_i^{\rm NEB}=\mathbf F_i-
+    (\mathbf F_i\cdot\hat{\tau}_i)\hat{\tau}_i+
+    k\left(\|\mathbf x_{i+1}-\mathbf x_i\|-
+    \|\mathbf x_i-\mathbf x_{i-1}\|\right)\hat{\tau}_i.
 
-where :math:`\lVert \mathbf{F}^{\perp}_{i} \rVert` is the magnitude of the NEB force
-perpendicular to the path (a large perpendicular force means the image is far
-from the MEP) and :math:`\sigma^{\perp}_{i}` is the GP gradient uncertainty projected
-perpendicular to the path (high variance means the GP is uncertain about the
-perpendicular force).
+A climbing image omits the spring and reverses the component of the
+physical force along the tangent. Use it to refine a high-energy region
+once neighboring images give a reliable direction. A coarse path may
+miss an intermediate basin or pass through the wrong saddle.
 
-The combination prioritizes images that are both far from the MEP *and*
-uncertain. This is more effective than either criterion alone: force magnitude
-catches images the GP thinks are wrong; variance catches images where the GP does
-not know. See ``scripts/sympy/t7_lcb_scoring.py`` for the derivation.
+Linear interpolation is the default. The ``idpp`` and ``sidpp``
+initializers use pair distances to construct the starting path.
+Inspect the bond lengths and atomic correspondence under any
+initializer.
 
-Priority cascade: before LCB scoring, two special cases take precedence:
+Choose where to evaluate the potential
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. **Early-stop image**: if an image's force increased after the last oracle call,
-   it is re-evaluated immediately (the GP went wrong there).
+Standard NEB evaluates each moving image on the potential. GP methods
+can relax the images between evaluations on a fitted model. AIE
+refreshes the images together. OIE normally selects an image to
+evaluate and keeps the other observations. A climbing image or a
+request for neighboring evaluations can increase that count.
 
-2. **Climbing image**: the saddle-point image gets priority to ensure the barrier
-   estimate is accurate.
+With the default ``Ucb`` acquisition, the score combines an image force
+measure and a term for uncertainty across the band,
 
-Scalability
-~~~~~~~~~~~
 
-For N training points in D dimensions, the GP covariance matrix is N\*(1+D) x
-N\*(1+D). In the NEB inner loop with I images and M relaxation steps, each image
-calls predict, for I\*M predict calls. This is untenable with large N.
 
-Per-bead FPS subset
-^^^^^^^^^^^^^^^^^^^
+.. math::
 
-For each NEB image, select the K nearest training points (by trust distance).
-Take the union across all images. If the union exceeds ``max_gp_points``, trim
-with global FPS.
+    s_i = F_i + \kappa \sigma_i^\perp .
 
-*Why per-bead instead of global FPS*: global FPS selects points spread across
-the entire training set. This can leave individual images without nearby training
-data (all K selected points might cluster near one end of the path). Per-bead FPS
-ensures each image retains local coverage, then the global union merges them.
+For Cartesian atomic coordinates, :math:`F_i` is the largest atomic force
+norm on that image. The uncertainty term uses the diagonal gradient
+variances and the path tangent. ``lcb_kappa`` controls its weight.
+An image that stopped the inner search by leaving the allowed region
+can take priority over this score. The `trust region <../reference/trust_regions.html>`_ limits how far
+the fitted model can guide a step.
 
-RFF for inner-loop prediction
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Train hyperparameters on the FPS subset (exact GP via SCG), then build an RFF
-model on ALL training data. The RFF model has O(D\ :sub:`rff`\) prediction cost vs
-O(N\*(1+D)) for exact GP.
-
-*Why seeded RFF for OIE*: RFF sampling is stochastic (random frequency matrix).
-With different random seeds, the same GP gives slightly different predictions.
-In OIE, this stochasticity causes the LCB scoring to oscillate: different images
-are selected each iteration, and the path never settles. Seeding the RFF
-(``seed=42``, 1000 features) eliminates this source of non-determinism. AIE is
-less sensitive because all images get oracle data anyway.
-
-LEPS example
-~~~~~~~~~~~~
-
-.. code:: bash
-
-    cargo run --release --example leps_neb
-
-On the LEPS surface: OIE converges in ~49 oracle calls, AIE in ~62, standard NEB
-in ~127.
-
-.. figure:: /_static/figures/leps_neb_convergence.png
-   :width: 70%
-
-   Maximum NEB force vs oracle calls for standard NEB, GP-NEB AIE, and GP-NEB
-   OIE on the LEPS surface. OIE converges fastest because it selects only the
-   most informative image at each iteration.
-
-Configuration Reference
-~~~~~~~~~~~~~~~~~~~~~~~
+Match the controls to the calculation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. table::
 
-    +----------------------+---------------+---------------------------------------------+
-    | Parameter            |       Default | Description                                 |
-    +======================+===============+=============================================+
-    | ``n_images``         |             7 | Number of interior NEB images               |
-    +----------------------+---------------+---------------------------------------------+
-    | ``k_spring``         |           5.0 | Spring constant for image spacing           |
-    +----------------------+---------------+---------------------------------------------+
-    | ``conv_tol``         |          0.05 | Max perpendicular NEB force for convergence |
-    +----------------------+---------------+---------------------------------------------+
-    | ``max_iter``         |           200 | Maximum outer iterations                    |
-    +----------------------+---------------+---------------------------------------------+
-    | ``max_oracle_calls`` | 0 (unlimited) | Oracle call budget                          |
-    +----------------------+---------------+---------------------------------------------+
-    | ``climbing_image``   |          true | Enable CI-NEB for saddle refinement         |
-    +----------------------+---------------+---------------------------------------------+
-    | ``max_gp_points``    |            50 | Trigger per-bead subset when N > this       |
-    +----------------------+---------------+---------------------------------------------+
-    | ``rff_features``     |  0 (exact GP) | RFF feature count (0 = exact GP)            |
-    +----------------------+---------------+---------------------------------------------+
-    | ``use_idpp``         |          true | IDPP path initialization                    |
-    +----------------------+---------------+---------------------------------------------+
+    +-----------------------------------+---------+--------------------------------------------+
+    | NEBConfig field                   | Default | Meaning                                    |
+    +===================================+=========+============================================+
+    | images                            |       5 | Number of moving images                    |
+    +-----------------------------------+---------+--------------------------------------------+
+    | spring\ :sub:`constant`\          |     5.0 | Spring constant for uniform spacing        |
+    +-----------------------------------+---------+--------------------------------------------+
+    | conv\ :sub:`tol`\                 |    0.05 | Target force                               |
+    +-----------------------------------+---------+--------------------------------------------+
+    | climbing\ :sub:`image`\           |    true | Enable refinement of a high-energy image   |
+    +-----------------------------------+---------+--------------------------------------------+
+    | max\ :sub:`iter`\                 |    1000 | Relaxation iteration limit                 |
+    +-----------------------------------+---------+--------------------------------------------+
+    | max\ :sub:`outer`\ \ :sub:`iter`\ |      50 | GP outer iteration limit                   |
+    +-----------------------------------+---------+--------------------------------------------+
+    | max\ :sub:`gp`\ \ :sub:`points`\  |       0 | No positive cutoff for the training subset |
+    +-----------------------------------+---------+--------------------------------------------+
+    | rff\ :sub:`features`\             |       0 | Use exact GP prediction                    |
+    +-----------------------------------+---------+--------------------------------------------+
+    | lcb\ :sub:`kappa`\                |     2.0 | Uncertainty weight for image selection     |
+    +-----------------------------------+---------+--------------------------------------------+
+
+See `NEBConfig <../rustdoc/chemgp_core/neb_path/struct.NEBConfig.html>`_ for all fields, `subset and feature selection <scalability.html>`_ for
+the cost of fitting, and the `molecular example <production_neb.html>`_ for a complete
+trajectory from a different system.

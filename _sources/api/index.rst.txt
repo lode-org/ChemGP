@@ -3,14 +3,39 @@
 API Reference
 -------------
 
-Rust API
-~~~~~~~~
+The `crate reference <../rustdoc/chemgp_core/index.html>`_ contains the public modules and signatures for
+the default feature set. Each item has a source link. Use the same
+revision when comparing it with a local calculation.
 
-Generate and view the Rust documentation:
+Pick an entry point
+~~~~~~~~~~~~~~~~~~~
+
+- For a local minimum, read `gp\ :sub:`minimize`\ <../rustdoc/chemgp_core/minimize/fn.gp_minimize.html>`_ and `MinimizationConfig <../rustdoc/chemgp_core/minimize/struct.MinimizationConfig.html>`_.
+  The `minimization tutorial <../tutorials/minimization.html>`_ shows how to check the stopping condition.
+
+- For a saddle search, compare `gp\ :sub:`dimer`\ <../rustdoc/chemgp_core/dimer/fn.gp_dimer.html>`_ with `otgpd <../rustdoc/chemgp_core/otgpd/fn.otgpd.html>`_. Both use an
+  initial direction. See `Preparing a displacement <../tutorials/production_saddle.html>`_.
+
+- For a band, start with `NEBConfig <../rustdoc/chemgp_core/neb_path/struct.NEBConfig.html>`_. Compare `gp\ :sub:`neb`\ \ :sub:`aie`\ <../rustdoc/chemgp_core/neb/fn.gp_neb_aie.html>`_ and
+  `gp\ :sub:`neb`\ \ :sub:`oie`\ <../rustdoc/chemgp_core/neb_oie/fn.gp_neb_oie.html>`_ on the `same endpoints <../tutorials/production_neb.html>`_.
+
+Build a local reference
+~~~~~~~~~~~~~~~~~~~~~~~
+
+From the root of the workspace, run
 
 .. code:: bash
 
-    cargo doc --open -p chemgp-core
+    cargo doc --locked --no-deps -p chemgp-core
 
-The Rust API is the canonical reference. All public types, functions, and
-modules are documented with doc comments in the source.
+Open ``target/doc/chemgp_core/index.html`` in a browser. If you set
+``CARGO_TARGET_DIR``, look under its ``doc`` directory instead. Add the
+`optional features <../installation.html>`_ you use to include their modules. For instance,
+with the RPC dependencies installed, run
+
+.. code:: bash
+
+    cargo doc --locked --no-deps -p chemgp-core --features rgpot
+
+The additional ``oracle`` module documents the RPC client. The default
+reference requires no external potential.

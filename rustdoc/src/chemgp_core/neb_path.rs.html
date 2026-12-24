@@ -1,0 +1,482 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `crates/chemgp-core/src/neb_path.rs`."><title>neb_path.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="chemgp_core" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">chemgp_core/</div>neb_path.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! NEB path utilities: tangent, spring force, NEB force, force computation.
+<a href=#2 id=2 data-nosnippet>2</a>//!
+<a href=#3 id=3 data-nosnippet>3</a>//! Ports `neb_path.jl`: improved tangent (Henkelman &amp; Jonsson 2000),
+<a href=#4 id=4 data-nosnippet>4</a>//! energy-weighted springs, climbing image force.
+<a href=#5 id=5 data-nosnippet>5</a>
+<a href=#6 id=6 data-nosnippet>6</a></span><span class="kw">use </span><span class="kw">crate</span>::prior_mean::PriorMeanConfig;
+<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span>serde::{Deserialize, Serialize};
+<a href=#8 id=8 data-nosnippet>8</a>
+<a href=#9 id=9 data-nosnippet>9</a><span class="doccomment">/// Mutable NEB path state.
+<a href=#10 id=10 data-nosnippet>10</a></span><span class="attr">#[derive(Debug, Clone)]
+<a href=#11 id=11 data-nosnippet>11</a></span><span class="kw">pub struct </span>NEBPath {
+<a href=#12 id=12 data-nosnippet>12</a>    <span class="kw">pub </span>images: Vec&lt;Vec&lt;f64&gt;&gt;,
+<a href=#13 id=13 data-nosnippet>13</a>    <span class="kw">pub </span>energies: Vec&lt;f64&gt;,
+<a href=#14 id=14 data-nosnippet>14</a>    <span class="kw">pub </span>gradients: Vec&lt;Vec&lt;f64&gt;&gt;,
+<a href=#15 id=15 data-nosnippet>15</a>    <span class="kw">pub </span>spring_constant: f64,
+<a href=#16 id=16 data-nosnippet>16</a>}
+<a href=#17 id=17 data-nosnippet>17</a>
+<a href=#18 id=18 data-nosnippet>18</a><span class="doccomment">/// NEB force computation results.
+<a href=#19 id=19 data-nosnippet>19</a></span><span class="kw">pub struct </span>NEBForces {
+<a href=#20 id=20 data-nosnippet>20</a>    <span class="kw">pub </span>forces: Vec&lt;Vec&lt;f64&gt;&gt;,
+<a href=#21 id=21 data-nosnippet>21</a>    <span class="kw">pub </span>max_f: f64,
+<a href=#22 id=22 data-nosnippet>22</a>    <span class="kw">pub </span>ci_f: f64,
+<a href=#23 id=23 data-nosnippet>23</a>    <span class="kw">pub </span>i_max: usize,
+<a href=#24 id=24 data-nosnippet>24</a>}
+<a href=#25 id=25 data-nosnippet>25</a>
+<a href=#26 id=26 data-nosnippet>26</a><span class="doccomment">/// Linear interpolation between two endpoints.
+<a href=#27 id=27 data-nosnippet>27</a></span><span class="kw">pub fn </span>linear_interpolation(x_start: <span class="kw-2">&amp;</span>[f64], x_end: <span class="kw-2">&amp;</span>[f64], n_images: usize) -&gt; Vec&lt;Vec&lt;f64&gt;&gt; {
+<a href=#28 id=28 data-nosnippet>28</a>    <span class="kw">let </span><span class="kw-2">mut </span>images = Vec::with_capacity(n_images);
+<a href=#29 id=29 data-nosnippet>29</a>    <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..n_images {
+<a href=#30 id=30 data-nosnippet>30</a>        <span class="kw">let </span>t = i <span class="kw">as </span>f64 / (n_images - <span class="number">1</span>) <span class="kw">as </span>f64;
+<a href=#31 id=31 data-nosnippet>31</a>        <span class="kw">let </span>img: Vec&lt;f64&gt; = x_start
+<a href=#32 id=32 data-nosnippet>32</a>            .iter()
+<a href=#33 id=33 data-nosnippet>33</a>            .zip(x_end.iter())
+<a href=#34 id=34 data-nosnippet>34</a>            .map(|(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b)| (<span class="number">1.0 </span>- t) * a + t * b)
+<a href=#35 id=35 data-nosnippet>35</a>            .collect();
+<a href=#36 id=36 data-nosnippet>36</a>        images.push(img);
+<a href=#37 id=37 data-nosnippet>37</a>    }
+<a href=#38 id=38 data-nosnippet>38</a>    images
+<a href=#39 id=39 data-nosnippet>39</a>}
+<a href=#40 id=40 data-nosnippet>40</a>
+<a href=#41 id=41 data-nosnippet>41</a><span class="doccomment">/// Improved tangent estimate (Henkelman &amp; Jonsson 2000).
+<a href=#42 id=42 data-nosnippet>42</a></span><span class="kw">pub fn </span>path_tangent(images: <span class="kw-2">&amp;</span>[Vec&lt;f64&gt;], energies: <span class="kw-2">&amp;</span>[f64], i: usize) -&gt; Vec&lt;f64&gt; {
+<a href=#43 id=43 data-nosnippet>43</a>    <span class="kw">let </span>n = images.len();
+<a href=#44 id=44 data-nosnippet>44</a>    <span class="macro">assert!</span>(i &gt;= <span class="number">1 </span>&amp;&amp; i &lt;= n - <span class="number">2</span>, <span class="string">"Tangent only for intermediate images"</span>);
+<a href=#45 id=45 data-nosnippet>45</a>
+<a href=#46 id=46 data-nosnippet>46</a>    <span class="kw">let </span>tau_plus: Vec&lt;f64&gt; = images[i + <span class="number">1</span>]
+<a href=#47 id=47 data-nosnippet>47</a>        .iter()
+<a href=#48 id=48 data-nosnippet>48</a>        .zip(images[i].iter())
+<a href=#49 id=49 data-nosnippet>49</a>        .map(|(a, b)| a - b)
+<a href=#50 id=50 data-nosnippet>50</a>        .collect();
+<a href=#51 id=51 data-nosnippet>51</a>    <span class="kw">let </span>tau_minus: Vec&lt;f64&gt; = images[i]
+<a href=#52 id=52 data-nosnippet>52</a>        .iter()
+<a href=#53 id=53 data-nosnippet>53</a>        .zip(images[i - <span class="number">1</span>].iter())
+<a href=#54 id=54 data-nosnippet>54</a>        .map(|(a, b)| a - b)
+<a href=#55 id=55 data-nosnippet>55</a>        .collect();
+<a href=#56 id=56 data-nosnippet>56</a>
+<a href=#57 id=57 data-nosnippet>57</a>    <span class="kw">let </span>e_prev = energies[i - <span class="number">1</span>];
+<a href=#58 id=58 data-nosnippet>58</a>    <span class="kw">let </span>e_curr = energies[i];
+<a href=#59 id=59 data-nosnippet>59</a>    <span class="kw">let </span>e_next = energies[i + <span class="number">1</span>];
+<a href=#60 id=60 data-nosnippet>60</a>
+<a href=#61 id=61 data-nosnippet>61</a>    <span class="kw">let </span>tau = <span class="kw">if </span>e_prev &lt; e_curr &amp;&amp; e_curr &lt; e_next {
+<a href=#62 id=62 data-nosnippet>62</a>        tau_plus.clone()
+<a href=#63 id=63 data-nosnippet>63</a>    } <span class="kw">else if </span>e_prev &gt; e_curr &amp;&amp; e_curr &gt; e_next {
+<a href=#64 id=64 data-nosnippet>64</a>        tau_minus.clone()
+<a href=#65 id=65 data-nosnippet>65</a>    } <span class="kw">else </span>{
+<a href=#66 id=66 data-nosnippet>66</a>        <span class="kw">let </span>de_max = (e_next - e_curr).abs().max((e_prev - e_curr).abs());
+<a href=#67 id=67 data-nosnippet>67</a>        <span class="kw">let </span>de_min = (e_next - e_curr).abs().min((e_prev - e_curr).abs());
+<a href=#68 id=68 data-nosnippet>68</a>
+<a href=#69 id=69 data-nosnippet>69</a>        <span class="kw">if </span>e_prev &lt; e_next {
+<a href=#70 id=70 data-nosnippet>70</a>            tau_plus
+<a href=#71 id=71 data-nosnippet>71</a>                .iter()
+<a href=#72 id=72 data-nosnippet>72</a>                .zip(tau_minus.iter())
+<a href=#73 id=73 data-nosnippet>73</a>                .map(|(p, m)| de_max * p + de_min * m)
+<a href=#74 id=74 data-nosnippet>74</a>                .collect()
+<a href=#75 id=75 data-nosnippet>75</a>        } <span class="kw">else </span>{
+<a href=#76 id=76 data-nosnippet>76</a>            tau_plus
+<a href=#77 id=77 data-nosnippet>77</a>                .iter()
+<a href=#78 id=78 data-nosnippet>78</a>                .zip(tau_minus.iter())
+<a href=#79 id=79 data-nosnippet>79</a>                .map(|(p, m)| de_min * p + de_max * m)
+<a href=#80 id=80 data-nosnippet>80</a>                .collect()
+<a href=#81 id=81 data-nosnippet>81</a>        }
+<a href=#82 id=82 data-nosnippet>82</a>    };
+<a href=#83 id=83 data-nosnippet>83</a>
+<a href=#84 id=84 data-nosnippet>84</a>    <span class="kw">let </span>tn: f64 = tau.iter().map(|x| x * x).sum::&lt;f64&gt;().sqrt();
+<a href=#85 id=85 data-nosnippet>85</a>    <span class="kw">if </span>tn &gt; <span class="number">1e-18 </span>{
+<a href=#86 id=86 data-nosnippet>86</a>        tau.iter().map(|x| x / tn).collect()
+<a href=#87 id=87 data-nosnippet>87</a>    } <span class="kw">else </span>{
+<a href=#88 id=88 data-nosnippet>88</a>        <span class="kw">let </span>tp_norm: f64 = tau_plus.iter().map(|x| x * x).sum::&lt;f64&gt;().sqrt() + <span class="number">1e-18</span>;
+<a href=#89 id=89 data-nosnippet>89</a>        tau_plus.iter().map(|x| x / tp_norm).collect()
+<a href=#90 id=90 data-nosnippet>90</a>    }
+<a href=#91 id=91 data-nosnippet>91</a>}
+<a href=#92 id=92 data-nosnippet>92</a>
+<a href=#93 id=93 data-nosnippet>93</a><span class="doccomment">/// Spring force parallel to tangent.
+<a href=#94 id=94 data-nosnippet>94</a></span><span class="kw">pub fn </span>spring_force(images: <span class="kw-2">&amp;</span>[Vec&lt;f64&gt;], i: usize, k_spring: f64, tangent: <span class="kw-2">&amp;</span>[f64]) -&gt; Vec&lt;f64&gt; {
+<a href=#95 id=95 data-nosnippet>95</a>    <span class="kw">let </span>d_next: f64 = images[i + <span class="number">1</span>]
+<a href=#96 id=96 data-nosnippet>96</a>        .iter()
+<a href=#97 id=97 data-nosnippet>97</a>        .zip(images[i].iter())
+<a href=#98 id=98 data-nosnippet>98</a>        .map(|(a, b)| (a - b).powi(<span class="number">2</span>))
+<a href=#99 id=99 data-nosnippet>99</a>        .sum::&lt;f64&gt;()
+<a href=#100 id=100 data-nosnippet>100</a>        .sqrt();
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">let </span>d_prev: f64 = images[i]
+<a href=#102 id=102 data-nosnippet>102</a>        .iter()
+<a href=#103 id=103 data-nosnippet>103</a>        .zip(images[i - <span class="number">1</span>].iter())
+<a href=#104 id=104 data-nosnippet>104</a>        .map(|(a, b)| (a - b).powi(<span class="number">2</span>))
+<a href=#105 id=105 data-nosnippet>105</a>        .sum::&lt;f64&gt;()
+<a href=#106 id=106 data-nosnippet>106</a>        .sqrt();
+<a href=#107 id=107 data-nosnippet>107</a>    tangent
+<a href=#108 id=108 data-nosnippet>108</a>        .iter()
+<a href=#109 id=109 data-nosnippet>109</a>        .map(|<span class="kw-2">&amp;</span>t| k_spring * (d_next - d_prev) * t)
+<a href=#110 id=110 data-nosnippet>110</a>        .collect()
+<a href=#111 id=111 data-nosnippet>111</a>}
+<a href=#112 id=112 data-nosnippet>112</a>
+<a href=#113 id=113 data-nosnippet>113</a><span class="doccomment">/// Energy-weighted spring constant (Asgeirsson et al. 2021).
+<a href=#114 id=114 data-nosnippet>114</a></span><span class="kw">pub fn </span>energy_weighted_k(
+<a href=#115 id=115 data-nosnippet>115</a>    energies: <span class="kw-2">&amp;</span>[f64],
+<a href=#116 id=116 data-nosnippet>116</a>    i_lo: usize,
+<a href=#117 id=117 data-nosnippet>117</a>    i_hi: usize,
+<a href=#118 id=118 data-nosnippet>118</a>    k_min: f64,
+<a href=#119 id=119 data-nosnippet>119</a>    k_max: f64,
+<a href=#120 id=120 data-nosnippet>120</a>) -&gt; f64 {
+<a href=#121 id=121 data-nosnippet>121</a>    <span class="kw">let </span>e_ref = energies[<span class="number">0</span>].max(energies[energies.len() - <span class="number">1</span>]);
+<a href=#122 id=122 data-nosnippet>122</a>    <span class="kw">let </span>e_max = energies.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+<a href=#123 id=123 data-nosnippet>123</a>    <span class="kw">let </span>de = e_max - e_ref;
+<a href=#124 id=124 data-nosnippet>124</a>    <span class="kw">if </span>de &lt; <span class="number">1e-18 </span>{
+<a href=#125 id=125 data-nosnippet>125</a>        <span class="kw">return </span>k_max;
+<a href=#126 id=126 data-nosnippet>126</a>    }
+<a href=#127 id=127 data-nosnippet>127</a>    <span class="kw">let </span>e_spring = energies[i_lo].max(energies[i_hi]);
+<a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">if </span>e_spring &gt; e_ref {
+<a href=#129 id=129 data-nosnippet>129</a>        k_max - (k_max - k_min) * (e_max - e_spring) / de
+<a href=#130 id=130 data-nosnippet>130</a>    } <span class="kw">else </span>{
+<a href=#131 id=131 data-nosnippet>131</a>        k_min
+<a href=#132 id=132 data-nosnippet>132</a>    }
+<a href=#133 id=133 data-nosnippet>133</a>}
+<a href=#134 id=134 data-nosnippet>134</a>
+<a href=#135 id=135 data-nosnippet>135</a><span class="doccomment">/// NEB force at a single image.
+<a href=#136 id=136 data-nosnippet>136</a></span><span class="kw">pub fn </span>neb_force(
+<a href=#137 id=137 data-nosnippet>137</a>    gradient: <span class="kw-2">&amp;</span>[f64],
+<a href=#138 id=138 data-nosnippet>138</a>    spring_f: <span class="kw-2">&amp;</span>[f64],
+<a href=#139 id=139 data-nosnippet>139</a>    tangent: <span class="kw-2">&amp;</span>[f64],
+<a href=#140 id=140 data-nosnippet>140</a>    climbing: bool,
+<a href=#141 id=141 data-nosnippet>141</a>    is_highest: bool,
+<a href=#142 id=142 data-nosnippet>142</a>) -&gt; Vec&lt;f64&gt; {
+<a href=#143 id=143 data-nosnippet>143</a>    <span class="kw">if </span>climbing &amp;&amp; is_highest {
+<a href=#144 id=144 data-nosnippet>144</a>        <span class="comment">// CI: F = -G + 2*(G.tau)*tau
+<a href=#145 id=145 data-nosnippet>145</a>        </span><span class="kw">let </span>g_dot_t: f64 = gradient
+<a href=#146 id=146 data-nosnippet>146</a>            .iter()
+<a href=#147 id=147 data-nosnippet>147</a>            .zip(tangent.iter())
+<a href=#148 id=148 data-nosnippet>148</a>            .map(|(g, t)| g * t)
+<a href=#149 id=149 data-nosnippet>149</a>            .sum();
+<a href=#150 id=150 data-nosnippet>150</a>        gradient
+<a href=#151 id=151 data-nosnippet>151</a>            .iter()
+<a href=#152 id=152 data-nosnippet>152</a>            .zip(tangent.iter())
+<a href=#153 id=153 data-nosnippet>153</a>            .map(|(<span class="kw-2">&amp;</span>g, <span class="kw-2">&amp;</span>t)| -g + <span class="number">2.0 </span>* g_dot_t * t)
+<a href=#154 id=154 data-nosnippet>154</a>            .collect()
+<a href=#155 id=155 data-nosnippet>155</a>    } <span class="kw">else </span>{
+<a href=#156 id=156 data-nosnippet>156</a>        <span class="comment">// Standard: F = -G_perp + F_spring
+<a href=#157 id=157 data-nosnippet>157</a>        </span><span class="kw">let </span>g_dot_t: f64 = gradient
+<a href=#158 id=158 data-nosnippet>158</a>            .iter()
+<a href=#159 id=159 data-nosnippet>159</a>            .zip(tangent.iter())
+<a href=#160 id=160 data-nosnippet>160</a>            .map(|(g, t)| g * t)
+<a href=#161 id=161 data-nosnippet>161</a>            .sum();
+<a href=#162 id=162 data-nosnippet>162</a>        gradient
+<a href=#163 id=163 data-nosnippet>163</a>            .iter()
+<a href=#164 id=164 data-nosnippet>164</a>            .zip(tangent.iter())
+<a href=#165 id=165 data-nosnippet>165</a>            .zip(spring_f.iter())
+<a href=#166 id=166 data-nosnippet>166</a>            .map(|((<span class="kw-2">&amp;</span>g, <span class="kw-2">&amp;</span>t), <span class="kw-2">&amp;</span>s)| -(g - g_dot_t * t) + s)
+<a href=#167 id=167 data-nosnippet>167</a>            .collect()
+<a href=#168 id=168 data-nosnippet>168</a>    }
+<a href=#169 id=169 data-nosnippet>169</a>}
+<a href=#170 id=170 data-nosnippet>170</a>
+<a href=#171 id=171 data-nosnippet>171</a><span class="doccomment">/// Hessian perturbation points around endpoints (Koistinen et al. 2017).
+<a href=#172 id=172 data-nosnippet>172</a></span><span class="kw">pub fn </span>get_hessian_points(x_start: <span class="kw-2">&amp;</span>[f64], x_end: <span class="kw-2">&amp;</span>[f64], epsilon: f64) -&gt; Vec&lt;Vec&lt;f64&gt;&gt; {
+<a href=#173 id=173 data-nosnippet>173</a>    <span class="kw">let </span>d = x_start.len();
+<a href=#174 id=174 data-nosnippet>174</a>    <span class="kw">let </span><span class="kw-2">mut </span>points = Vec::with_capacity(<span class="number">2 </span>* d);
+<a href=#175 id=175 data-nosnippet>175</a>    <span class="kw">for </span>dd <span class="kw">in </span><span class="number">0</span>..d {
+<a href=#176 id=176 data-nosnippet>176</a>        <span class="kw">let </span><span class="kw-2">mut </span>p1 = x_start.to_vec();
+<a href=#177 id=177 data-nosnippet>177</a>        p1[dd] += epsilon;
+<a href=#178 id=178 data-nosnippet>178</a>        points.push(p1);
+<a href=#179 id=179 data-nosnippet>179</a>
+<a href=#180 id=180 data-nosnippet>180</a>        <span class="kw">let </span><span class="kw-2">mut </span>p2 = x_end.to_vec();
+<a href=#181 id=181 data-nosnippet>181</a>        p2[dd] += epsilon;
+<a href=#182 id=182 data-nosnippet>182</a>        points.push(p2);
+<a href=#183 id=183 data-nosnippet>183</a>    }
+<a href=#184 id=184 data-nosnippet>184</a>    points
+<a href=#185 id=185 data-nosnippet>185</a>}
+<a href=#186 id=186 data-nosnippet>186</a>
+<a href=#187 id=187 data-nosnippet>187</a><span class="doccomment">/// Per-atom max force norm.
+<a href=#188 id=188 data-nosnippet>188</a></span><span class="kw">pub fn </span>max_atom_force(force: <span class="kw-2">&amp;</span>[f64], n_atoms: usize, n_coords: usize) -&gt; f64 {
+<a href=#189 id=189 data-nosnippet>189</a>    <span class="kw">let </span><span class="kw-2">mut </span>max_f = <span class="number">0.0f64</span>;
+<a href=#190 id=190 data-nosnippet>190</a>    <span class="kw">for </span>a <span class="kw">in </span><span class="number">0</span>..n_atoms {
+<a href=#191 id=191 data-nosnippet>191</a>        <span class="kw">let </span>off = a * n_coords;
+<a href=#192 id=192 data-nosnippet>192</a>        <span class="kw">let </span>f: f64 = (<span class="number">0</span>..n_coords)
+<a href=#193 id=193 data-nosnippet>193</a>            .map(|d| force[off + d].powi(<span class="number">2</span>))
+<a href=#194 id=194 data-nosnippet>194</a>            .sum::&lt;f64&gt;()
+<a href=#195 id=195 data-nosnippet>195</a>            .sqrt();
+<a href=#196 id=196 data-nosnippet>196</a>        max_f = max_f.max(f);
+<a href=#197 id=197 data-nosnippet>197</a>    }
+<a href=#198 id=198 data-nosnippet>198</a>    max_f
+<a href=#199 id=199 data-nosnippet>199</a>}
+<a href=#200 id=200 data-nosnippet>200</a>
+<a href=#201 id=201 data-nosnippet>201</a><span class="doccomment">/// Acquisition strategy for OIE image selection.
+<a href=#202 id=202 data-nosnippet>202</a></span><span class="attr">#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+<a href=#203 id=203 data-nosnippet>203</a></span><span class="kw">pub enum </span>AcquisitionStrategy {
+<a href=#204 id=204 data-nosnippet>204</a>    <span class="doccomment">/// Max energy variance among unevaluated images.
+<a href=#205 id=205 data-nosnippet>205</a>    </span>MaxVariance,
+<a href=#206 id=206 data-nosnippet>206</a>    <span class="doccomment">/// Max GP-predicted NEB force among unevaluated images.
+<a href=#207 id=207 data-nosnippet>207</a>    </span>MaxForce,
+<a href=#208 id=208 data-nosnippet>208</a>    <span class="doccomment">/// Upper confidence bound: |F| + kappa * sigma_perp.
+<a href=#209 id=209 data-nosnippet>209</a>    </span>Ucb,
+<a href=#210 id=210 data-nosnippet>210</a>    <span class="doccomment">/// Expected improvement: E[max(F_i - F_max, 0)] over force.
+<a href=#211 id=211 data-nosnippet>211</a>    </span>ExpectedImprovement,
+<a href=#212 id=212 data-nosnippet>212</a>    <span class="doccomment">/// Thompson sampling: draw from GP posterior, pick highest sampled force.
+<a href=#213 id=213 data-nosnippet>213</a>    </span>ThompsonSampling,
+<a href=#214 id=214 data-nosnippet>214</a>}
+<a href=#215 id=215 data-nosnippet>215</a>
+<a href=#216 id=216 data-nosnippet>216</a><span class="doccomment">/// NEB configuration.
+<a href=#217 id=217 data-nosnippet>217</a></span><span class="attr">#[derive(Debug, Clone, Serialize, Deserialize)]
+<a href=#218 id=218 data-nosnippet>218</a></span><span class="kw">pub struct </span>NEBConfig {
+<a href=#219 id=219 data-nosnippet>219</a>    <span class="kw">pub </span>images: usize,
+<a href=#220 id=220 data-nosnippet>220</a>    <span class="kw">pub </span>spring_constant: f64,
+<a href=#221 id=221 data-nosnippet>221</a>    <span class="kw">pub </span>climbing_image: bool,
+<a href=#222 id=222 data-nosnippet>222</a>    <span class="kw">pub </span>ci_activation_tol: f64,
+<a href=#223 id=223 data-nosnippet>223</a>    <span class="kw">pub </span>ci_trigger_rel: f64,
+<a href=#224 id=224 data-nosnippet>224</a>    <span class="kw">pub </span>ci_converged_only: bool,
+<a href=#225 id=225 data-nosnippet>225</a>    <span class="kw">pub </span>max_iter: usize,
+<a href=#226 id=226 data-nosnippet>226</a>    <span class="kw">pub </span>conv_tol: f64,
+<a href=#227 id=227 data-nosnippet>227</a>    <span class="kw">pub </span>step_size: f64,
+<a href=#228 id=228 data-nosnippet>228</a>    <span class="kw">pub </span>use_lbfgs: bool,
+<a href=#229 id=229 data-nosnippet>229</a>    <span class="kw">pub </span>max_move: f64,
+<a href=#230 id=230 data-nosnippet>230</a>    <span class="kw">pub </span>lbfgs_memory: usize,
+<a href=#231 id=231 data-nosnippet>231</a>    <span class="kw">pub </span>energy_weighted: bool,
+<a href=#232 id=232 data-nosnippet>232</a>    <span class="kw">pub </span>ew_k_min: f64,
+<a href=#233 id=233 data-nosnippet>233</a>    <span class="kw">pub </span>ew_k_max: f64,
+<a href=#234 id=234 data-nosnippet>234</a>    <span class="kw">pub </span>gp_train_iter: usize,
+<a href=#235 id=235 data-nosnippet>235</a>    <span class="kw">pub </span>max_outer_iter: usize,
+<a href=#236 id=236 data-nosnippet>236</a>    <span class="kw">pub </span>max_gp_points: usize,
+<a href=#237 id=237 data-nosnippet>237</a>    <span class="kw">pub </span>rff_features: usize,
+<a href=#238 id=238 data-nosnippet>238</a>    <span class="kw">pub </span>trust_radius: f64,
+<a href=#239 id=239 data-nosnippet>239</a>    <span class="kw">pub </span>trust_metric: <span class="kw">crate</span>::trust::TrustMetric,
+<a href=#240 id=240 data-nosnippet>240</a>    <span class="kw">pub </span>atom_types: Vec&lt;i32&gt;,
+<a href=#241 id=241 data-nosnippet>241</a>    <span class="kw">pub </span>use_adaptive_threshold: bool,
+<a href=#242 id=242 data-nosnippet>242</a>    <span class="kw">pub </span>adaptive_t_min: f64,
+<a href=#243 id=243 data-nosnippet>243</a>    <span class="kw">pub </span>adaptive_delta_t: f64,
+<a href=#244 id=244 data-nosnippet>244</a>    <span class="kw">pub </span>adaptive_n_half: usize,
+<a href=#245 id=245 data-nosnippet>245</a>    <span class="kw">pub </span>adaptive_a: f64,
+<a href=#246 id=246 data-nosnippet>246</a>    <span class="kw">pub </span>adaptive_floor: f64,
+<a href=#247 id=247 data-nosnippet>247</a>    <span class="kw">pub </span>num_hess_iter: usize,
+<a href=#248 id=248 data-nosnippet>248</a>    <span class="kw">pub </span>eps_hess: f64,
+<a href=#249 id=249 data-nosnippet>249</a>    <span class="doccomment">/// Path initializer: "linear", "idpp", or "sidpp".
+<a href=#250 id=250 data-nosnippet>250</a>    </span><span class="kw">pub </span>initializer: String,
+<a href=#251 id=251 data-nosnippet>251</a>    <span class="comment">// OIE-specific fields
+<a href=#252 id=252 data-nosnippet>252</a>    </span><span class="doccomment">/// Separate CI convergence threshold; -1 means use conv_tol.
+<a href=#253 id=253 data-nosnippet>253</a>    </span><span class="kw">pub </span>ci_force_tol: f64,
+<a href=#254 id=254 data-nosnippet>254</a>    <span class="doccomment">/// GP force level to activate CI during inner relaxation; 0 disables.
+<a href=#255 id=255 data-nosnippet>255</a>    </span><span class="kw">pub </span>inner_ci_threshold: f64,
+<a href=#256 id=256 data-nosnippet>256</a>    <span class="doccomment">/// Adaptive inner GP tol = smallest_accurate_force / divisor; 0 = fixed.
+<a href=#257 id=257 data-nosnippet>257</a>    </span><span class="kw">pub </span>gp_tol_divisor: usize,
+<a href=#258 id=258 data-nosnippet>258</a>    <span class="doccomment">/// Max displacement from nearest training point as fraction of initial path length.
+<a href=#259 id=259 data-nosnippet>259</a>    </span><span class="kw">pub </span>max_step_frac: f64,
+<a href=#260 id=260 data-nosnippet>260</a>    <span class="doccomment">/// Bond ratio limit; reject if any ratio &lt; limit or &gt; 1/limit.
+<a href=#261 id=261 data-nosnippet>261</a>    </span><span class="kw">pub </span>bond_stretch_limit: f64,
+<a href=#262 id=262 data-nosnippet>262</a>    <span class="doccomment">/// LCB exploration weight: score = |F| + kappa * sigma_perp.
+<a href=#263 id=263 data-nosnippet>263</a>    </span><span class="kw">pub </span>lcb_kappa: f64,
+<a href=#264 id=264 data-nosnippet>264</a>    <span class="doccomment">/// Acquisition strategy for image selection (OIE only).
+<a href=#265 id=265 data-nosnippet>265</a>    </span><span class="kw">pub </span>acquisition: AcquisitionStrategy,
+<a href=#266 id=266 data-nosnippet>266</a>    <span class="doccomment">/// FPS subset size for hyperparameter training.
+<a href=#267 id=267 data-nosnippet>267</a>    </span><span class="kw">pub </span>fps_history: usize,
+<a href=#268 id=268 data-nosnippet>268</a>    <span class="doccomment">/// Most recent points always included in FPS.
+<a href=#269 id=269 data-nosnippet>269</a>    </span><span class="kw">pub </span>fps_latest_points: usize,
+<a href=#270 id=270 data-nosnippet>270</a>    <span class="doccomment">/// Use Quick-min Velocity Verlet for inner GP relaxation instead of L-BFGS.
+<a href=#271 id=271 data-nosnippet>271</a>    /// Naturally conservative steps for OIE inner relaxation.
+<a href=#272 id=272 data-nosnippet>272</a>    </span><span class="kw">pub </span>use_quickmin: bool,
+<a href=#273 id=273 data-nosnippet>273</a>    <span class="doccomment">/// QM-VV time step (dt).
+<a href=#274 id=274 data-nosnippet>274</a>    </span><span class="kw">pub </span>qm_dt: f64,
+<a href=#275 id=275 data-nosnippet>275</a>    <span class="doccomment">/// Two-phase acquisition: when max GP energy uncertainty across
+<a href=#276 id=276 data-nosnippet>276</a>    /// unevaluated images exceeds this, select highest-uncertainty image
+<a href=#277 id=277 data-nosnippet>277</a>    /// (pure exploration). Below this threshold, use configured strategy.
+<a href=#278 id=278 data-nosnippet>278</a>    /// Default: 0.05. Set 0 to disable (always use strategy).
+<a href=#279 id=279 data-nosnippet>279</a>    </span><span class="kw">pub </span>unc_convergence: f64,
+<a href=#280 id=280 data-nosnippet>280</a>    <span class="doccomment">/// Uncertainty gate for convergence: require max GP uncertainty &lt; this
+<a href=#281 id=281 data-nosnippet>281</a>    /// in addition to force convergence. 0 disables the check.
+<a href=#282 id=282 data-nosnippet>282</a>    </span><span class="kw">pub </span>unc_conv_tol: f64,
+<a href=#283 id=283 data-nosnippet>283</a>    <span class="doccomment">/// Uncertainty gate for inner relaxation revert: if max GP uncertainty
+<a href=#284 id=284 data-nosnippet>284</a>    /// at relaxed positions exceeds this, revert to pre-relaxation path.
+<a href=#285 id=285 data-nosnippet>285</a>    /// Revert relaxed path when max uncertainty exceeds this. 0 disables.
+<a href=#286 id=286 data-nosnippet>286</a>    </span><span class="kw">pub </span>unc_revert_tol: f64,
+<a href=#287 id=287 data-nosnippet>287</a>    <span class="doccomment">/// Images evaluated per outer iteration: 1 (classic OIE) or 3 (triplet).
+<a href=#288 id=288 data-nosnippet>288</a>    /// Triplet mode evaluates {i-1, i, i+1} so the Henkelman-Jonsson improved
+<a href=#289 id=289 data-nosnippet>289</a>    /// tangent at image i uses ground-truth data on both sides.
+<a href=#290 id=290 data-nosnippet>290</a>    </span><span class="kw">pub </span>evals_per_iter: usize,
+<a href=#291 id=291 data-nosnippet>291</a>    <span class="doccomment">/// When true, triplet mode may temporarily override the configured
+<a href=#292 id=292 data-nosnippet>292</a>    /// acquisition with Thompson sampling to explore the band.
+<a href=#293 id=293 data-nosnippet>293</a>    </span><span class="kw">pub </span>use_adaptive_triplet_exploration: bool,
+<a href=#294 id=294 data-nosnippet>294</a>    <span class="doccomment">/// Hard oracle call budget for NEB OIE (0 = unlimited).
+<a href=#295 id=295 data-nosnippet>295</a>    </span><span class="kw">pub </span>max_neb_oracle_calls: usize,
+<a href=#296 id=296 data-nosnippet>296</a>    <span class="doccomment">/// Enable Hyperparameter Oscillation Detection (HOD).
+<a href=#297 id=297 data-nosnippet>297</a>    /// When hyperparameters oscillate, grows FPS subset to stabilize training.
+<a href=#298 id=298 data-nosnippet>298</a>    </span><span class="kw">pub </span>use_hod: bool,
+<a href=#299 id=299 data-nosnippet>299</a>    <span class="doccomment">/// HOD sliding window size.
+<a href=#300 id=300 data-nosnippet>300</a>    </span><span class="kw">pub </span>hod_monitoring_window: usize,
+<a href=#301 id=301 data-nosnippet>301</a>    <span class="doccomment">/// HOD sign-flip threshold (0.0--1.0).
+<a href=#302 id=302 data-nosnippet>302</a>    </span><span class="kw">pub </span>hod_flip_threshold: f64,
+<a href=#303 id=303 data-nosnippet>303</a>    <span class="doccomment">/// HOD FPS growth increment.
+<a href=#304 id=304 data-nosnippet>304</a>    </span><span class="kw">pub </span>hod_history_increment: usize,
+<a href=#305 id=305 data-nosnippet>305</a>    <span class="doccomment">/// HOD maximum FPS subset size.
+<a href=#306 id=306 data-nosnippet>306</a>    </span><span class="kw">pub </span>hod_max_history: usize,
+<a href=#307 id=307 data-nosnippet>307</a>    <span class="doccomment">/// Max training points for GP prediction subset (KNN per bead).
+<a href=#308 id=308 data-nosnippet>308</a>    /// When &gt; 0, selects nearest neighbors around each NEB image and
+<a href=#309 id=309 data-nosnippet>309</a>    /// uses exact GP instead of RFF. 0 = use FPS training subset
+<a href=#310 id=310 data-nosnippet>310</a>    /// (when rff_features=0) or full data (when rff_features &gt; 0).
+<a href=#311 id=311 data-nosnippet>311</a>    </span><span class="kw">pub </span>max_pred_points: usize,
+<a href=#312 id=312 data-nosnippet>312</a>    <span class="doccomment">/// Constant kernel variance added to energy-energy block.
+<a href=#313 id=313 data-nosnippet>313</a>    /// Set to 1.0 for molecular systems (matches C++ ConstantCF).
+<a href=#314 id=314 data-nosnippet>314</a>    /// Default 0.0 (disabled, backward compatible for 2D surfaces).
+<a href=#315 id=315 data-nosnippet>315</a>    </span><span class="kw">pub </span>const_sigma2: f64,
+<a href=#316 id=316 data-nosnippet>316</a>    <span class="kw">pub </span>prior_mean: PriorMeanConfig,
+<a href=#317 id=317 data-nosnippet>317</a>    <span class="kw">pub </span>verbose: bool,
+<a href=#318 id=318 data-nosnippet>318</a>}
+<a href=#319 id=319 data-nosnippet>319</a>
+<a href=#320 id=320 data-nosnippet>320</a><span class="kw">impl </span>Default <span class="kw">for </span>NEBConfig {
+<a href=#321 id=321 data-nosnippet>321</a>    <span class="kw">fn </span>default() -&gt; <span class="self">Self </span>{
+<a href=#322 id=322 data-nosnippet>322</a>        <span class="self">Self </span>{
+<a href=#323 id=323 data-nosnippet>323</a>            images: <span class="number">5</span>,
+<a href=#324 id=324 data-nosnippet>324</a>            spring_constant: <span class="number">5.0</span>,
+<a href=#325 id=325 data-nosnippet>325</a>            climbing_image: <span class="bool-val">true</span>,
+<a href=#326 id=326 data-nosnippet>326</a>            ci_activation_tol: <span class="number">0.5</span>,
+<a href=#327 id=327 data-nosnippet>327</a>            ci_trigger_rel: <span class="number">0.8</span>,
+<a href=#328 id=328 data-nosnippet>328</a>            ci_converged_only: <span class="bool-val">true</span>,
+<a href=#329 id=329 data-nosnippet>329</a>            max_iter: <span class="number">1000</span>,
+<a href=#330 id=330 data-nosnippet>330</a>            conv_tol: <span class="number">0.05</span>,
+<a href=#331 id=331 data-nosnippet>331</a>            step_size: <span class="number">0.01</span>,
+<a href=#332 id=332 data-nosnippet>332</a>            use_lbfgs: <span class="bool-val">true</span>,
+<a href=#333 id=333 data-nosnippet>333</a>            max_move: <span class="number">0.1</span>,
+<a href=#334 id=334 data-nosnippet>334</a>            lbfgs_memory: <span class="number">20</span>,
+<a href=#335 id=335 data-nosnippet>335</a>            energy_weighted: <span class="bool-val">false</span>,
+<a href=#336 id=336 data-nosnippet>336</a>            ew_k_min: <span class="number">1.0</span>,
+<a href=#337 id=337 data-nosnippet>337</a>            ew_k_max: <span class="number">10.0</span>,
+<a href=#338 id=338 data-nosnippet>338</a>            gp_train_iter: <span class="number">300</span>,
+<a href=#339 id=339 data-nosnippet>339</a>            max_outer_iter: <span class="number">50</span>,
+<a href=#340 id=340 data-nosnippet>340</a>            max_gp_points: <span class="number">0</span>,
+<a href=#341 id=341 data-nosnippet>341</a>            rff_features: <span class="number">0</span>,
+<a href=#342 id=342 data-nosnippet>342</a>            trust_radius: <span class="number">0.1</span>,
+<a href=#343 id=343 data-nosnippet>343</a>            trust_metric: <span class="kw">crate</span>::trust::TrustMetric::Emd,
+<a href=#344 id=344 data-nosnippet>344</a>            atom_types: Vec::new(),
+<a href=#345 id=345 data-nosnippet>345</a>            use_adaptive_threshold: <span class="bool-val">false</span>,
+<a href=#346 id=346 data-nosnippet>346</a>            adaptive_t_min: <span class="number">0.15</span>,
+<a href=#347 id=347 data-nosnippet>347</a>            adaptive_delta_t: <span class="number">0.35</span>,
+<a href=#348 id=348 data-nosnippet>348</a>            adaptive_n_half: <span class="number">50</span>,
+<a href=#349 id=349 data-nosnippet>349</a>            adaptive_a: <span class="number">1.3</span>,
+<a href=#350 id=350 data-nosnippet>350</a>            adaptive_floor: <span class="number">0.2</span>,
+<a href=#351 id=351 data-nosnippet>351</a>            num_hess_iter: <span class="number">0</span>,
+<a href=#352 id=352 data-nosnippet>352</a>            eps_hess: <span class="number">0.01</span>,
+<a href=#353 id=353 data-nosnippet>353</a>            initializer: <span class="string">"linear"</span>.to_string(),
+<a href=#354 id=354 data-nosnippet>354</a>            ci_force_tol: -<span class="number">1.0</span>,
+<a href=#355 id=355 data-nosnippet>355</a>            inner_ci_threshold: <span class="number">0.5</span>,
+<a href=#356 id=356 data-nosnippet>356</a>            gp_tol_divisor: <span class="number">10</span>,
+<a href=#357 id=357 data-nosnippet>357</a>            max_step_frac: <span class="number">0.1</span>,
+<a href=#358 id=358 data-nosnippet>358</a>            bond_stretch_limit: <span class="number">2.0 </span>/ <span class="number">3.0</span>,
+<a href=#359 id=359 data-nosnippet>359</a>            lcb_kappa: <span class="number">2.0</span>,
+<a href=#360 id=360 data-nosnippet>360</a>            acquisition: AcquisitionStrategy::Ucb,
+<a href=#361 id=361 data-nosnippet>361</a>            fps_history: <span class="number">0</span>,
+<a href=#362 id=362 data-nosnippet>362</a>            fps_latest_points: <span class="number">2</span>,
+<a href=#363 id=363 data-nosnippet>363</a>            use_quickmin: <span class="bool-val">false</span>,
+<a href=#364 id=364 data-nosnippet>364</a>            qm_dt: <span class="number">0.1</span>,
+<a href=#365 id=365 data-nosnippet>365</a>            unc_convergence: <span class="number">0.0</span>,
+<a href=#366 id=366 data-nosnippet>366</a>            unc_conv_tol: <span class="number">0.0</span>,
+<a href=#367 id=367 data-nosnippet>367</a>            unc_revert_tol: <span class="number">0.0</span>,
+<a href=#368 id=368 data-nosnippet>368</a>            evals_per_iter: <span class="number">1</span>,
+<a href=#369 id=369 data-nosnippet>369</a>            use_adaptive_triplet_exploration: <span class="bool-val">true</span>,
+<a href=#370 id=370 data-nosnippet>370</a>            max_neb_oracle_calls: <span class="number">0</span>,
+<a href=#371 id=371 data-nosnippet>371</a>            use_hod: <span class="bool-val">true</span>,
+<a href=#372 id=372 data-nosnippet>372</a>            hod_monitoring_window: <span class="number">5</span>,
+<a href=#373 id=373 data-nosnippet>373</a>            hod_flip_threshold: <span class="number">0.8</span>,
+<a href=#374 id=374 data-nosnippet>374</a>            hod_history_increment: <span class="number">2</span>,
+<a href=#375 id=375 data-nosnippet>375</a>            hod_max_history: <span class="number">30</span>,
+<a href=#376 id=376 data-nosnippet>376</a>            max_pred_points: <span class="number">0</span>,
+<a href=#377 id=377 data-nosnippet>377</a>            const_sigma2: <span class="number">0.0</span>,
+<a href=#378 id=378 data-nosnippet>378</a>            prior_mean: PriorMeanConfig::Reference,
+<a href=#379 id=379 data-nosnippet>379</a>            verbose: <span class="bool-val">true</span>,
+<a href=#380 id=380 data-nosnippet>380</a>        }
+<a href=#381 id=381 data-nosnippet>381</a>    }
+<a href=#382 id=382 data-nosnippet>382</a>}
+<a href=#383 id=383 data-nosnippet>383</a>
+<a href=#384 id=384 data-nosnippet>384</a><span class="doccomment">/// Compute NEB forces at all intermediate images.
+<a href=#385 id=385 data-nosnippet>385</a></span><span class="kw">pub fn </span>compute_all_neb_forces(path: <span class="kw-2">&amp;</span>NEBPath, cfg: <span class="kw-2">&amp;</span>NEBConfig, ci_on: bool) -&gt; NEBForces {
+<a href=#386 id=386 data-nosnippet>386</a>    <span class="kw">let </span>n = path.images.len();
+<a href=#387 id=387 data-nosnippet>387</a>    <span class="kw">let </span>d = path.images[<span class="number">0</span>].len();
+<a href=#388 id=388 data-nosnippet>388</a>    <span class="kw">let </span><span class="kw-2">mut </span>forces: Vec&lt;Vec&lt;f64&gt;&gt; = (<span class="number">0</span>..n).map(|<span class="kw">_</span>| <span class="macro">vec!</span>[<span class="number">0.0</span>; d]).collect();
+<a href=#389 id=389 data-nosnippet>389</a>
+<a href=#390 id=390 data-nosnippet>390</a>    <span class="comment">// Highest energy intermediate image
+<a href=#391 id=391 data-nosnippet>391</a>    </span><span class="kw">let </span>i_max = (<span class="number">1</span>..n - <span class="number">1</span>)
+<a href=#392 id=392 data-nosnippet>392</a>        .max_by(|<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b| {
+<a href=#393 id=393 data-nosnippet>393</a>            path.energies[a]
+<a href=#394 id=394 data-nosnippet>394</a>                .partial_cmp(<span class="kw-2">&amp;</span>path.energies[b])
+<a href=#395 id=395 data-nosnippet>395</a>                .unwrap_or(std::cmp::Ordering::Equal)
+<a href=#396 id=396 data-nosnippet>396</a>        })
+<a href=#397 id=397 data-nosnippet>397</a>        .unwrap_or(<span class="number">1</span>); <span class="comment">// Fallback to first intermediate image
+<a href=#398 id=398 data-nosnippet>398</a>
+<a href=#399 id=399 data-nosnippet>399</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>max_f_norm = <span class="number">0.0f64</span>;
+<a href=#400 id=400 data-nosnippet>400</a>    <span class="kw">let </span><span class="kw-2">mut </span>ci_f_norm = <span class="number">0.0f64</span>;
+<a href=#401 id=401 data-nosnippet>401</a>
+<a href=#402 id=402 data-nosnippet>402</a>    <span class="kw">for </span>(i, force_i) <span class="kw">in </span>forces.iter_mut().enumerate().take(n - <span class="number">1</span>).skip(<span class="number">1</span>) {
+<a href=#403 id=403 data-nosnippet>403</a>        <span class="kw">let </span>tau = path_tangent(<span class="kw-2">&amp;</span>path.images, <span class="kw-2">&amp;</span>path.energies, i);
+<a href=#404 id=404 data-nosnippet>404</a>
+<a href=#405 id=405 data-nosnippet>405</a>        <span class="kw">let </span>f_spring = <span class="kw">if </span>cfg.energy_weighted {
+<a href=#406 id=406 data-nosnippet>406</a>            <span class="kw">let </span>k_prev = energy_weighted_k(<span class="kw-2">&amp;</span>path.energies, i - <span class="number">1</span>, i, cfg.ew_k_min, cfg.ew_k_max);
+<a href=#407 id=407 data-nosnippet>407</a>            <span class="kw">let </span>k_next = energy_weighted_k(<span class="kw-2">&amp;</span>path.energies, i, i + <span class="number">1</span>, cfg.ew_k_min, cfg.ew_k_max);
+<a href=#408 id=408 data-nosnippet>408</a>            <span class="kw">let </span>d_next: f64 = path.images[i + <span class="number">1</span>]
+<a href=#409 id=409 data-nosnippet>409</a>                .iter()
+<a href=#410 id=410 data-nosnippet>410</a>                .zip(path.images[i].iter())
+<a href=#411 id=411 data-nosnippet>411</a>                .map(|(a, b)| (a - b).powi(<span class="number">2</span>))
+<a href=#412 id=412 data-nosnippet>412</a>                .sum::&lt;f64&gt;()
+<a href=#413 id=413 data-nosnippet>413</a>                .sqrt();
+<a href=#414 id=414 data-nosnippet>414</a>            <span class="kw">let </span>d_prev: f64 = path.images[i]
+<a href=#415 id=415 data-nosnippet>415</a>                .iter()
+<a href=#416 id=416 data-nosnippet>416</a>                .zip(path.images[i - <span class="number">1</span>].iter())
+<a href=#417 id=417 data-nosnippet>417</a>                .map(|(a, b)| (a - b).powi(<span class="number">2</span>))
+<a href=#418 id=418 data-nosnippet>418</a>                .sum::&lt;f64&gt;()
+<a href=#419 id=419 data-nosnippet>419</a>                .sqrt();
+<a href=#420 id=420 data-nosnippet>420</a>            tau.iter()
+<a href=#421 id=421 data-nosnippet>421</a>                .map(|<span class="kw-2">&amp;</span>t| (k_next * d_next - k_prev * d_prev) * t)
+<a href=#422 id=422 data-nosnippet>422</a>                .collect()
+<a href=#423 id=423 data-nosnippet>423</a>        } <span class="kw">else </span>{
+<a href=#424 id=424 data-nosnippet>424</a>            spring_force(<span class="kw-2">&amp;</span>path.images, i, path.spring_constant, <span class="kw-2">&amp;</span>tau)
+<a href=#425 id=425 data-nosnippet>425</a>        };
+<a href=#426 id=426 data-nosnippet>426</a>
+<a href=#427 id=427 data-nosnippet>427</a>        <span class="kw">let </span>is_highest = i == i_max;
+<a href=#428 id=428 data-nosnippet>428</a>        <span class="kw">let </span>f = neb_force(
+<a href=#429 id=429 data-nosnippet>429</a>            <span class="kw-2">&amp;</span>path.gradients[i],
+<a href=#430 id=430 data-nosnippet>430</a>            <span class="kw-2">&amp;</span>f_spring,
+<a href=#431 id=431 data-nosnippet>431</a>            <span class="kw-2">&amp;</span>tau,
+<a href=#432 id=432 data-nosnippet>432</a>            ci_on &amp;&amp; cfg.climbing_image,
+<a href=#433 id=433 data-nosnippet>433</a>            is_highest,
+<a href=#434 id=434 data-nosnippet>434</a>        );
+<a href=#435 id=435 data-nosnippet>435</a>
+<a href=#436 id=436 data-nosnippet>436</a>        <span class="comment">// Per-atom max force for molecular systems
+<a href=#437 id=437 data-nosnippet>437</a>        </span><span class="kw">let </span>n_atoms = d / <span class="number">3</span>;
+<a href=#438 id=438 data-nosnippet>438</a>        <span class="kw">let </span>fn_val = <span class="kw">if </span>n_atoms &gt;= <span class="number">1 </span>&amp;&amp; d == <span class="number">3 </span>* n_atoms {
+<a href=#439 id=439 data-nosnippet>439</a>            max_atom_force(<span class="kw-2">&amp;</span>f, n_atoms, <span class="number">3</span>)
+<a href=#440 id=440 data-nosnippet>440</a>        } <span class="kw">else </span>{
+<a href=#441 id=441 data-nosnippet>441</a>            f.iter().map(|x| x * x).sum::&lt;f64&gt;().sqrt()
+<a href=#442 id=442 data-nosnippet>442</a>        };
+<a href=#443 id=443 data-nosnippet>443</a>
+<a href=#444 id=444 data-nosnippet>444</a>        max_f_norm = max_f_norm.max(fn_val);
+<a href=#445 id=445 data-nosnippet>445</a>        <span class="kw">if </span>is_highest {
+<a href=#446 id=446 data-nosnippet>446</a>            ci_f_norm = fn_val;
+<a href=#447 id=447 data-nosnippet>447</a>        }
+<a href=#448 id=448 data-nosnippet>448</a>        <span class="kw-2">*</span>force_i = f;
+<a href=#449 id=449 data-nosnippet>449</a>    }
+<a href=#450 id=450 data-nosnippet>450</a>
+<a href=#451 id=451 data-nosnippet>451</a>    NEBForces {
+<a href=#452 id=452 data-nosnippet>452</a>        forces,
+<a href=#453 id=453 data-nosnippet>453</a>        max_f: max_f_norm,
+<a href=#454 id=454 data-nosnippet>454</a>        ci_f: ci_f_norm,
+<a href=#455 id=455 data-nosnippet>455</a>        i_max,
+<a href=#456 id=456 data-nosnippet>456</a>    }
+<a href=#457 id=457 data-nosnippet>457</a>}
+<a href=#458 id=458 data-nosnippet>458</a>
+<a href=#459 id=459 data-nosnippet>459</a><span class="attr">#[cfg(test)]
+<a href=#460 id=460 data-nosnippet>460</a></span><span class="kw">mod </span>tests {
+<a href=#461 id=461 data-nosnippet>461</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#462 id=462 data-nosnippet>462</a>
+<a href=#463 id=463 data-nosnippet>463</a>    <span class="attr">#[test]
+<a href=#464 id=464 data-nosnippet>464</a>    </span><span class="kw">fn </span>test_linear_interpolation() {
+<a href=#465 id=465 data-nosnippet>465</a>        <span class="kw">let </span>start = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>];
+<a href=#466 id=466 data-nosnippet>466</a>        <span class="kw">let </span>end = <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">2.0</span>];
+<a href=#467 id=467 data-nosnippet>467</a>        <span class="kw">let </span>images = linear_interpolation(<span class="kw-2">&amp;</span>start, <span class="kw-2">&amp;</span>end, <span class="number">3</span>);
+<a href=#468 id=468 data-nosnippet>468</a>        <span class="macro">assert_eq!</span>(images.len(), <span class="number">3</span>);
+<a href=#469 id=469 data-nosnippet>469</a>        <span class="macro">assert!</span>((images[<span class="number">1</span>][<span class="number">0</span>] - <span class="number">0.5</span>).abs() &lt; <span class="number">1e-12</span>);
+<a href=#470 id=470 data-nosnippet>470</a>        <span class="macro">assert!</span>((images[<span class="number">1</span>][<span class="number">1</span>] - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-12</span>);
+<a href=#471 id=471 data-nosnippet>471</a>    }
+<a href=#472 id=472 data-nosnippet>472</a>
+<a href=#473 id=473 data-nosnippet>473</a>    <span class="attr">#[test]
+<a href=#474 id=474 data-nosnippet>474</a>    </span><span class="kw">fn </span>test_path_tangent_monotonic() {
+<a href=#475 id=475 data-nosnippet>475</a>        <span class="kw">let </span>images = <span class="macro">vec!</span>[<span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>], <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">0.0</span>], <span class="macro">vec!</span>[<span class="number">2.0</span>, <span class="number">0.0</span>]];
+<a href=#476 id=476 data-nosnippet>476</a>        <span class="kw">let </span>energies = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">1.0</span>, <span class="number">2.0</span>];
+<a href=#477 id=477 data-nosnippet>477</a>        <span class="kw">let </span>tau = path_tangent(<span class="kw-2">&amp;</span>images, <span class="kw-2">&amp;</span>energies, <span class="number">1</span>);
+<a href=#478 id=478 data-nosnippet>478</a>        <span class="macro">assert!</span>((tau[<span class="number">0</span>] - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-12</span>);
+<a href=#479 id=479 data-nosnippet>479</a>        <span class="macro">assert!</span>(tau[<span class="number">1</span>].abs() &lt; <span class="number">1e-12</span>);
+<a href=#480 id=480 data-nosnippet>480</a>    }
+<a href=#481 id=481 data-nosnippet>481</a>}
+</code></pre></div></section></main></body></html>
