@@ -4,71 +4,62 @@
 
 * Production Saddle Search
 
-This tutorial demonstrates GP-Dimer and OTGPD saddle point search on a
-real potential energy surface via RPC oracle.
+A dimer search needs a starting geometry and an orientation. Try the
+supplied eight-atom C3H5 example first. Then use a geometry and a
+displacement from the same band to refine a candidate saddle.
 
-** Seeding from NEB
+** Compare three searches on one input
 
-In practice, saddle point searches are rarely started from scratch. The
-common workflow is:
-
-1. Run NEB to find the MEP between reactant and product
-2. Identify the climbing image (highest energy image on the converged path)
-3. Use the path tangent at the climbing image as the dimer orientation
-4. Run GP-Dimer or OTGPD to refine the transition state geometry
-
-The NEB tangent provides a much better initial orientation than a random
-guess, eliminating the rotation phase entirely (=max_rot_iter = 0=).
-
-** Running the example
+Start the molecular server following [[file:production_minimize.org][Production Minimization]].
+From the repository root in a second terminal, run
 
 #+begin_src bash
-cargo run --release --example hcn_dimer --features io,rgpot -- --method all
+pixi run -e rpc cargo run --release --features io,rgpot --example hcn_dimer -- --method all
+tail -n 1 hcn_dimer_comparison.jsonl
 #+end_src
 
-This runs both GP-Dimer and OTGPD on the system100 dataset using PET-MAD
-via RPC. The initial guess is the midpoint between reactant and product,
-with orientation along the reactant-to-product displacement vector.
+Despite its name, =hcn_dimer= reads =data/d000/pos.con= and
+=data/d000/displacement.con=. Check that the program reports eight
+atoms. It subtracts the first set of coordinates from the second and
+normalizes the resulting vector. A displacement file contains the
+displaced geometry, including the starting coordinates.
 
-** GP-Dimer vs OTGPD
+The three methods share a separation of 0.01 Angstrom and a force
+threshold of 0.01 eV/Angstrom. Standard dimer has a budget of 50
+oracle calls. GP-Dimer and OTGPD each allow 30 outer iterations. The
+two GP methods have rotation disabled in this example, so inspect the
+initial orientation before interpreting the result.
 
-Both methods find the transition state, but differ in oracle strategy:
+Read the terminal summary for *each* method. It gives the number of
+calls, the final force, the curvature, the convergence flag and the
+reason for stopping. The last line of the trace belongs to just one
+method. Group rows by =method= and plot =force= against =oracle_calls=
+to compare progress. The separate reference line in the terminal
+describes a different calculation.
 
-- *GP-Dimer*: calls the oracle at every outer iteration (predictable cost,
-  straightforward convergence)
-- *OTGPD*: calls the oracle only when the GP is uncertain (adaptive, can
-  skip calls when the GP is confident)
+** Start from your own band
 
-For starting geometries near the saddle (the NEB refinement case), both
-methods perform similarly. For starting geometries far from the saddle
-(exploratory search), OTGPD's adaptive threshold avoids wasting oracle
-calls on poor early GP predictions.
+1. Select an interior peak from the [[file:production_neb.org][NEB path]]. Save that
+   configuration as =peak.con=.
+2. Estimate the tangent from the neighbouring images. Check the cell,
+   atom order and periodic wrapping across all three geometries.
+3. Add a small nonzero displacement along the normalized tangent to
+   the peak coordinates. Save the result as =displaced.con= in the
+   same atom order.
+4. Use =rpc_dimer= to pass those two files explicitly. Its defaults
+   point to the bundled C3H5 pair.
 
-** Configuration for molecular systems
-
-#+begin_src rust
-let mut cfg = DimerConfig::default();
-cfg.t_force_true = 0.1;        // force convergence (eV/A)
-cfg.trust_radius = 0.05;       // conservative for molecules
-cfg.max_rot_iter = 0;          // skip rotation (NEB tangent)
-cfg.trust_metric = TrustMetric::Emd;
-cfg.atom_types = atomic_numbers.clone();
-cfg.const_sigma2 = 1.0;        // constant kernel
+#+begin_src bash
+pixi run -e rpc cargo run --release --features io,rgpot --example rpc_dimer -- \
+  --pos peak.con --disp displaced.con --method all
+tail -n 1 rpc_dimer.jsonl
 #+end_src
 
-Key differences from the LEPS example:
+This second program uses 0.1 eV/Angstrom and defaults to 50 calls.
+Keep its results separate from the first comparison. A zero
+displacement means the two input geometries coincide to numerical
+precision. Check that the displacement survived writing the file.
 
-- Smaller trust_radius (0.05 vs 0.1): molecular surfaces have finer
-  features near the saddle
-- EMD trust metric: appropriate for molecular systems
-- const_sigma2 = 1.0: stabilizes predictions for many-atom systems
-- No rotation: provided orientation from NEB tangent
-
-** When to use each method
-
-| Starting geometry | Method | Reason |
-|-------------------+--------+--------|
-| NEB climbing image | GP-Dimer | Simple, predictable, few calls |
-| Approximate TS | OTGPD | Adaptive threshold saves calls |
-| Random guess | OTGPD | Better early-phase behavior |
-| Known eigenmode | GP-Dimer | Direct with =max_rot_iter=0= |
+A small force with positive curvature warrants a check of the
+orientation. For a first-order saddle, verify one unstable vibrational
+mode and follow both signs of that mode toward the intended minima.

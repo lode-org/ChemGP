@@ -4,124 +4,87 @@
 
 * Production NEB
 
-This tutorial covers the full NEB pipeline on a real potential energy surface:
-endpoint minimization, path initialization, and GP-NEB with OIE and AIE.
+Follow the cycloaddition of N2O and C2H4 on a band with two endpoints
+and ten intermediate images. The example compares standard nudged
+elastic band (NEB) with two ways to update a Gaussian process. AIE
+evaluates all intermediate images at an update. OIE selects one.
 
-** Full pipeline
+** Read the force trace
 
-A production NEB calculation has three phases:
+#+begin_export rst
+:download:`Download the band trace (JSON Lines) </data/system100_neb.jsonl>`
+#+end_export
 
-1. *Minimize endpoints*: ensure reactant and product are at local minima.
-   NEB requires stationary endpoints; if they are not minimized, spring
-   forces at the endpoints introduce artifacts.
+The archived run uses a climbing image force threshold of
+0.5 eV/Angstrom. Compare the final =ci_force= for each method with
+=conv_tol= in the summary. The separate =max_force= field reports the
+largest force across the band. Both columns below are in eV/Angstrom.
 
-2. *Initialize path*: interpolate between minimized endpoints. SIDPP
-   (Symmetrized IDPP) produces physically reasonable starting paths by
-   smoothly interpolating interatomic distances.
+| Method     | Calls | Climbing image | Maximum | Peak above reactant (eV) |
+|------------+-------+----------------+---------+--------------------------|
+| NEB        |   102 |          0.445 |   2.151 |                    0.936 |
+| GP-NEB AIE |    42 |          0.274 |   0.886 |                    0.929 |
+| GP-NEB OIE |    44 |          0.346 |   0.907 |                    0.927 |
 
-3. *Run GP-NEB*: optimize the band on the GP surrogate, calling the oracle
-   selectively to refine the MEP and saddle point estimate.
+#+begin_export rst
+.. figure:: /figures/system100_neb_convergence.png
+   :width: 100%
+   :align: center
+   :alt: AIE crosses the climbing image threshold at 42 calls and OIE at 44. The three profiles peak near 0.93 eV.
 
-** Running the example
+   System 100, archived run. The left panel shows each climbing image
+   force and the recorded threshold. Each profile on the right uses
+   its own reactant energy as zero.
+#+end_export
+
+All three climbing images pass the criterion. All three maximum forces
+exceed it. Check the remaining images before using this band as a
+relaxed path. AIE needed two fewer calls than OIE here. The number of
+outer iterations also matters when comparing acquisition strategies.
+
+Reproduce each peak by grouping the =path_energy= records by =method=,
+sorting by =image= and subtracting the first energy from the maximum.
+To redraw both panels from the repository root without a server, run
 
 #+begin_src bash
-cargo run --release --example hcn_neb --features io,rgpot -- --method oie
+pixi run -e rpc python scripts/plot_rpc_results.py --archive --only neb
 #+end_src
 
-The =--method= flag selects: =neb= (standard), =aie= (GP-NEB AIE),
-=oie= (GP-NEB OIE), or =all= (run all three for comparison).
+** Run a new band
 
-** Endpoint minimization
+Start the molecular server as in [[file:production_minimize.org][Production Minimization]].
+In a second terminal at the repository root, run
 
-The example uses pre-minimized endpoints from the nebviz reference pipeline,
-but also demonstrates GP-guided re-minimization:
-
-#+begin_src rust
-let mut min_cfg = MinimizationConfig::default();
-min_cfg.conv_tol = 0.05;  // eV/A
-min_cfg.trust_metric = TrustMetric::Emd;
-min_cfg.atom_types = atomic_numbers.clone();
-min_cfg.const_sigma2 = 1.0;
-
-let r_min = gp_minimize(&oracle, &x_start, &kernel, &min_cfg, None);
+#+begin_src bash
+pixi run -e rpc cargo run --release --features io,rgpot,cli --example system100_neb -- --method all
+tail -n 1 system100_neb_comparison.jsonl
+pixi run -e rpc python scripts/plot_rpc_results.py --only neb
 #+end_src
 
-Each endpoint minimization costs ~5-10 oracle calls with GP acceleration.
+The program reads =reactant_minimized.con= and =product_minimized.con=
+under =data/system100/=, then refines the endpoints at 0.05 eV/Angstrom.
+SIDPP initializes the path from interatomic distances. The band uses
+energy-weighted springs and a climbing image.
 
-** OIE vs AIE on molecular systems
+The =all= comparison runs =neb=, =aie= and =oie-enhanced=. The enhanced
+variant defaults to =--acquisition ucb=. Use =--method oie= separately
+for the variance-based baseline. Save the existing outputs before each
+run. The baseline and enhanced calculations use the same output suffix.
 
-| Variant | Oracle calls (HCN) | Strategy |
-|---------+--------------------+----------|
-| Standard NEB | ~402 | All images, every iteration |
-| GP-NEB AIE | varies | All images, every outer iteration |
-| GP-NEB OIE | ~134 | One image per outer iteration (LCB) |
+** Inspect the path
 
-OIE is the most oracle-efficient because it selects only the most
-informative image at each iteration. The LCB criterion (T7) balances
-force magnitude (exploitation) with GP uncertainty (exploration).
+Check the convergence flags in the summary and the stop reason in the
+terminal. Compare the final forces with the requested tolerance. Each
+method also writes three files. For AIE they are
 
-** Configuration for molecular NEB
+- =system100_neb_path_aie.con= contains the ordered geometries.
+- =system100_neb_aie.dat= gives the path profile.
+- =system100_neb_sp_aie.con= holds the highest-energy image.
 
-#+begin_src rust
-let mut cfg = NEBConfig::default();
-cfg.images = 10;
-cfg.conv_tol = 0.1;                // CI force tolerance
-cfg.climbing_image = true;
-cfg.ci_activation_tol = 0.5;       // activate CI when max|F| < 0.5
-cfg.energy_weighted = true;        // variable spring constants
-cfg.initializer = "sidpp".to_string();
-cfg.trust_metric = TrustMetric::Emd;
-cfg.atom_types = atomic_numbers.clone();
-cfg.const_sigma2 = 1.0;
-#+end_src
+Inspect the path for atom crossings and discontinuous changes in
+bond lengths. If the force criterion passes but the geometry looks
+wrong, check atom ordering and endpoint relaxation first. Keep the
+potential and the number of images fixed while diagnosing the issue.
 
-OIE-specific settings:
-
-#+begin_src rust
-cfg.max_neb_oracle_calls = 150;    // total budget
-cfg.rff_features = 500;            // RFF for inner loop
-cfg.lcb_kappa = 2.0;               // exploration weight
-cfg.unc_convergence = 0.05;        // uncertainty convergence gate
-cfg.hod_max_history = 80;          // HOD training data cap
-#+end_src
-
-** Energy profile output
-
-The example outputs a JSONL file with:
-- Convergence history (max NEB force vs oracle calls per method)
-- Final path energies (energy at each image along the MEP)
-- Per-iteration oracle call counts
-
-This can be plotted with =scripts/plot_comparisons.py= to visualize the
-MEP energy profile and convergence curves.
-
-** Practical considerations
-
-*** Path initialization
-
-SIDPP is recommended for molecular systems. Linear interpolation in
-Cartesian coordinates can produce unphysical geometries (atoms passing
-through each other), which creates high-energy images that dominate the
-band and slow convergence.
-
-*** Number of images
-
-More images resolve the MEP better but cost more oracle calls. For
-production use:
-
-- 7-10 images for small molecules (< 20 atoms)
-- 10-15 images for larger systems or complex pathways
-- Use SIDPP to ensure even spacing
-
-*** Climbing image convergence
-
-CI-NEB converges the climbing image force to =conv_tol= while the other
-images follow. This gives an accurate saddle energy and geometry. If only
-the barrier height is needed (not the full MEP), CI convergence is
-sufficient.
-
-*** Post-NEB refinement
-
-For a precise transition state geometry, follow NEB with GP-Dimer or OTGPD
-(see [[file:production_saddle.org][Production Saddle Search]]). The NEB climbing image provides the
-starting geometry and the path tangent provides the dimer orientation.
+For a [[file:production_saddle.org][saddle search]], take an interior peak and use its two neighbours
+to estimate a tangent. The single peak file contains no direction.
