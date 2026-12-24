@@ -1,0 +1,31 @@
+[record]
+doi = "10.24435/materialscloud:6e-xs"
+published = 2026-04-17
+url = "https://archive.materialscloud.org/records/vks5n-d9824"
+filename = "chemgp_tutorial_data.tar.xz"
+bytes = 45699936
+files = 110
+sha256 = "4a9cfed7a0b020c9b0e21a434c1c53c3b11c355f71b7f0d12c4fae0926bc13f5"
+
+[[member]]
+path = "petmad_minimize_comparison.jsonl"
+checkout = "docs/source/data/system100_minimize.jsonl"
+sha256 = "58676e73d9259e33ed3ad5a1adf74af78c3052f4b17774dfed7b4e5fa18cf7ef"
+
+[[member]]
+path = "system100_neb_comparison.jsonl"
+checkout = "docs/source/data/system100_neb.jsonl"
+sha256 = "52ae8345612f7204fc8712143312b0eb6712c27aa1c2f6d529b26c322d79fed9"
+
+[[member]]
+path = "config/eon_serve_petmad.ini"
+checkout = "config/eon_serve_petmad.ini"
+sha256 = "dcd71765f4bde1d058a7f9d98d30dded96429eb550eccfe7025d9878cf851c2f"
+
+[[member]]
+path = "models/pet-mad-xs-v1.5.0.pt"
+sha256 = "a131a656b2f960daa9eb14194bfcd0d9acd6c8d58fe8ad4613f00f21aa4db6d7"
+
+[[member]]
+path = "models/pet-mad-xs-v1.5.0.ckpt"
+sha256 = "50a16b14bbb67add3e8bc1c37edb94c1f4b6334b01c027998ff256c14fc14a3b"
