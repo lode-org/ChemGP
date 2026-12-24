@@ -64,9 +64,9 @@ html_theme_options = {
             ],
         },
         {
-            "title": "crates.io",
-            "url": "https://crates.io/crates/chemgp-core",
-            "external": True,
+            "title": "Rust API",
+            "url": "rustdoc/chemgp_core/index.html",
+            "resource": True,
         },
     ],
 }

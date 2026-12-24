@@ -1,171 +1,110 @@
-#+TITLE: Kernel Design
+#+TITLE: Kernel design
 #+OPTIONS: toc:nil todo:nil num:nil author:nil title:nil
 #+STARTUP: content
 
-* Kernel Design
+* Kernel design
 
-** The Kernel Enum
+Use [[file:../rustdoc/chemgp_core/kernel/enum.Kernel.html][Kernel]] to pass either a Cartesian or an inverse-distance
+covariance to the optimizer. For geometries $x$ and $y$ the squared
+exponential term is
 
-ChemGP uses a =Kernel= enum to dispatch between two kernel types:
+\[
+k(x,y)=\sigma^2\exp\left[-\sum_i\theta_{p(i)}^2
+       \big(f_i(x)-f_i(y)\big)^2\right].
+\]
+
+The feature index $i$ maps to a parameter index $p(i)$. In this
+convention the exponent has no factor of one half. At equal inputs the
+covariance is $\sigma^2$. A displacement of $1/\theta$ in just one
+feature reduces the covariance by a factor of $e$.
+
+** Choose coordinates and parameters
+
+=Kernel::Cartesian= wraps =CartesianSE=. Its features are the input
+coordinates and it has one inverse length scale. A displacement on
+the [[file:../tutorials/gp_basics.org][Muller-Brown plane]] has a meaning in the chosen coordinate frame.
+
+=Kernel::MolInvDist= wraps =MolInvDistSE=. It uses reciprocal distances
+between moving atoms and between moving and frozen atoms. With $m$
+moving atoms and $q$ frozen atoms there are $m(m-1)/2+mq$ features.
+There are no frozen-frozen terms. Moving a molecule relative to a
+frozen surface changes the moving-frozen distances.
+
+- =MolInvDistSE::isotropic= uses one scale for every pair.
+- =MolInvDistSE::from_atomic_numbers= assigns a scale to each distinct
+  species pair present. In water the two O-H distances share a scale.
+  The H-H distance has its own. Keep the species and coordinates in the
+  same order in every call.
+- =MolInvDistSE::from_pair_scheme= takes an explicit =PairScheme=.
+  Its =feature_params_map= selects the scale for each feature.
+
+Keep every included pair at a nonzero separation. The derivative of
+$1/r$ diverges at coincidence. See [[file:../tutorials/molecular_kernels.org][Molecular Kernels]] for a worked
+example of the Jacobian and the symmetry of the inputs.
+
+** Check the derivative signs
+
+The suffixes in [[file:../rustdoc/chemgp_core/kernel/struct.KernelBlocks.html][KernelBlocks]] label the four blocks used with energy
+and gradient observations. For the Cartesian case let $r=x-y$.
+
+| Field  | Derivative       | Value                                                       |
+|--------+------------------+-------------------------------------------------------------|
+| =k_ee= | energy pair      | $k$                                                         |
+| =k_ef= | $\partial_{y_j}$ | $2\theta^2 r_j k$                                           |
+| =k_fe= | $\partial_{x_i}$ | $-2\theta^2 r_i k$                                          |
+| =k_ff= | mixed derivative | $2\theta^2 k(\delta_{ij}-2\theta^2 r_i r_j)$                |
+
+At $x=y$ the two cross blocks vanish. The mixed derivative becomes
+$2\theta^2\sigma^2 I$. This gives a small check on units and signs.
 
 #+begin_src rust
-pub enum Kernel {
-    MolInvDist(MolInvDistSE),
-    Cartesian(CartesianSE),
-}
+use chemgp_core::kernel::{CartesianSE, Kernel};
+
+let kernel = Kernel::Cartesian(CartesianSE::new(2.0, 0.5));
+let point = [0.0, 1.0];
+let blocks = kernel.kernel_blocks(&point, &point);
+assert_eq!(blocks.k_ee, 2.0);
+assert_eq!(blocks.k_ef, vec![0.0, 0.0]);
+assert_eq!(blocks.k_fe, vec![0.0, 0.0]);
+assert_eq!(blocks.k_ff[(0, 0)], 1.0);
+assert_eq!(blocks.k_ff[(0, 1)], 0.0);
 #+end_src
 
-All optimizers, training, prediction, and RFF code accept =&Kernel= and dispatch
-through unified methods (=kernel_blocks=, =kernel_blocks_and_hypergrads=,
-=with_params=, etc.). This avoids trait objects and generics while supporting
-both molecular and non-molecular surfaces with zero runtime overhead.
+For molecular inputs, let $J_x$ be the derivative of the features
+with respect to the moving Cartesian coordinates. If $H$ is the mixed
+derivative in feature space, =k_ff= is $J_x^{\mathsf T}H J_y$. Both
+the exact kernel and the random feature predictor call
+=invdist_jacobian= for these derivatives. An input force must change
+sign once to become an energy gradient.
 
-** Choosing a kernel
+** Initialize and fit the kernel
 
-| System | Kernel | Why |
-|--------+--------+-----|
-| Molecules (any size) | =MolInvDistSE= | Rotational/translational invariance |
-| 2D test surfaces | =CartesianSE= | Coordinates are the natural input |
-| Rigid-body systems | =MolInvDistSE= | Invariance still matters |
-| Model potentials (LJ, Morse) | =MolInvDistSE= | Invariant features match the physics |
-
-The decision is simple: if the system has atoms, use =MolInvDistSE=. If it is a
-mathematical surface parameterized by coordinates, use =CartesianSE=.
-
-** MolInvDistSE
-
-*** Why inverse distances?
-
-Raw Cartesian coordinates break under rotation and translation: rotating a
-molecule changes all coordinates but not the energy. A kernel on Cartesian
-coordinates must learn this invariance from data, wasting training points on
-symmetry the physics guarantees.
-
-Inverse interatomic distances are invariant by construction:
+=init_kernel= measures the range of the training energies $\Delta E$
+and the largest feature distance $d$. With $a=0.6744897501960817$,
+the starting values away from the numerical floors are
 
 \[
-f_{ij}(\mathbf{x}) = \frac{1}{\|\mathbf{x}_i - \mathbf{x}_j\|}
+\sigma^2=(a\,\Delta E/3)^2,\qquad
+\ell=a\sqrt{2}\,d/3,\qquad\theta=1/\ell.
 \]
 
-/Why inverse/ (not plain distances): inverse distances emphasize short-range
-interactions (where $1/r$ changes rapidly) and compress long-range interactions
-(where $1/r$ is small and changes slowly). This matches the physics: bond
-stretching produces large energy changes, while distant atom pairs contribute
-weakly.
+A floor of $10^{-10}$ on the ranges and on $\ell$ protects the
+division. The length scales start equal. Their values can separate
+during fitting when the pair scheme uses multiple parameters.
 
-*** Pair-type-specific length scales
+=kernel_blocks_and_hypergrads= returns the blocks and their derivatives
+in the order $\log\sigma^2,\log\theta_1,\ldots$. A derivative with
+respect to $\log\theta$ is $\theta$ times the derivative with respect
+to $\theta$. The [[file:../tutorials/hyperparameter_training.org][LEPS parameter grid]] uses the same ordering.
 
-The kernel:
+** Verify a change
 
-\[
-k(\mathbf{x}, \mathbf{y}) = \sigma^2 \exp\!\left(-\sum_p \theta_p^2 \|\mathbf{f}_p(\mathbf{x}) - \mathbf{f}_p(\mathbf{y})\|^2\right)
-\]
+Run the crate tests from the workspace root. With SymPy and NumPy
+available, the two scripts independently differentiate the Cartesian
+kernel and the reciprocal-distance map.
 
-has a separate length scale $\theta_p$ for each pair type (H-H, H-C, C-C, etc.).
-/Why/: different bond types have different stiffness. A C-C bond stretch of 0.01
-A changes the energy significantly; a van der Waals contact between two atoms 5
-A apart barely matters. Per-pair length scales let the kernel capture these
-differences.
-
-The =build_pair_scheme= function constructs pair types from atomic numbers and
-prunes types with no representatives (e.g., a single H atom has no H-H pair).
-
-*** Jacobian computation
-
-The kernel blocks ($k_{ef}$, $k_{fe}$, $k_{ff}$) require the Jacobian $\partial \mathbf{f}/\partial \mathbf{x}$ of the feature
-transformation. For inverse distances, this is:
-
-\[
-\frac{\partial (1/r_{ij})}{\partial x_k} = -\frac{(x_i - x_j)_k}{r_{ij}^3} \quad \text{(for atom } i \text{ or } j\text{)}
-\]
-
-This Jacobian is computed analytically in =invdist.rs=. The chain rule through
-the Jacobian produces the energy-gradient cross-covariance ($k_{ef}$) and
-gradient-gradient covariance ($k_{ff}$) blocks.
-
-** CartesianSE
-
-The =CartesianSE= kernel operates directly on coordinates:
-
-\[
-k(\mathbf{x}, \mathbf{y}) = \sigma^2 \exp\!\left(-\theta^2 \|\mathbf{x} - \mathbf{y}\|^2\right)
-\]
-
-Two hyperparameters: signal variance $\sigma^2$ and inverse length scale $\theta$.
-
-Since features = coordinates and Jacobian = identity, the kernel blocks simplify:
-
-- $k_{ee} = \sigma^2 \exp(-\theta^2 d^2)$
-- $k_{ef}[d] = 2\theta^2 r_d \, k_{ee}$
-- $k_{fe}[d] = -k_{ef}[d]$
-- $k_{ff}[d_1, d_2] = 2\theta^2 k_{ee} (\delta_{d_1 d_2} - 2\theta^2 r_{d_1} r_{d_2})$
-
-where $r_d = x_d - y_d$ and $d = \|\mathbf{x} - \mathbf{y}\|$.
-
-** Kernel blocks
-
-For two training points, the kernel computes four blocks:
-
-- =k_ee= :: Energy-energy covariance (scalar). Controls how correlated the
-  energies are at two points. Near points have high covariance; distant points
-  have low covariance.
-
-- =k_ef= / =k_fe= :: Energy-gradient cross-covariance (D-vectors). Knowing the
-  energy at one point constrains the gradient at a nearby point (and vice versa).
-  This coupling is why joint energy+gradient observations are so powerful.
-
-- =k_ff= :: Gradient-gradient covariance (D x D matrix). Correlates gradient
-  components at two points. For close points, gradients are highly correlated
-  (the surface is smooth). For distant points, they are independent.
-
-The full covariance matrix for $N$ training points is $N(1+D) \times N(1+D)$. For LEPS
-(3 atoms, $D=9$), 30 training points give a $300 \times 300$ matrix. For a protein (1000
-atoms, $D=3000$), even 10 points give a $30010 \times 30010$ matrix. This scaling is why
-FPS and RFF are essential.
-
-** Hyperparameter gradients
-
-SCG training requires analytical gradients of the NLL with respect to log-space
-hyperparameters. Both kernels provide =kernel_blocks_and_hypergrads= returning
-the blocks and their derivatives simultaneously.
-
-The most subtle correctness issue: for MolInvDistSE, the FF block hyperparameter
-gradient uses the PURE $\theta^2$ derivative. The chain rule through kval is already
-accounted for in the outer product term. Including it again double-counts the
-contribution. This was validated against SymPy symbolic differentiation.
-
-** Data-dependent initialization
-
-=init_kernel()= dispatches to kernel-specific initialization:
-
-- =MolInvDistSE= :: Computes features on the training data, estimates $\sigma$ from
-  the energy range, and $\theta_p$ from pairwise feature distances. The GPstuff
-  approach uses NORMINV_075 (75th percentile of a standard normal) to set the
-  length scale at the median feature distance.
-
-- =CartesianSE= :: Estimates $\sigma$ from the energy range and $\theta$ from the
-  maximum pairwise coordinate distance.
-
-/Why data-dependent/: poor initial hyperparameters can leave the GP in a local
-minimum of the NLL landscape. If $\theta$ is too small, every point is uncorrelated
-and the GP predicts zero everywhere. If $\theta$ is too large, all points are
-perfectly correlated and the GP fits a constant. Data-dependent initialization
-places $\theta$ in a sensible range where the GP captures the training data's
-spatial structure.
-
-** RFF feature modes
-
-RFF approximation dispatches on kernel type via =FeatureMode=:
-
-- =InverseDistances= :: Computes inverse distance features + finite difference
-  Jacobian (for MolInvDistSE). /Why finite difference/: the RFF feature map
-  involves sin/cos of random projections of the features, and its Jacobian with
-  respect to Cartesian coordinates is expensive to derive analytically. Finite
-  differences (step size 1e-5) are cheaper and sufficiently accurate.
-
-- =Cartesian= :: Uses raw coordinates with identity Jacobian (for CartesianSE).
-  No finite differences needed.
-
-RFF replaces the $\mathcal{O}(N^3)$ exact GP with an $\mathcal{O}(D_{\text{rff}}^3)$ linear model. The frequency
-matrix is sampled from a normal distribution scaled by the kernel length scales,
-seeded for reproducibility (=StdRng::seed_from_u64(seed)=).
+#+begin_src sh
+cargo test --locked -p chemgp-core
+python scripts/sympy/t1_cartesian_se_blocks.py
+python scripts/sympy/t3_invdist_jacobian.py
+#+end_src
