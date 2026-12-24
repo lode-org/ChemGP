@@ -17,8 +17,8 @@ cargo run --release --locked --example mb_minimize
 The example starts at =(0.4, 0.2)=. A Gaussian process (GP) suggests
 steps using a Cartesian kernel. A second run follows the gradient of
 the same surface directly. Both ask for a gradient norm below 1.0.
-The GP run allows 50 potential evaluations and the direct run allows
-200. One call returns both the energy and its gradient.
+The GP search has a budget of 50 reported calls. The direct loop
+allows 200. One call returns both the energy and its gradient.
 
 ** Inspect the result
 
@@ -65,7 +65,11 @@ example ran successfully. Check =gp_converged= before using its final
 point as a minimum.
 
 The =step= index starts at zero. Use =oracle_calls= on the horizontal
-axis when plotting cost. For a new run, save the trace under a different
+axis for the recorded search. The solver evaluates its returned point
+again outside that count. The [[file:tutorials/minimization.org][minimization tutorial]] explains why
+the last trial and the returned point can differ.
+
+For a new run, save the trace under a different
 name by setting =CHEMGP_BENCH_OUTPUT= to a file path. Check that
 =CHEMGP_BENCH_VARIANT= is unset to reproduce the default method.
 
@@ -90,7 +94,7 @@ cargo run --release --locked --example leps_neb
 - For a [[file:tutorials/neb_method.org][reaction path]], read =leps_neb_comparison.jsonl=. Compare
   =max_force= against =conv_tol= and check the convergence messages.
   The final record counts evaluations, including calls between plotted
-  steps. It does not certify convergence.
+  steps. Read the convergence flags for each method separately.
 
 For the model behind the first example, see [[file:tutorials/gp_basics.org][Gaussian process regression]].
 The [[file:api/index.org][Rust API]] links to the configuration and result types.
