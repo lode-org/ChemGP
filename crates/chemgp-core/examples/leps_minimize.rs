@@ -1,6 +1,6 @@
 //! GP minimize vs direct minimize on LEPS surface.
 //!
-//! Outputs JSONL data for plotting: GP should converge in fewer oracle calls.
+//! Compare both energy traces and maximum atomic forces at the same tolerance.
 
 use chemgp_core::benchmarking::{
     linear_prior, linear_prior_candidates, nearest_linear_prior, output_path, seed_training_data,
@@ -12,6 +12,48 @@ use chemgp_core::minimize::{gp_minimize, MinimizationConfig};
 use chemgp_core::potentials::{leps_energy_gradient, LEPS_REACTANT};
 
 use std::io::Write;
+
+fn max_atomic_force(gradient: &[f64]) -> f64 {
+    gradient
+        .chunks_exact(3)
+        .map(|g| (g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).sqrt())
+        .fold(0.0, f64::max)
+}
+
+fn direct_minimize(initial: &[f64], tolerance: f64) -> (Vec<f64>, Vec<f64>) {
+    let mut x = initial.to_vec();
+    let mut energies = Vec::new();
+    let mut forces = Vec::new();
+    let mut history = LbfgsHistory::new(10);
+    let mut previous: Option<(Vec<f64>, Vec<f64>)> = None;
+
+    for _ in 0..200 {
+        let (energy, gradient) = leps_energy_gradient(&x);
+        let force = max_atomic_force(&gradient);
+        energies.push(energy);
+        forces.push(force);
+        if force < tolerance {
+            break;
+        }
+
+        if let Some((point, grad)) = previous {
+            let s = x.iter().zip(point).map(|(a, b)| a - b).collect();
+            let y = gradient.iter().zip(grad).map(|(a, b)| a - b).collect();
+            history.push_pair(s, y);
+        }
+
+        // The potential returns dE/dx. L-BFGS supplies the minus sign.
+        let step = history.compute_direction(&gradient);
+        previous = Some((x.clone(), gradient));
+        let norm = step.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let scale = if norm > 0.1 { 0.1 / norm } else { 1.0 };
+        for (coordinate, delta) in x.iter_mut().zip(step) {
+            *coordinate += scale * delta;
+        }
+    }
+
+    (energies, forces)
+}
 
 fn main() {
     let oracle = |x: &[f64]| -> (f64, Vec<f64>) { leps_energy_gradient(x) };
@@ -99,61 +141,12 @@ fn main() {
     let mut gp_forces: Vec<f64> = Vec::new();
     for pt in &gp_result.trajectory {
         let (_, g) = oracle(pt);
-        let max_f = g.iter().map(|v| v.abs()).fold(0.0f64, f64::max);
-        gp_forces.push(max_f);
+        gp_forces.push(max_atomic_force(&g));
     }
 
-    // Direct L-BFGS for comparison
-    let mut x = x_init.clone();
-    let mut direct_energies = Vec::new();
-    let mut direct_forces = Vec::new();
-    let mut direct_calls = 0usize;
-    let max_step = 0.1;
-    let mut lbfgs = LbfgsHistory::new(10);
-    let mut prev_x: Option<Vec<f64>> = None;
-    let mut prev_g: Option<Vec<f64>> = None;
+    let (direct_energies, direct_forces) = direct_minimize(&x_init, gp_cfg.conv_tol);
+    let direct_calls = direct_energies.len();
 
-    for _ in 0..200 {
-        let (e, g) = oracle(&x);
-        let max_f = g.iter().map(|v| v.abs()).fold(0.0f64, f64::max);
-        direct_energies.push(e);
-        direct_forces.push(max_f);
-        direct_calls += 1;
-
-        if max_f < 0.01 {
-            break;
-        }
-
-        // L-BFGS step computation
-        let grad: Vec<f64> = g.iter().map(|v| -v).collect(); // gradient = -force
-        let step = lbfgs.compute_direction(&grad);
-
-        // Update L-BFGS history
-        if let (Some(ref px), Some(ref pg)) = (&prev_x, &prev_g) {
-            let s: Vec<f64> = x.iter().zip(px.iter()).map(|(a, b)| a - b).collect();
-            let y: Vec<f64> = grad.iter().zip(pg.iter()).map(|(a, b)| a - b).collect();
-            lbfgs.push_pair(s, y);
-        }
-
-        prev_x = Some(x.clone());
-        prev_g = Some(grad);
-
-        // Clip step to max_step per atom
-        let step_norm: f64 = step.iter().map(|v| v * v).sum::<f64>().sqrt();
-        let scale = if step_norm > max_step {
-            max_step / step_norm
-        } else {
-            1.0
-        };
-
-        for j in 0..x.len() {
-            x[j] += scale * step[j];
-        }
-    }
-
-    // Output JSONL
-
-    // Output JSONL
     let outfile = output_path("leps_minimize_comparison.jsonl");
     let mut f = std::fs::File::create(&outfile).expect("Failed to create output file");
 
@@ -201,4 +194,23 @@ fn main() {
         direct_energies.last().unwrap_or(&f64::NAN)
     );
     eprintln!("Output: {}", outfile);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn direct_search_descends_from_the_reactant_and_meets_the_force_tolerance() {
+        let (energies, forces) = direct_minimize(&LEPS_REACTANT, 0.01);
+        assert_eq!(energies.len(), forces.len());
+        assert!(energies[1] < energies[0]);
+        assert!(energies.last().unwrap() < &energies[0]);
+        assert!(*forces.last().unwrap() < 0.01);
+    }
+
+    #[test]
+    fn atomic_force_is_a_vector_norm() {
+        assert_eq!(max_atomic_force(&[3.0, 4.0, 0.0, 0.0, 0.0, 4.5]), 5.0);
+    }
 }

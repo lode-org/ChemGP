@@ -22,7 +22,9 @@ jobs:
         run: cargo build -p chemgp-core
 
       - name: Test
-        run: cargo test -p chemgp-core
+        run: |
+          cargo test -p chemgp-core
+          cargo test --locked -p chemgp-core --example leps_minimize
 
       - name: Clippy
         run: cargo clippy -p chemgp-core -- -D warnings
