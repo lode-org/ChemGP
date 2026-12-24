@@ -6,6 +6,7 @@
 
 use chemgp_core::kernel::{CartesianSE, Kernel, MolInvDistSE};
 use chemgp_core::minimize::{gp_minimize, MinimizationConfig};
+use chemgp_core::neb_path::max_atom_force;
 use chemgp_core::potentials::{leps_energy_gradient, LEPS_REACTANT};
 use chemgp_core::trust::TrustMetric;
 
@@ -31,7 +32,7 @@ fn main() {
     let mut mol_forces: Vec<f64> = Vec::new();
     for pt in &result_mol.trajectory {
         let (_, g) = oracle(pt);
-        let max_f = g.iter().map(|v| v.abs()).fold(0.0f64, f64::max);
+        let max_f = max_atom_force(&g, g.len() / 3, 3);
         mol_forces.push(max_f);
     }
 
@@ -73,7 +74,7 @@ fn main() {
     let mut cart_forces: Vec<f64> = Vec::new();
     for pt in &result_cart.trajectory {
         let (_, g) = oracle(pt);
-        let max_f = g.iter().map(|v| v.abs()).fold(0.0f64, f64::max);
+        let max_f = max_atom_force(&g, g.len() / 3, 3);
         cart_forces.push(max_f);
     }
 

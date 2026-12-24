@@ -9,15 +9,13 @@ use chemgp_core::benchmarking::{
 use chemgp_core::kernel::{Kernel, MolInvDistSE};
 use chemgp_core::lbfgs::LbfgsHistory;
 use chemgp_core::minimize::{gp_minimize, MinimizationConfig};
+use chemgp_core::neb_path::max_atom_force;
 use chemgp_core::potentials::{leps_energy_gradient, LEPS_REACTANT};
 
 use std::io::Write;
 
 fn max_atomic_force(gradient: &[f64]) -> f64 {
-    gradient
-        .chunks_exact(3)
-        .map(|g| (g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).sqrt())
-        .fold(0.0, f64::max)
+    max_atom_force(gradient, gradient.len() / 3, 3)
 }
 
 fn direct_minimize(initial: &[f64], tolerance: f64) -> (Vec<f64>, Vec<f64>) {
