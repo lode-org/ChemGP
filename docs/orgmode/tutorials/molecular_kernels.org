@@ -4,120 +4,106 @@
 
 * Molecular Kernels
 
-This tutorial compares the =CartesianSE= and =MolInvDistSE= kernels on a
-molecular potential and explains why rotational/translational invariance
-matters for GP efficiency.
+First identify which transformations should leave the energy unchanged.
+Rotating or translating an isolated molecule leaves its pair distances
+unchanged. A fixed external field or a surface can make absolute
+orientation or position matter. Include the relevant environment
+in the representation.
 
-** The invariance argument
+** Compare the inputs
 
-A potential energy surface depends only on internal coordinates: bond lengths,
-bond angles, and torsions. Rotating or translating a molecule in space does
-not change the energy. If the kernel operates on raw Cartesian coordinates,
-the GP must /learn/ this invariance from data, wasting oracle calls on
-rotated/translated copies that the physics guarantees are equivalent.
+=CartesianSE= measures differences between coordinate vectors. This
+is a natural choice for a plane such as the Muller-Brown surface.
+=MolInvDistSE= uses inverse pair distances. For three moving atoms it
+maps nine Cartesian coordinates to three features. Both kernels
+predict derivatives in the original coordinate system.
 
-The =MolInvDistSE= kernel avoids this waste by mapping coordinates to inverse
-interatomic distances /before/ computing the kernel. These features are
-invariant by construction: rotating a molecule changes the Cartesian
-coordinates but not the interatomic distances.
+For example, take three collinear atoms at 0, 1 and 3. Their pair
+distances are 1, 3 and 2. Translating all three by 4 leaves the feature
+vector $(1,1/3,1/2)$ unchanged. Swapping labels can change the order
+of the features. Keep the correspondence of the atoms fixed.
 
-** CartesianSE vs MolInvDistSE
+** Follow a derivative
 
-| Property | CartesianSE | MolInvDistSE |
-|----------+-------------+--------------|
-| Input | Raw coordinates | Inverse distances |
-| Rot/trans invariant | No | Yes |
-| Length scales | 1 (isotropic) | 1 per pair type |
-| Use case | 2D test surfaces | Real molecules |
-
-For 2D analytical surfaces (Muller-Brown, model potentials), the coordinates
-/are/ the natural degrees of freedom and there is no concept of rotation. Use
-=CartesianSE= there.
-
-For molecules, always use =MolInvDistSE=. The cost of computing inverse
-distances and Jacobians is negligible compared to the kernel evaluation.
-
-** Feature space and Jacobian
-
-The mapping from Cartesian coordinates to inverse distance features:
+For $r_{ij}=\|x_i-x_j\|$ and $f_{ij}=1/r_{ij}$,
 
 \[
-f_{ij}(\mathbf{x}) = \frac{1}{r_{ij}}, \quad r_{ij} = \|\mathbf{x}_i - \mathbf{x}_j\|
+\frac{\partial f_{ij}}{\partial x_i}
+= -\frac{x_i-x_j}{r_{ij}^3},\qquad
+\frac{\partial f_{ij}}{\partial x_j}
+= \frac{x_i-x_j}{r_{ij}^3}.
 \]
 
-For $N$ atoms, this produces $N(N-1)/2$ features (one per pair). The Jacobian
-$J_{ld} = \partial f_l / \partial x_d$ transforms kernel derivatives from feature space to
-coordinate space:
+The derivative with respect to any other atom vanishes. The two
+contributions cancel for a uniform translation. A short pair distance
+can produce a large derivative, so check the structure for overlapping
+atoms before training.
+
+Write $J_x$ and $J_y$ for the feature Jacobians at the two geometries.
+The first derivative in coordinates is the transpose of the relevant
+Jacobian applied to the feature derivative. The mixed derivative is
 
 \[
-\frac{\partial f_{ij}}{\partial \mathbf{x}_i} = -\frac{\mathbf{x}_i - \mathbf{x}_j}{r_{ij}^3}, \quad
-\frac{\partial f_{ij}}{\partial \mathbf{x}_j} = +\frac{\mathbf{x}_i - \mathbf{x}_j}{r_{ij}^3}, \quad
-\frac{\partial f_{ij}}{\partial \mathbf{x}_k} = 0 \;\; (k \notin \{i,j\})
+K_{gg}(x,y)=J_x^{\mathsf T}\,H_{f(x),f(y)}\,J_y .
 \]
 
-The kernel blocks use the chain rule through this Jacobian:
+The Jacobians generally differ at the two inputs. The
+[[file:../rustdoc/chemgp_core/kernel/fn.molinvdist_kernel_blocks.html][kernel blocks]] implement this chain rule.
+
+** Assign inverse length scales
+
+For a feature-to-parameter mapping $p$, the kernel has the form
 
 \[
-\mathbf{K}_{ef} = \mathbf{J}^\top \frac{\partial k}{\partial \mathbf{f}} \quad \text{(energy-force cross-covariance)}
-\]
-\[
-\mathbf{K}_{ff} = \mathbf{J}^\top \mathbf{H}_{\mathrm{feat}} \mathbf{J} \quad \text{(force-force covariance)}
+k(x,y)=\sigma^2\exp\left(-\sum_j\theta_{p(j)}^2
+    [f_j(x)-f_j(y)]^2\right).
 \]
 
-where $\partial k / \partial \mathbf{f}$ and $\mathbf{H}_{\mathrm{feat}}$ are the gradient and Hessian of the kernel in
-feature space. See =scripts/sympy/t3_invdist_jacobian.py= for the full
-derivation.
+=MolInvDistSE::isotropic= shares one inverse length scale.
+=MolInvDistSE::from_pair_scheme= assigns indices by atom type.
+The [[file:../rustdoc/chemgp_core/invdist/fn.build_pair_scheme.html][pair scheme]] groups distances that use the same parameter. Raising
+$\theta$ makes the covariance decay faster for a change in that group.
+See [[file:hyperparameter_training.org][fitting the model]] for the prior on the log parameters.
 
-** Pair-type length scales
+** Read the LEPS comparison
 
-The =MolInvDistSE= kernel assigns a separate inverse length scale $\theta_p$
-to each pair type (H-H, H-C, C-C, etc.):
-
-\[
-k(\mathbf{x}, \mathbf{y}) = \sigma^2 \exp\!\left(-\sum_p \theta_p^2 \left(f_p(\mathbf{x}) - f_p(\mathbf{y})\right)^2\right)
-\]
-
-This lets the kernel learn that stretching a C-C bond (stiff, high energy
-change per unit displacement) is different from displacing a van der Waals
-contact (soft, small energy change per large displacement).
-
-During SCG training, each $\theta_p$ adapts independently. Pair types with
-many features (e.g., C-C in a hydrocarbon) get tighter MAP priors to
-prevent overfitting; pair types with few features get looser priors.
-
-** LEPS comparison example
-
-#+begin_src bash
-cargo run --release --example leps_kernel_comparison
+#+begin_src sh
+cargo run --release --locked --example leps_kernel_comparison
 #+end_src
 
-This runs GP minimization on the LEPS H+H2 surface with both kernels.
-The LEPS surface describes a collinear 3-atom system (9 Cartesian coords):
+The two runs start at the same LEPS reactant. Compare the convergence
+messages before reading =leps_kernel_comparison.jsonl=. Group records
+by =kernel=, then inspect the energy as a function of =oracle_calls=.
+The file's =max_fatom= field gives the largest three-component force
+norm on a single atom, as in the [[file:minimization.org][minimization example]].
 
-- =MolInvDistSE= converges in ~9 oracle calls (3 inverse distance features,
-  natural representation of the bond-breaking reaction)
-- =CartesianSE= requires more calls because it must learn that only relative
-  positions matter, and that the 9 Cartesian coordinates are massively
-  redundant for a collinear system with 2 internal degrees of freedom
+For example, both runs reported convergence in a run with the
+default settings. The last row of each trace gave
 
-** When CartesianSE still wins
+| Kernel          | Reported calls |   Energy | Maximum force |
+|-----------------+----------------+----------+---------------|
+| =MolInvDistSE=  |              9 | -4.514934 |      0.009885 |
+| =CartesianSE=   |             23 | -4.516108 |      0.007584 |
 
-=CartesianSE= is appropriate when:
+The trace numbers the stored geometries from one in =oracle_calls=.
+For these runs the last index agrees with the search count printed
+to the terminal. The solver evaluates the returned geometry again.
+The example also reevaluates the stored geometries to write the force
+column. Include those evaluations when measuring the total cost.
 
-- The potential is defined directly in Cartesian space (analytical surfaces)
-- There is no molecular structure (lattice models, field theories)
-- The system is constrained so that invariance is already broken (e.g., a
-  molecule in a fixed external field)
+Both runs use a force tolerance of 0.01. The inverse-distance run
+allows 50 calls and uses the EMD trust metric. The Cartesian run
+allows 80 and uses Euclidean distance. The example compares these
+two configurations. The effect of the kernel alone would require
+the same budget and [[file:../reference/trust_regions.org][trust metric]].
 
-For everything else, =MolInvDistSE= is the right choice.
+** Verify the chain rule
 
-** SymPy verification
+With SymPy and NumPy installed, run
 
-The inverse distance Jacobian derivation is verified in:
-
-#+begin_src bash
+#+begin_src sh
 python scripts/sympy/t3_invdist_jacobian.py
 #+end_src
 
-This derives $\mathbf{J}$ analytically for a 3-atom collinear system, then verifies
-that the chain rule ($\mathbf{J}^\top \partial k / \partial \mathbf{f}$) matches direct differentiation $\partial k / \partial \mathbf{y}$.
+The script compares direct differentiation with the Jacobian product
+on a three-atom example.

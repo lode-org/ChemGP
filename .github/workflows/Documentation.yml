@@ -33,7 +33,16 @@ jobs:
 
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          environments: dev docs rpc
+          environments: docs
+
+      - name: Verify the Rust example against its Org source
+        run: |
+          pixi run -e docs emacs --batch -Q --eval '(require (quote org))' \
+            --eval '(org-babel-tangle-file "CHEATSHEET.org")'
+          git diff --exit-code -- crates/chemgp-core/examples/first_minimum.rs
+
+      - name: Check the published inputs
+        run: uv run --no-project --python 3.12 python scripts/figures/check_archive.py
 
       - name: Download PET-MAD model
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_figures == 'true' }}
@@ -43,46 +52,21 @@ jobs:
             lab-cosmo/upet models/pet-mad-xs-v1.5.0.ckpt \
             -o models/pet-mad-xs-v1.5.0.pt
 
-      - name: Start PET-MAD server
+      - name: Run the article workflow with the molecular server
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_figures == 'true' }}
         run: |
-          pixi run -e rpc eonclient -p metatomic \
-            --config config/eon_serve_petmad.ini &
-          SERVER_PID=$!
-          
-          # Wait for RPC server to be fully ready (model loaded, not just port open)
-          echo "Waiting for RPC server on localhost:12345..."
-          for i in {1..30}; do
-            if timeout 2 bash -c 'echo >/dev/tcp/localhost/12345' 2>/dev/null; then
-              echo "RPC server ready after ${i}s"
-              break
-            fi
-            sleep 1
-          done
-          
-          # Verify server is still running
-          if ! kill -0 $SERVER_PID 2>/dev/null; then
-            echo "RPC server failed to start"
-            exit 1
-          fi
+          pixi run -e rpc python scripts/with_eon.py metatomic \
+            pixi run -e dev snakemake -j4 -s scripts/figures/Snakefile --resources rpc_slot=1
 
-      - name: Generate all figures
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_figures == 'true' }}
-        run: pixi run -e dev snakemake -j4 -s scripts/figures/Snakefile --resources rpc_slot=1
-
-      - name: Stop server
-        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.build_figures == 'true' }}
-        run: kill %1 || true
-
-      - name: Restore published figure assets
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.build_figures == 'true') }}
-        run: |
-          mkdir -p docs/source
-          git fetch --depth=1 origin gh-pages
-          git archive origin/gh-pages _static/figures | tar -x -C docs/source
+      - name: Build the Rust reference
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --locked --no-deps -p chemgp-core --target-dir target/rust-api
 
       - name: Build documentation
-        run: pixi run -e docs docbld
+        run: |
+          pixi run -e docs docbld
+          git diff --exit-code -- docs/source/references.bib
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

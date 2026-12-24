@@ -1,7 +1,6 @@
 //! NEB vs GP-NEB AIE vs GP-NEB OIE on LEPS surface.
 //!
-//! Outputs JSONL data showing oracle call efficiency:
-//! GP OIE > GP AIE > standard NEB.
+//! Compare the maximum forces and convergence flags before the call counts.
 
 use chemgp_core::benchmarking::{
     linear_prior, nearest_linear_prior, output_path, BenchmarkVariant,
@@ -156,10 +155,19 @@ fn main() {
         .expect("Failed to write to output file");
     }
 
-    // Summary
-    writeln!(f, r#"{{"summary":true,"variant":"{}","neb_calls":{},"aie_calls":{},"oie_calls":{},"conv_tol":{}}}"#,
-        variant.label(), neb_result.oracle_calls, aie_result.oracle_calls, oie_result.oracle_calls,
-        neb_cfg.conv_tol).expect("Failed to write to output file");
+    let summary = serde_json::json!({
+        "summary": true,
+        "variant": variant.label(),
+        "conv_tol": neb_cfg.conv_tol,
+        "neb_calls": neb_result.oracle_calls,
+        "neb_converged": neb_result.converged,
+        "aie_calls": aie_result.oracle_calls,
+        "aie_converged": aie_result.converged,
+        "oie_calls": oie_result.oracle_calls,
+        "oie_converged": oie_result.converged,
+        "path_method": oie_label,
+    });
+    writeln!(f, "{summary}").expect("Failed to write the band summary");
 
     // LEPS energy grid in (rAB, rBC) space for contour plot
     let nx = 100;
@@ -186,9 +194,8 @@ fn main() {
         }
     }
 
-    // OIE converged NEB path (rAB, rBC coordinates)
-    let best_result = &oie_result;
-    for (i, img) in best_result.path.images.iter().enumerate() {
+    // Keep the last OIE path for diagnosis even when it misses the tolerance.
+    for (i, img) in oie_result.path.images.iter().enumerate() {
         let rab = img[3] - img[0]; // x_B - x_A
         let rbc = img[6] - img[3]; // x_C - x_B
         writeln!(
@@ -199,9 +206,9 @@ fn main() {
         .expect("Failed to write to output file");
     }
 
-    // Saddle point: highest-energy interior image from converged path
-    {
-        let images = &best_result.path.images;
+    // Only a converged band supplies a candidate for saddle refinement.
+    if oie_result.converged {
+        let images = &oie_result.path.images;
         let n = images.len();
         if n > 2 {
             let mut best_e = f64::NEG_INFINITY;

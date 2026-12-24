@@ -4,116 +4,76 @@
 
 * Constant Kernel
 
-This tutorial explains the constant kernel $\sigma_c^2$ introduced for
-molecular systems, following Koistinen et al. (JCTC).
-
-** Motivation
-
-For molecular systems with many degrees of freedom, the energy-energy
-correlations between distant geometries can approach zero under a pure SE
-kernel. Adding a constant kernel term ensures a baseline correlation:
-all geometries share a common energy offset.
-
-The combined kernel:
+A uniform change of the energy zero leaves the gradient unchanged.
+A constant kernel models a shared uncertain offset across all
+geometries. Write the total covariance as
 
 \[
-k_{\text{total}}(\mathbf{x}, \mathbf{y}) = \sigma_c^2 + \sigma_m^2 \exp\!\Bigl(-\sum_p \theta_p^2 \, r_p^2\Bigr)
+k(x,y)=k_{\rm SE}(x,y)+c,\qquad c=\sigma_c^2\geq0.
 \]
 
-The constant term $\sigma_c^2$ acts as a prior on the energy mean function.
-Without it, the GP posterior mean reverts to zero far from training data.
-With it, the posterior mean reverts to a value informed by the overall
-energy scale.
+The extra covariance persists even when the squared exponential term
+is small. Subtracting a fixed reference energy from the observations
+is a separate operation.
 
-** Derivative structure
+** Check the covariance blocks
 
-The constant kernel has zero derivatives with respect to coordinates:
+For two measured energies, the offset contributes the matrix
 
 \[
-\frac{\partial k_c}{\partial \mathbf{x}} = 0 \quad \text{(energy-force: zero)}
+c\begin{pmatrix}1 & 1\\1 & 1\end{pmatrix}.
 \]
 
-\[
-\frac{\partial k_c}{\partial \mathbf{y}} = 0 \quad \text{(force-energy: zero)}
-\]
+This is a shared offset. Independent observation noise would add to
+the diagonal alone. With $N$ energies the contribution is the rank-one
+matrix $c\,\mathbf{1}\mathbf{1}^{\mathsf T}$ for positive $c$.
 
-\[
-\frac{\partial^2 k_c}{\partial \mathbf{x} \, \partial \mathbf{y}} = 0 \quad \text{(force-force: zero)}
-\]
+All first and mixed coordinate derivatives of the added term vanish.
+It adds nothing directly to the energy-gradient or gradient-gradient
+blocks. Changing the energy block can still change the fitted weights
+and thus the predicted gradient.
 
-This means $\sigma_c^2$ affects only the energy-energy (EE) block of the
-covariance matrix. Force predictions depend entirely on the SE kernel
-$\sigma_m^2$.
+** Use random Fourier features
 
-This is physically intuitive: a constant energy offset does not
-generate forces.
+Append one constant component $\sqrt{c}$ to the feature vector. The
+dot product gains $c$ and the new row of the feature Jacobian is zero.
+The linear model needs one extra coefficient when this component is
+active. See [[file:scalability.org][the feature comparison]] for how to test errors in both
+energy and gradient.
 
-See =scripts/sympy/t8_constant_kernel.py= for the full derivation.
+** Set the variance
 
-** Implementation
-
-$\sigma_c^2$ enters the covariance matrix at two points:
-
-1. *Diagonal*: =K[i,i] += sigma_c^2= (along with noise and jitter)
-2. *Off-diagonal*: =K[i,j] += sigma_c^2= (all EE entries)
-
-In the NLL computation, $\sigma_c^2$ is added to the kernel matrix but /not/
-to the hyperparameter gradient ($\sigma_c^2$ is fixed, not optimized by SCG).
-
-** RFF treatment
-
-Random Fourier Features approximate the SE kernel but not the constant
-term. To include $\sigma_c^2$ in RFF predictions, an extra basis function
-is appended:
-
-\[
-\phi_c = \sqrt{\sigma_c^2}
-\]
-
-with zero Jacobian (no coordinate dependence). The extended RFF feature
-vector is:
-
-\[
-\mathbf{z}_{\text{ext}}(\mathbf{x}) = \bigl[z_1(\mathbf{x}),\, \ldots,\, z_{D_{\text{rff}}}(\mathbf{x}),\, \phi_c\bigr]
-\]
-
-The inner product $\mathbf{z}_{\text{ext}}(\mathbf{x})^\top \mathbf{z}_{\text{ext}}(\mathbf{y}) = \mathbf{z}_{\text{rff}}(\mathbf{x})^\top \mathbf{z}_{\text{rff}}(\mathbf{y}) + \sigma_c^2$,
-reproducing the constant kernel contribution. For gradient predictions,
-the last Jacobian row is zero, so forces use only the RFF features.
-
-The effective dimension becomes $d_{\text{eff}} = D_{\text{rff}} + 1$.
-
-** Configuration
+=const_sigma2= defaults to zero. For a minimization configuration, the
+following fragment supplies a fixed variance.
 
 #+begin_src rust
-let mut cfg = MinimizationConfig::default();
-cfg.const_sigma2 = 1.0;  // molecular systems
-// cfg.const_sigma2 = 0.0;  // 2D surfaces (default)
+use chemgp_core::minimize::MinimizationConfig;
+
+let config = MinimizationConfig {
+    const_sigma2: 1.0,
+    ..MinimizationConfig::default()
+};
+assert_eq!(config.const_sigma2, 1.0);
 #+end_src
 
-All method config structs (=MinimizationConfig=, =DimerConfig=, =OTGPDConfig=,
-=NEBConfig=) accept =const_sigma2=. Set to 1.0 for molecular systems; leave
-at 0.0 for 2D analytical surfaces (backward compatible).
+Minimization and band prediction take the configured variance. In the
+GP dimer and OTGPD fits, a positive setting enables a data-dependent
+value. For the mean $m$ of the shifted training energies, these fits
+use $\max(1,m^2)$. Inspect the shifted targets before comparing runs.
 
-** Effect on convergence
+Keep the coordinates and force tolerance fixed when testing this
+choice. Compare gradients at held-out points as well as the result
+of the search. A useful energy offset need not improve the force test.
 
-On the HCN system (9 atoms, 27 DOF) with GP-NEB OIE:
+** Check the algebra
 
-| const_sigma2 | Oracle calls | Converged |
-|--------------+--------------+-----------|
-| 0.0 | diverges | no |
-| 1.0 | 134 | yes |
+With SymPy and NumPy installed, run
 
-The constant kernel stabilizes GP predictions for molecular systems
-where the energy scale is large relative to local variations. Without it,
-the GP posterior mean can collapse to zero between training points,
-producing spurious forces that mislead the optimizer.
-
-** SymPy verification
-
-The constant kernel derivative properties (all zeros except EE) and the
-RFF constant-feature construction are verified in:
-
-#+begin_src bash
+#+begin_src sh
 python scripts/sympy/t8_constant_kernel.py
 #+end_src
+
+The script checks the derivatives of the constant and the added
+feature. It also prints an approximation error for a finite feature
+sample. The constant contribution is exact even when the approximation
+to the squared exponential term has nonzero error.

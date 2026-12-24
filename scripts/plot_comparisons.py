@@ -23,6 +23,10 @@ if HAS_PARSERS:
 OUTDIR = Path("scripts/figures/tutorial/output")
 
 PALETTE = {
+    "classical": CORAL,
+    "chemgp": TEAL,
+    "chemgp_aie": YELLOW,
+    "chemgp_oie": TEAL,
     "gp_minimize": TEAL,
     "direct_minimize": CORAL,
     "neb": CORAL,
@@ -30,10 +34,14 @@ PALETTE = {
     "gp_neb_oie": TEAL,
     "standard_dimer": YELLOW,
     "gp_dimer": CORAL,
-    "otgpd": TEAL,
+    "otgpd": YELLOW,
 }
 
 LABELS = {
+    "classical": "Classical",
+    "chemgp": "ChemGP",
+    "chemgp_aie": "GP-NEB AIE",
+    "chemgp_oie": "GP-NEB OIE",
     "gp_minimize": "GP Minimize",
     "direct_minimize": "L-BFGS",
     "neb": "Standard NEB",
@@ -45,6 +53,10 @@ LABELS = {
 }
 
 ORDER = {
+    "classical": 0,
+    "chemgp": 1,
+    "chemgp_aie": 1,
+    "chemgp_oie": 2,
     "direct_minimize": 0,
     "gp_minimize": 1,
     "neb": 0,
@@ -67,6 +79,9 @@ def load_jsonl(path):
             rec = json.loads(line.strip())
             if rec.get("summary"):
                 summary = rec
+            elif rec.get("type") in {"grid", "grid_meta", "neb_path", "saddle", "endpoint"}:
+                # NEB stores the energy surface and the path after the force traces.
+                continue
             else:
                 groups[rec["method"]].append(rec)
     return groups, summary
@@ -119,7 +134,7 @@ def plot_minimize():
         groups, _ = load_jsonl(path)
         _plot_from_groups(groups, ax, "oracle_calls", "energy")
 
-    ax.set_xlabel("Oracle calls")
+    ax.set_xlabel("Reported oracle calls")
     ax.set_ylabel("Energy (eV)")
     ax.set_title("LEPS Minimization")
     ax.legend(frameon=False)
@@ -144,8 +159,14 @@ def plot_neb():
         groups, _ = load_jsonl(path)
         _plot_from_groups(groups, ax, "oracle_calls", "max_force")
 
-    ax.set_xlabel("Oracle calls")
-    ax.set_ylabel("max |F| (eV/A)")
+    # The summary can precede the grid and path records.
+    with open(path) as stream:
+        summary = next((r for r in map(json.loads, stream) if r.get("summary")), {})
+    if "conv_tol" in summary:
+        ax.axhline(summary["conv_tol"], color="#444", linestyle="--",
+                   linewidth=1, label="Force tolerance")
+    ax.set_xlabel("Reported oracle calls")
+    ax.set_ylabel("Maximum band force (eV/A)")
     ax.set_yscale("log")
     ax.set_title("LEPS NEB Convergence")
     ax.legend(frameon=False)
@@ -170,8 +191,8 @@ def plot_dimer():
         groups, _ = load_jsonl(path)
         _plot_from_groups(groups, ax, "oracle_calls", "force")
 
-    ax.set_xlabel("Oracle calls")
-    ax.set_ylabel("|F_trans| (eV/A)")
+    ax.set_xlabel("Reported oracle calls")
+    ax.set_ylabel("Force measure (eV/A)")
     ax.set_yscale("log")
     ax.set_title("LEPS Saddle Point Search")
     ax.legend(frameon=False)

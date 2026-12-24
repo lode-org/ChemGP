@@ -1,218 +1,91 @@
-#+TITLE: Architecture
+#+TITLE: Following a calculation through the crate
 #+OPTIONS: toc:nil todo:nil num:nil author:nil title:nil
 #+STARTUP: content
 
-* Architecture
+* Following a calculation through the crate
 
-** Workspace Layout
+The workspace builds =crates/chemgp-core=. The files in =examples/=
+choose the system, the energy function and the stopping criteria.
+The modules in =src/= implement the optimizers. A useful starting
+point is =examples/mb_minimize.rs= together with the [[file:../quickstart.org][quickstart]].
+Follow one proposed step from the measured geometry to the next call
+to the potential.
 
-#+begin_example
-ChemGP/
-  Cargo.toml              # workspace root
-  crates/
-    chemgp-core/          # all GP + optimizer logic
-      src/
-        lib.rs            # module exports, StopReason enum
-        invdist.rs        # inverse distance features + Jacobian
-        kernel.rs         # Kernel enum, MolInvDistSE, CartesianSE
-        types.rs          # TrainingData, GPModel, init_kernel
-        covariance.rs     # build_full_covariance, robust_cholesky
-        predict.rs        # GP posterior, PredModel, build_pred_model
-        nll.rs            # MAP NLL + analytical gradient
-        scg.rs            # Moller (1993) SCG optimizer
-        train.rs          # train_model dispatcher
-        distances.rs      # max_1d_log, euclidean distance
-        emd.rs            # brute-force EMD
-        sampling.rs       # FPS, select_optim_subset, prune
-        lbfgs.rs          # L-BFGS two-loop recursion
-        optim_step.rs     # FIRE/LBFGS unified step
-        trust.rs          # adaptive trust thresholds, EMD-based trust
-        rff.rs            # Random Fourier Features
-        minimize.rs       # gp_minimize
-        dimer.rs          # gp_dimer, standard_dimer
-        neb_path.rs       # NEBConfig, NEBPath, NEB force computation
-        idpp.rs           # IDPP/sIDPP path initialization
-        neb.rs            # neb_optimize, gp_neb_aie
-        neb_oie.rs        # gp_neb_oie (LCB-guided image selection)
-        otgpd.rs          # otgpd (HOD, adaptive threshold)
-        potentials.rs     # LJ, Muller-Brown, LEPS
-        io.rs             # readcon-core + chemfiles (feature-gated)
-        oracle.rs         # rgpot-core wrapper (feature-gated)
-      examples/
-        mb_minimize.rs    # GP minimize on Muller-Brown (CartesianSE)
-        mb_gp_quality.rs  # GP quality grids on Muller-Brown
-        leps_minimize.rs  # GP minimize on LEPS (MolInvDistSE)
-        leps_rff_quality.rs # RFF vs exact GP on LEPS
-        leps_neb.rs       # NEB vs AIE vs OIE
-        leps_dimer.rs     # GP-Dimer vs OTGPD
-  docs/
-    export.el             # ox-rst batch export
-    orgmode/              # org source files (single source of truth)
-    source/               # generated RST (gitignored)
-  scripts/                # figure generation and plotting
-  data/                   # test structures (HCN, system100)
-#+end_example
+** Supply the energy and its derivative
 
-** The four shared components
+The minimizer takes a function that accepts a flat coordinate slice
+and returns an energy and the gradient in the same coordinate order.
+For an analytic surface see =potentials.rs=. With the =rgpot= feature,
+=RpcOracle::evaluate= in =oracle.rs= negates the forces returned by
+the server. Its result already contains the gradient. Negating it a
+second time reverses a downhill direction.
 
-Every GP-accelerated optimizer in ChemGP shares four mechanisms. Each exists
-because the naive approach (exact GP on all data, no trust, no exploration)
-fails for practical problem sizes.
+For a new potential, check one component at a nonstationary geometry.
+Compare the reported gradient with the centered difference of the
+energies at $x+h e_i$ and $x-h e_i$, divided by $2h$. Repeat with a
+smaller step to check the effect of truncation and roundoff. Keep the
+length and energy units consistent throughout.
 
-*** FPS subset selection
+** Trace a minimization step
 
-*Problem*: the GP covariance matrix for $N$ training points with $D$-dimensional
-gradients is $N(1+D) \times N(1+D)$. Cholesky factorization costs $\mathcal{O}(N^3(1+D)^3)$.
-With 50 training points and $D=9$ (LEPS), the matrix is $500 \times 500$. With $D=150$ (50
-atoms), it is $7550 \times 7550$. Training with SCG calls Cholesky at every iteration
-(~50 iterations), making the cost prohibitive.
+1. [[file:../rustdoc/chemgp_core/minimize/fn.gp_minimize.html][gp_minimize]] collects measured geometries, energies and gradients in
+   =TrainingData=. Column $i$ holds the coordinates of geometry $i$.
+   The joint target vector groups the energies first, then the gradient
+   components of each geometry.
+2. =sampling.rs= selects the fit subset when the history limit applies.
+   =prior_mean.rs= evaluates the chosen prior mean. Its value and
+   derivatives enter the residuals. See [[file:../tutorials/scalability.org][the subset comparison]].
+3. =train.rs= calls =scg.rs= on the objective in =nll.rs=. The first
+   fit can start from the data ranges. Later fits can reuse the last
+   kernel. Inspect [[file:../rustdoc/chemgp_core/train/fn.training_prior.html][training_prior]] before reproducing a fit.
+4. =predict.rs= builds a =PredModel= on the retained observations. Its
+   =Gp= variant stores a cached exact model. Its =Rff= variant stores a
+   random feature model. Both return the energy component first and
+   the gradient components after it. Check the reference energy before
+   comparing predictions to absolute energies.
+5. The inner search proposes a step using predictions. The
+   [[file:trust_regions.org][trust checks]] limit how far it can extrapolate. The outer loop
+   calls the potential, tests the measured gradient and updates the
+   training set when it accepts the point.
 
-*Solution*: Farthest Point Sampling selects $K \ll N$ points that are spread out
-and cover the local neighborhood. Training happens on the $K$-point subset, keeping
-Cholesky cost at $\mathcal{O}(K^3(1+D)^3)$.
+Keep three counts separate. Predictions use the model. The result
+reports =oracle_calls= for the search. The final energy and gradient
+come from a separate evaluation at =x_final= that the minimizer leaves
+out of that count. An example can also evaluate the potential to plot
+a trace. To measure the total cost, count calls at the potential.
 
-*Tradeoff*: fewer training points means less information for hyperparameter
-optimization. The =fps_latest_points= parameter always includes the most recent
-points (which are near the current position) to avoid losing critical local data.
+** Compare the other outer loops
 
-*** Trust region clipping
+| Input | Module and entry point | What to inspect |
+|-------+------------------------+-----------------|
+| Structure and direction | =dimer::gp_dimer= | Rotation, projected force and curvature |
+| Structure and direction | =otgpd::otgpd= | Direction updates and measured force |
+| Initial band | =neb::gp_neb_aie= | Forces on the evaluated images |
+| Initial band | =neb_oie::gp_neb_oie= | Which image is measured and when the band is checked |
 
-*Problem*: a GP extrapolating far from its training data produces arbitrary
-predictions. The posterior mean reverts to the prior (zero mean), and the
-optimizer can chase phantom minima or saddle points that do not exist on the true
-PES.
+The two band methods share =NEBConfig= and the path operations in
+=neb_path.rs=. In the one-image method the acquisition strategy
+matters. For instance, =AcquisitionStrategy::Ucb= ranks candidates by
+the image force norm plus =lcb_kappa= times an estimate of gradient
+uncertainty normal to the path. Maximizing this score can send the
+next evaluation to a less certain image. Other strategies use
+different scores. The [[file:../tutorials/neb_method.org][band example]] shows why a count of evaluations
+alone cannot establish which path has converged.
 
-*Solution*: measure the distance between a proposed point and the nearest
-training data. If this distance exceeds =trust_radius=, clip the step. For
-molecular systems, the distance is measured in the invariant feature space (Earth
-Mover's Distance on inverse distances). For Cartesian surfaces, plain Euclidean
-distance suffices.
+** Read the stopping condition
 
-*Why EMD for molecules*: Euclidean distance in Cartesian coordinates is sensitive
-to rotation and translation. Two geometries that differ only by a rigid-body
-motion have large Euclidean distance but zero EMD (their interatomic distances
-are identical). EMD provides a meaningful measure of structural similarity.
+Inspect =converged= and [[file:../rustdoc/chemgp_core/enum.StopReason.html][stop_reason]] together with the measured force.
 
-*** RFF approximation
+| Reason | Interpretation |
+|--------+----------------|
+| =Converged= | The method met its stopping criterion. |
+| =MaxIterations= | The iteration budget ran out. |
+| =OracleCap= | The evaluation budget stopped the search. |
+| =ForceStagnation= | The force measure stopped changing sufficiently. |
+| =UserCallback= | A callback requested termination. |
 
-*Problem*: even with FPS keeping the training set small, inner optimization loops
-call =predict= hundreds of times. Each exact GP prediction costs $\mathcal{O}(N(1+D))$,
-and each =predict_with_variance= needs the Cholesky solve.
-
-*Solution*: Random Fourier Features approximate the kernel with a finite-rank
-feature map. The resulting linear model has $\mathcal{O}(D_{\text{rff}})$ prediction cost, independent
-of $N$. Hyperparameters are trained exactly (SCG on the FPS subset), then the RFF
-model is built on the full training data.
-
-*Why not Nystrom*: the alternative sparse GP approximation (Nystrom) uses a
-Woodbury matrix inversion that amplifies noise. For gradient observations with
-small noise variance (1e-4), this causes instability. RFF avoids the Woodbury
-identity entirely.
-
-*Tradeoff*: RFF introduces approximation error. With $D_{\text{rff}} = 500$ features, the
-approximation is excellent for LEPS (3 atoms). Larger systems may need more
-features, but the $\mathcal{O}(D_{\text{rff}}^3)$ cost is always independent of $N$ and $D$.
-
-#+begin_export rst
-.. figure:: /_static/figures/leps_rff_quality.pdf
-   :width: 100%
-
-   RFF approximation quality on the LEPS surface. Energy and gradient MAE
-   decrease with increasing D_rff, converging toward the exact GP baseline
-   (dotted coral line). At D_rff = 150, the RFF error is within 2x of the
-   exact GP for both energy and gradient.
-#+end_export
-
-*** LCB exploration
-
-*Problem*: the optimizer can get trapped in regions where the GP is confident
-but wrong. This happens when training data covers a local area well but the true
-PES has features (a lower minimum, a pass through a barrier) just outside the
-data region.
-
-*Solution*: Lower Confidence Bound penalizes low-variance regions:
-$E_{\text{lcb}} = E_{\text{gp}} + \kappa \, \sigma$. Points with high variance become more
-attractive, encouraging the optimizer to sample uncertain regions before
-committing to a direction.
-
-*Adaptation per method*:
-- *Minimization*: standard LCB on the energy. Encourages exploring uncertain
-  regions around the predicted minimum.
-- *NEB OIE*: LCB on the perpendicular force variance. Selects the image where
-  the NEB force is most uncertain, which is where the path might not be converged.
-- *Dimer/OTGPD*: no LCB for point selection (always evaluates the midpoint).
-  Instead, the GP uncertainty feeds into the adaptive trust threshold.
-- *NEB AIE*: no LCB (all images are evaluated at every outer iteration).
-
-** Kernel dispatch
-
-The =Kernel= enum wraps =MolInvDistSE= (molecules) and =CartesianSE= (arbitrary
-surfaces). All code accepts =&Kernel= and dispatches through unified methods.
-This avoids trait objects and monomorphization bloat while supporting both kernel
-types with zero runtime overhead. See [[file:kernel_design.org][Kernel Design]] for details.
-
-** PredModel dispatch
-
-The =PredModel= enum in =predict.rs= dispatches between exact GP and RFF:
-
-#+begin_src rust
-pub enum PredModel {
-    Gp(GPModel),
-    Rff(RffModel),
-}
-#+end_src
-
-The asymmetry is deliberate: hyperparameters are always trained on the /exact/ GP
-(SCG needs exact NLL gradients), but the prediction model can be approximate.
-This means RFF inherits well-tuned hyperparameters without paying the exact GP
-prediction cost.
-
-All optimizers (minimize, dimer, otgpd, neb, neb_oie) use =build_pred_model()=
-to construct the appropriate variant.
-
-** Outer loop pattern
-
-All GP-accelerated optimizers follow the same outer loop:
-
-1. *FPS subset selection*: select the K most informative training points.
-   /Why/: keeps Cholesky cost manageable.
-
-2. *Train GP*: SCG-optimize hyperparameters on the subset.
-   /Why/: hyperparameters must adapt as the optimizer explores new regions.
-
-3. *Build PredModel*: construct exact GP or RFF on full training data.
-   /Why/: prediction should use all available data, even points not in the
-   training subset.
-
-4. *Inner optimization*: optimize on the surrogate (L-BFGS for minimize/dimer,
-   FIRE/L-BFGS for NEB).
-   /Why/: the GP surrogate is cheap to evaluate, so aggressive optimization
-   is free.
-
-5. *Trust clip*: clip the proposed step to the trust region.
-   /Why/: prevents stepping into extrapolation territory.
-
-6. *Oracle call*: evaluate the true potential at the new point.
-   /Why/: the GP prediction must be validated; the new data improves the GP.
-
-7. *Convergence check*: compare force to tolerance.
-
-The method-specific differences (translation force for dimer, perpendicular force
-for NEB, adaptive threshold for OTGPD) happen within steps 4-6.
-
-** StopReason
-
-All optimizer result types carry a =StopReason= enum:
-
-#+begin_src rust
-pub enum StopReason {
-    Converged,
-    MaxIterations,
-    OracleCap,
-    ForceStagnation,
-}
-#+end_src
-
-=ForceStagnation= triggers when the force norm changes by less than 1e-10 for 3
-consecutive steps. This catches situations where the GP is stuck (e.g., due to
-dedup_tol rejecting all new training points).
+For a saddle, inspect curvature as well. For a band, check which
+images have measured energies and what criterion the climbing image
+used. The [[file:../api/index.org][API reference]] links the result and configuration types.
+The [[file:kernel_design.org][kernel reference]] gives a small derivative check independent of
+any optimizer.

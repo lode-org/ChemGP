@@ -22,7 +22,9 @@ jobs:
         run: cargo build -p chemgp-core
 
       - name: Test
-        run: cargo test -p chemgp-core
+        run: |
+          cargo test -p chemgp-core
+          cargo test --locked -p chemgp-core --example leps_minimize
 
       - name: Clippy
         run: cargo clippy -p chemgp-core -- -D warnings
@@ -39,6 +41,7 @@ jobs:
 
       - name: Run examples
         run: |
+          cargo run --release --locked --example first_minimum
           cargo run --release --example leps_minimize
           cargo run --release --example leps_dimer
           cargo run --release --example leps_neb
@@ -57,14 +60,10 @@ jobs:
         with:
           environments: rpc
 
-      - name: Start LJ server
-        run: pixi run -e rpc eonclient -p lj --serve-port 12345 &
+      - name: Check RPC server startup and cleanup
+        run: pixi run -e rpc python scripts/test_with_eon.py
 
-      - name: Wait for server
-        run: sleep 2
-
-      - name: RPC smoke test
-        run: pixi run -e rpc cargo run --release --features rgpot --example rpc_smoke_test
-
-      - name: Stop server
-        run: kill %1 || true
+      - name: Check a pair of argon atoms with the LJ server
+        run: |
+          pixi run -e rpc python scripts/with_eon.py lj \
+            cargo run --locked --release --features rgpot --example rpc_smoke_test

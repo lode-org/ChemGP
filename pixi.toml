@@ -26,14 +26,21 @@ cwd = "docs"
 cmd = "emacs --batch --load export.el"
 
 [feature.docs.tasks.cpfigs]
-cmd = "bash -c 'command -v pdftoppm >/dev/null 2>&1 && ls scripts/figures/tutorial/output/*.pdf >/dev/null 2>&1 && for f in scripts/figures/tutorial/output/*.pdf; do pdftoppm -png -r 300 -singlefile \"$f\" \"docs/source/_static/figures/$(basename $f .pdf)\"; done || true'"
+cmd = "python scripts/figures/render.py --convert-only"
+description = "Convert the manual PDFs with pdftoppm and ImageMagick 7"
 
 [feature.docs.tasks.sphinxbld]
 depends-on = ["mkrst"]
-cmd = "sphinx-build -d docs/doctrees docs/source/ docs/build"
+cmd = "sphinx-build -E -W --keep-going -d docs/doctrees docs/source/ docs/build"
 
 [feature.docs.tasks.docbld]
-depends-on = ["mkrst", "sphinxbld"]
+depends-on = ["sphinxbld"]
+description = "Assemble the manual with the crate reference from target/rust-api"
+cmd = """
+test -s target/rust-api/doc/chemgp_core/index.html && \
+mkdir -p docs/build/rustdoc && \
+cp -R target/rust-api/doc/. docs/build/rustdoc/
+"""
 
 [feature.docs.tasks.docdel]
 cwd = "docs"
@@ -147,7 +154,7 @@ ase        = ">=3.22"
 cmd = "eonclient -p lj --serve-port 12345"
 
 [feature.rpc.tasks.serve-petmad]
-cmd = "eonclient -p metatomic --config petmad_hcn.ini --serve-port 12345"
+cmd = "eonclient -p metatomic --config config/eon_serve_petmad.ini --serve-port 12345"
 
 [feature.rpc.tasks.rpc-examples]
 cmd = """

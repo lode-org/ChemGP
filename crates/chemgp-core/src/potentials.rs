@@ -103,10 +103,10 @@ fn leps_j(r: f64, d: f64) -> (f64, f64) {
     (j, dj)
 }
 
-/// Reactant geometry: A far from B-C at equilibrium.
+/// The reactant has a short A-B bond and a distant C atom.
 pub const LEPS_REACTANT: [f64; 9] = [0.0, 0.0, 0.0, LEPS_R_E, 0.0, 0.0, LEPS_R_E + 3.0, 0.0, 0.0];
 
-/// Product geometry: A-B at equilibrium, C far away.
+/// The product has a short B-C bond and a distant A atom.
 pub const LEPS_PRODUCT: [f64; 9] = [0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 3.0 + LEPS_R_E, 0.0, 0.0];
 
 /// Saddle point geometry (collinear, r_AB=1.1491, r_BC=0.8625).

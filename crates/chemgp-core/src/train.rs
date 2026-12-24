@@ -2,6 +2,7 @@
 //!
 //! Ports `train_model!` from `functions.jl` (Kernel + fix_noise path).
 
+use crate::kernel::Kernel;
 use crate::nll::{nll_and_grad, NllData, NllNoise, NllPrior};
 use crate::scg::{scg_optimize, ScgConfig};
 use crate::types::GPModel;
@@ -29,27 +30,27 @@ pub fn prepare_training_targets(td: &crate::types::TrainingData) -> (Vec<f64>, f
     (y, e_ref)
 }
 
-/// Train GP model hyperparameters using SCG with MAP NLL.
+/// Return the initial log parameters and their Gaussian prior variances.
 ///
-/// Optimizes signal_variance and inv_lengthscales in log-space,
-/// keeping noise fixed. Matches C++ gpr_optim / MATLAB gpstuff.
-pub fn train_model(model: &mut GPModel, iterations: usize, verbose: bool) {
-    let n_ls = model.kernel.n_ls_params();
-    let feat_map = model.kernel.feature_params_map().to_vec();
+/// Call this on the starting kernel when comparing a fitted model with an
+/// objective evaluated on a grid. A positive `prior_dof` replaces the
+/// Gaussian term for the signal variance in `nll_and_grad`.
+pub fn training_prior(kernel: &Kernel) -> (Vec<f64>, Vec<f64>) {
+    let n_ls = kernel.n_ls_params();
+    let feat_map = kernel.feature_params_map();
 
     // Pack to log-space
-    let inv_ls = model.kernel.inv_lengthscales();
+    let inv_ls = kernel.inv_lengthscales();
     let mut w0 = Vec::with_capacity(1 + n_ls);
-    w0.push(model.kernel.signal_variance().max(1e-30).ln());
+    w0.push(kernel.signal_variance().max(1e-30).ln());
     for &l in &inv_ls {
         w0.push(l.max(1e-30).ln());
     }
-    let w_prior = w0.clone();
 
-    // Adaptive MAP prior: sigma2 gets s2=2.0, lengthscales scaled by features per param
+    // Each log inverse length scale gets a variance based on its feature count.
     let mut n_feat_per_param = vec![0usize; n_ls];
     if !feat_map.is_empty() {
-        for &p in &feat_map {
+        for &p in feat_map {
             n_feat_per_param[p] += 1;
         }
     } else {
@@ -63,6 +64,15 @@ pub fn train_model(model: &mut GPModel, iterations: usize, verbose: bool) {
         prior_var.push(v);
     }
 
+    (w0, prior_var)
+}
+
+/// Train GP model hyperparameters using SCG with MAP NLL.
+///
+/// Optimizes signal_variance and inv_lengthscales in log-space,
+/// keeping noise fixed. Matches C++ gpr_optim / MATLAB gpstuff.
+pub fn train_model(model: &mut GPModel, iterations: usize, verbose: bool) {
+    let (w0, prior_var) = training_prior(&model.kernel);
     let noise_e = model.noise_var;
     let noise_g = model.grad_noise_var;
     let jit = model.jitter;
@@ -90,7 +100,7 @@ pub fn train_model(model: &mut GPModel, iterations: usize, verbose: bool) {
         const_sigma2: const_s2,
     };
     let nll_prior = NllPrior {
-        w_prior: &w_prior,
+        w_prior: &w0,
         prior_var: &prior_var,
         prior_dof: p_dof,
         prior_s2: p_s2,
@@ -118,5 +128,19 @@ pub fn train_model(model: &mut GPModel, iterations: usize, verbose: bool) {
         }
     } else if verbose {
         eprintln!("SCG did not converge.");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kernel::MolInvDistSE;
+
+    #[test]
+    fn isotropic_prior_uses_the_initial_kernel_and_one_length_scale() {
+        let kernel = Kernel::MolInvDist(MolInvDistSE::isotropic(0.25, 3.0, vec![]));
+        let (center, variance) = training_prior(&kernel);
+        assert_eq!(center, vec![0.25_f64.ln(), 3.0_f64.ln()]);
+        assert_eq!(variance, vec![1.0, 1.0 / 6.0]);
     }
 }

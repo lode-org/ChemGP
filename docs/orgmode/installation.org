@@ -4,55 +4,62 @@
 
 * Installation
 
-** Requirements
+** Run from a source checkout
 
-- Rust 1.75+ (for building from source)
-- [[https://prefix.dev/pixi][pixi]] (recommended, handles dependencies)
-
-** Building from source
-
-#+begin_src bash
-git clone https://github.com/lode-org/ChemGP.git
-cd ChemGP
-cargo build --release
-#+end_src
-
-Or using pixi:
+The examples live in the ChemGP workspace. Use a current stable Rust
+toolchain, Cargo and Git. The first build needs access to the dependency
+sources in =Cargo.lock=. Start in the directory containing that file.
 
 #+begin_src bash
-pixi run -e dev build
+cargo build --release --locked -p chemgp-core
+cargo test --locked -p chemgp-core
+cargo run --release --locked --example mb_minimize
 #+end_src
 
-** Running tests
+Check that the tests pass and that the example writes
+=mb_minimize_comparison.jsonl=. Follow the [[file:quickstart.org][quickstart]] to interpret the
+last record. This example uses an analytic surface and needs no server.
 
-#+begin_src bash
-cargo test -p chemgp-core
-#+end_src
+A lockfile error can mean that Cargo is too old for the checked-in
+format or that the manifest and lockfile describe different revisions.
+Check =cargo --version= and =git status= before changing dependencies.
 
-Or:
+** Use the library from another workspace
 
-#+begin_src bash
-pixi run -e dev test
-#+end_src
-
-** Optional features
-
-The =chemgp-core= crate has three optional feature flags:
-
-- =io= :: Enables file I/O through =chemfiles= (for =.extxyz=) and
-  =readcon-core= (for =.con= files).
-
-- =rgpot= :: Enables the RPC oracle interface through =rgpot-core= for
-  connecting to external potential energy calculators.
-
-- =rgdesc= :: Enables =chemgp_core::rgdesc_adapter= backed by =rgdesc-core=
-  0.1.0 for differentiable inverse-distance, Morse pair, SOAP, and ACE
-  descriptors and analytic Jacobians.
-
-Enable features in your =Cargo.toml=:
+For a local checkout next to your application, add the following entry
+to its manifest. Adjust the relative path to point at the crate inside
+the ChemGP workspace.
 
 #+begin_src toml
 [dependencies]
-chemgp-core = { version = "0.1", features = ["io", "rgpot", "rgdesc"] }
+chemgp-core = { path = "../ChemGP/crates/chemgp-core" }
 #+end_src
 
+Run =cargo check= from the application. In Rust, import the crate as
+=chemgp_core=. See the [[file:api/index.org][API reference]] for the function signatures and
+configuration types.
+
+** Select the features your example uses
+
+The default build enables none of the optional features.
+
+| Feature     | What it adds                                      |
+|-------------+---------------------------------------------------|
+| io          | Extended XYZ and CON structure readers and writers |
+| rgpot       | Communication with a potential server over RPC    |
+| rgpot_local | In-process evaluation with a local potential      |
+| cli         | Command line parsing for the band example         |
+| rgdesc      | Descriptor adapter and its coordinate derivatives |
+
+For example, the System 100 band uses =io,rgpot,cli=. To check the
+available options before starting the molecular server, run
+
+#+begin_src bash
+pixi run -e rpc cargo run --release --features io,rgpot,cli --example system100_neb -- --help
+#+end_src
+
+The repository defines Pixi environments for Linux on x86-64. Use
+=rpc= for the server and its client, =dev= for the examples and
+benchmarks, and =docs= to export the Org sources and build the manual.
+The RPC examples need the Cap'n Proto compiler on the path. See
+[[file:tutorials/production_minimize.org][Production Minimization]] for a connection test and the weights file.

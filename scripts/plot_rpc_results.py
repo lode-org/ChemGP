@@ -1,178 +1,116 @@
 #!/usr/bin/env python3
-"""Plot RPC-based optimization results (PET-MAD minimize, System100 NEB).
+"""Plot System 100 runs from the examples or the two archived tutorial traces."""
 
-Generates:
-    petmad_minimize_convergence.pdf  GP vs direct GD convergence
-    system100_neb_convergence.pdf          NEB vs GP-NEB convergence
-
-Usage:
-    cargo run --release --features rgpot --example petmad_minimize
-    cargo run --release --features rgpot --example system100_neb
-    python scripts/plot_rpc_results.py
-"""
-
+import argparse
 import json
-import sys
+import math
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
-from _theme import CORAL, SKY, TEAL, HAS_PARSERS, plt
+from _theme import CORAL, SKY, TEAL, plt
 
 OUTDIR = Path("scripts/figures/tutorial/output")
+ARCHIVE = Path("docs/source/data")
+
+
+def read_run(path):
+    """Separate the iteration history, final band and stopping criterion."""
+    groups = defaultdict(list)
+    paths = defaultdict(list)
+    tolerance = None
+    with Path(path).open(encoding="utf-8") as stream:
+        for line in stream:
+            record = json.loads(line)
+            if record.get("summary"):
+                if tolerance is not None:
+                    raise ValueError(f"{path} contains multiple runs")
+                tolerance = record["conv_tol"]
+            elif record.get("type") == "path_energy":
+                paths[record["method"]].append(record)
+            elif "step" in record:
+                groups[record["method"]].append(record)
+    if not groups:
+        raise ValueError(f"{path} contains no iterations")
+    if tolerance is None or not math.isfinite(tolerance) or tolerance <= 0:
+        raise ValueError(f"{path} needs a positive conv_tol in the run summary")
+    return groups, paths, tolerance
+
+
+def style(name, neb):
+    """Match the recorded and current method labels to the same curves."""
+    if name in {"direct_lbfgs", "direct_minimize", "classical", "neb"}:
+        return ("NEB" if neb else "Direct L-BFGS", CORAL, "s")
+    if name in {"gp_minimize", "chemgp"}:
+        return ("GP minimization", TEAL, "o")
+    if name in {"gp_neb_aie", "chemgp_aie"}:
+        return ("GP-NEB AIE", TEAL, "o")
+    if name in {"gp_neb_oie", "chemgp_oie"}:
+        return ("GP-NEB OIE", SKY, "^")
+    return (name, None, "D")
+
+
+def draw_convergence(ax, groups, tolerance, *, neb):
+    key = "ci_force" if neb else "max_fatom"
+    for method, rows in groups.items():
+        label, color, marker = style(method, neb)
+        calls = [row["oracle_calls"] for row in rows]
+        forces = [row[key] for row in rows]
+        ax.semilogy(calls, forces, label=label, color=color, marker=marker, markersize=3)
+    ax.axhline(tolerance, color="k", linewidth=0.8, linestyle="--",
+               label=f"Threshold {tolerance:g} eV/" + r"$\mathrm{\AA}$")
+    ax.set_xlabel("Oracle calls")
+    ax.set_ylabel(("Climbing image force" if neb else "Max force per atom") + " (eV/$\\mathrm{\\AA}$)")
+    ax.legend(frameon=False, fontsize=8)
+
+
+def save(fig, name):
+    OUTDIR.mkdir(parents=True, exist_ok=True)
+    target = OUTDIR / f"system100_{name}_convergence.pdf"
+    fig.tight_layout()
+    fig.savefig(target)
+    plt.close(fig)
+    print(f"Wrote {target}")
 
 
 def plot_petmad_minimize(path="petmad_minimize_comparison.jsonl"):
-    """GP vs direct minimize convergence on PET-MAD system100."""
-    if not Path(path).exists():
-        print(f"No {path}, skipping petmad minimize plot", file=sys.stderr)
-        return
-
-    groups = defaultdict(list)
-    with open(path) as f:
-        for line in f:
-            rec = json.loads(line.strip())
-            if not rec.get("summary"):
-                groups[rec["method"]].append(rec)
-
-    palette = {"gp_minimize": TEAL, "direct_lbfgs": CORAL, "direct_minimize": CORAL}
-    labels = {"gp_minimize": "GP Minimize", "direct_lbfgs": "Direct L-BFGS", "direct_minimize": "L-BFGS"}
-    order = {"direct_lbfgs": 0, "direct_minimize": 0, "gp_minimize": 1}
-
-    fig, ax = plt.subplots(1, 1, figsize=(4.5, 3.2))
-    for method in sorted(groups, key=lambda m: order.get(m, 0)):
-        records = groups[method]
-        # Truncate at convergence (first point below threshold)
-        conv_tol = 0.01
-        truncated = []
-        for r in records:
-            truncated.append(r)
-            # Use max_fatom if available, otherwise max_force
-            force = r.get("max_fatom", r.get("max_force", float('inf')))
-            if force < conv_tol:
-                break
-        if not truncated:
-            continue
-        calls = [r["oracle_calls"] for r in truncated]
-        # Use max_fatom if available, otherwise compute from max_force
-        if "max_fatom" in truncated[0]:
-            max_fatom = [r["max_fatom"] for r in truncated]
-        elif "max_force" in truncated[0]:
-            max_fatom = [r["max_force"] for r in truncated]
-        else:
-            continue
-        ax.semilogy(
-            calls, max_fatom,
-            label=labels.get(method, method),
-            color=palette.get(method, "#333"),
-            marker="o" if "gp" in method else None,
-            markersize=4 if "gp" in method else 0,
-            zorder=order.get(method, 0) + 2,
-        )
-
-    # Add convergence threshold line
-    ax.axhline(0.01, color="k", linewidth=0.5, linestyle="--", alpha=0.5, label="conv_tol")
-
-    ax.set_xlabel("Oracle calls")
-    ax.set_ylabel("Max force per atom (eV/Å)")
-    ax.set_title("PET-MAD Minimization (system100)")
-    ax.legend(frameon=False)
-    fig.tight_layout()
+    groups, _, tolerance = read_run(path)
+    fig, ax = plt.subplots(figsize=(5, 3.5))
+    draw_convergence(ax, groups, tolerance, neb=False)
+    save(fig, "minimize")
 
 
 def plot_system100_neb(path="system100_neb_comparison.jsonl"):
-    """NEB convergence and energy profile on N2O + C2H4 Cycloaddition."""
-    if not Path(path).exists():
-        print(f"No {path}, skipping System100 NEB plot", file=sys.stderr)
-        return
-
-    convergence = []
-    path_energies = []
-    with open(path) as f:
-        for line in f:
-            rec = json.loads(line.strip())
-            if rec.get("summary"):
-                continue
-            if rec.get("type") == "path_energy":
-                path_energies.append(rec)
-            elif "method" in rec:
-                convergence.append(rec)
-
-    palette = {"neb": CORAL, "gp_neb_aie": TEAL, "gp_neb_oie": SKY, "gp_neb_oie_naive": "#999"}
-    labels = {"neb": "Standard NEB", "gp_neb_aie": "GP-NEB AIE", "gp_neb_oie": "GP-NEB OIE", "gp_neb_oie_naive": "GP-NEB OIE (naive)"}
-
-    has_path = len(path_energies) > 0
-    ncols = 2 if has_path else 1
-    fig, axes = plt.subplots(1, ncols, figsize=(5 * ncols, 3.5))
-    if ncols == 1:
-        axes = [axes]
-
-    # Panel 1: convergence
-    ax = axes[0]
-    groups = defaultdict(list)
-    for rec in convergence:
-        groups[rec["method"]].append(rec)
-
-    for method in sorted(groups, key=lambda m: list(palette.keys()).index(m) if m in palette else 99):
-        records = groups[method]
-        # Truncate at convergence (first point below threshold)
-        conv_tol = 0.1
-        truncated = []
-        for r in records:
-            truncated.append(r)
-            force = r.get("ci_force", r.get("max_force", float('inf')))
-            if force < conv_tol:
-                break
-        if not truncated:
-            continue
-        calls = [r["oracle_calls"] for r in truncated]
-        # Use ci_force when available (for climbing image), otherwise max_force
-        forces = [r.get("ci_force", r.get("max_force", float('nan'))) for r in truncated]
-        ax.semilogy(
-            calls, forces,
-            label=labels.get(method, method),
-            color=palette.get(method, "#333"),
-            marker="o", markersize=3,
-        )
-
-    # Add convergence threshold line at 0.1 (tutorial standard)
-    ax.axhline(0.1, color="k", linewidth=0.5, linestyle="--", alpha=0.5, label="conv_tol")
-
-    ax.set_xlabel("Oracle calls")
-    ax.set_ylabel("CI force (eV/Å)")
-    ax.set_title("GP-NEB Convergence")
-    ax.legend(frameon=False, fontsize=8)
-
-    # Panel 2: energy profile
-    if has_path:
-        ax2 = axes[1]
-        # Group path energies by method
-        path_groups = defaultdict(list)
-        for rec in path_energies:
-            path_groups[rec["method"]].append(rec)
-        for method in sorted(path_groups, key=lambda m: list(palette.keys()).index(m) if m in palette else 99):
-            records = path_groups[method]
-            images = [r["image"] for r in records]
-            energies = [r["energy"] for r in records]
-            # Shift to relative energy
-            e_ref = energies[0]
-            rel_e = [e - e_ref for e in energies]
-            ax2.plot(images, rel_e, "o-", color=palette.get(method, TEAL), markersize=5, label=labels.get(method, method))
-        ax2.set_xlabel("Image index")
-        ax2.set_ylabel("Relative energy (eV)")
-        ax2.set_title("MEP Energy Profile")
-        ax2.axhline(0, color="k", linewidth=0.5, linestyle="--", alpha=0.3)
-        ax2.legend(frameon=False, fontsize=8)
-
-    fig.suptitle("N2O + C2H4 Cycloaddition Isomerization (PET-MAD)", fontsize=13)
-    fig.tight_layout()
-
-    OUTDIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUTDIR / "system100_neb_convergence.pdf")
-    plt.close(fig)
-    print(f"Wrote {OUTDIR / 'system100_neb_convergence.pdf'}")
+    groups, paths, tolerance = read_run(path)
+    columns = 2 if paths else 1
+    fig, axes = plt.subplots(1, columns, figsize=(5 * columns, 3.5), squeeze=False)
+    draw_convergence(axes[0, 0], groups, tolerance, neb=True)
+    if paths:
+        ax = axes[0, 1]
+        for method, rows in paths.items():
+            label, color, marker = style(method, neb=True)
+            rows.sort(key=lambda row: row["image"])
+            images = [row["image"] for row in rows]
+            energies = [row["energy"] - rows[0]["energy"] for row in rows]
+            ax.plot(images, energies, label=label, color=color, marker=marker, markersize=4)
+        ax.set_xlabel("Image index")
+        ax.set_ylabel("Energy above the reactant (eV)")
+        ax.axhline(0, color="k", linewidth=0.5, linestyle="--", alpha=0.3)
+        ax.legend(frameon=False, fontsize=8)
+    save(fig, "neb")
 
 
 if __name__ == "__main__":
-    plot_petmad_minimize()
-    plot_system100_neb()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", action="store_true", help="use the tutorial data")
+    parser.add_argument("--only", choices=("minimize", "neb"), help="draw one figure")
+    args = parser.parse_args()
+    if args.only != "neb":
+        if args.archive:
+            plot_petmad_minimize(ARCHIVE / "system100_minimize.jsonl")
+        else:
+            plot_petmad_minimize()
+    if args.only != "minimize":
+        if args.archive:
+            plot_system100_neb(ARCHIVE / "system100_neb.jsonl")
+        else:
+            plot_system100_neb()

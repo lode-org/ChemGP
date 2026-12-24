@@ -1,138 +1,134 @@
-#+TITLE: Hyperparameter Training
+#+TITLE: Fitting the kernel on LEPS
 #+OPTIONS: toc:nil todo:nil num:nil author:nil title:nil
 #+STARTUP: content
 
-* Hyperparameter Training
+* Fitting the kernel on LEPS
 
-This tutorial explains how ChemGP trains GP hyperparameters (signal variance
-and length scales) using MAP-NLL optimization with the SCG algorithm.
+A length scale controls how far one energy and gradient measurement
+influences nearby predictions. ChemGP stores its reciprocal $\theta$.
+Larger $\theta$ makes a given difference between features matter more.
+This example varies one shared $\theta$ and the signal variance
+$\sigma^2$ while keeping the observation noise fixed.
 
-** Why train hyperparameters?
+** Inspect a fit
 
-A GP with fixed hyperparameters makes poor predictions. If the length scales
-are too small, every pair of training points is uncorrelated and the GP
-interpolates aggressively (overfitting). If they are too large, all points
-are equally correlated and the GP returns the training mean everywhere
-(underfitting).
+From the workspace root run
 
-MAP-NLL training finds hyperparameters that balance fitting the data
-(small NLL) against overfitting (MAP prior penalty). This balance is
-essential in the GP optimization regime: with only 5-10 training points,
-the GP must extrapolate, and unconstrained hyperparameters produce
-overconfident predictions that mislead the optimizer.
-
-** MAP-NLL objective
-
-The negative log-marginal-likelihood:
-
-\[
-\mathrm{NLL} = \frac{1}{2} \mathbf{y}^\top K^{-1} \mathbf{y} + \frac{1}{2} \log |K| + \frac{1}{2} N_{\mathrm{total}} \log(2\pi)
-\]
-
-where $N_{\mathrm{total}} = N(1+D)$ is the total number of observations (energies +
-gradient components) and $K$ is the covariance matrix.
-
-The three terms have distinct roles:
-- *Data fit* ($\mathbf{y}^\top K^{-1} \mathbf{y}$): penalizes hyperparameters that predict the data
-  poorly
-- *Complexity* ($\log |K|$): penalizes overly flexible models (small length
-  scales inflate $K$'s determinant)
-- *Constant*: normalization, independent of hyperparameters
-
-The MAP prior adds a Gaussian penalty on each log-hyperparameter:
-
-\[
-\mathrm{prior} = \frac{1}{2} \sum_j \frac{(w_j - w_{\mathrm{prior},j})^2}{\sigma_{\mathrm{prior},j}^2}
-\]
-
-where $w_j = \log(\theta_j)$ operates in log-space. The prior variance is
-adaptive: pair types with many features (many atom pairs of that type) get
-tighter priors.
-
-** Log-space optimization
-
-All hyperparameters are optimized in log-space: $w_j = \log(\theta_j)$. This
-ensures positivity ($\exp(w) > 0$ for all $w$) and makes the optimization
-landscape smoother.
-
-The NLL gradient in log-space:
-
-\[
-\frac{\partial \mathrm{NLL}}{\partial w_j} = \frac{1}{2} \mathrm{tr}\!\left(W \frac{\partial K}{\partial w_j}\right)
-\]
-
-where $W = K^{-1} - \boldsymbol{\alpha} \boldsymbol{\alpha}^\top$, $\boldsymbol{\alpha} = K^{-1} \mathbf{y}$, and $\partial K / \partial w_j$ is the
-derivative of the covariance matrix with respect to $w_j = \log(\theta_j)$.
-
-The =kernel_blocks_and_hypergrads= method returns $\partial K / \partial w_j$ directly (already
-absorbing the chain rule from log-space), so the NLL gradient is a single
-trace computation. See =scripts/sympy/t4_nll_gradient.py= for the derivation.
-
-** SCG optimizer
-
-ChemGP uses Scaled Conjugate Gradient (Moller 1993) rather than L-BFGS
-for NLL optimization. SCG combines:
-
-- Conjugate directions (faster convergence than steepest descent)
-- Hessian-vector products via finite differences (no explicit Hessian)
-- Adaptive trust region (the "scaled" part: step size control)
-
-SCG avoids line search, which matters because each NLL evaluation requires
-a Cholesky factorization ($\mathcal{O}(N^3(1+D)^3)$). Line search methods like L-BFGS
-need 2-10 evaluations per iteration; SCG needs exactly 2 (one for the
-gradient, one for the Hessian-vector product).
-
-** Upper barrier on $\sigma^2$
-
-A log-barrier prevents $\sigma^2$ from growing unboundedly:
-
-\[
-\mathrm{barrier} = -s \cdot \ln(\log_{\max} \sigma^2 - w_0)
-\]
-
-where $\log_{\max} \sigma^2 = \ln 2$ and $s = \min(10^{-4} + 10^{-3} N,\; 0.5)$.
-
-This matches the C++ gpr_optim implementation. The strength grows with
-dataset size: as more data constrains the model, the barrier tightens,
-preventing $\sigma^2$ from compensating for poor length scales.
-
-** NLL landscape visualization
-
-#+begin_src bash
-cargo run --release --example leps_nll_landscape
+#+begin_src sh
+cargo run --release --locked --example leps_nll_landscape
 #+end_src
 
-This evaluates the MAP-NLL on a 40x40 grid of $(\log \sigma^2, \log \theta)$
-values using 5 LEPS training points. The output can be contour-plotted
-to visualize the optimization landscape that SCG navigates.
+The example samples ten geometries between the reactant and product.
+Five more displace the middle atom near the midpoint. Each geometry
+contributes one energy and nine derivatives, giving 150 observations.
+The example centers the energies and divides both the centered
+energies and the gradients by the sample standard deviation of the
+energies.
 
-The landscape typically shows:
-- A single well-defined minimum (the optimal hyperparameters)
-- A barrier wall at high $\sigma^2$ (from the log-barrier)
-- Cholesky failure regions where $K$ is not positive definite (near-zero
-  $\sigma^2$ or extreme length scales)
+Scaled conjugate gradients (SCG) fit the kernel with a budget of
+200 iterations. The program then samples a 50 by 50 grid in log
+coordinates near the fitted point. It writes only finite objective
+values to =leps_nll_landscape.jsonl=, followed by a record of the fit.
+Read the result with Python 3.
 
-** Data-dependent initialization
+#+begin_src python
+import json
+from math import exp, isfinite
+from pathlib import Path
 
-Good starting hyperparameters accelerate SCG convergence. The =init_kernel=
-function estimates initial values from the training data:
+path = Path("leps_nll_landscape.jsonl")
+with path.open() as stream:
+    rows = [json.loads(line) for line in stream]
+fit = rows.pop()
+assert fit["type"] == "scg_optimum"
+assert 0 < len(rows) <= 50 * 50
+assert all(isfinite(r["nll"]) and isfinite(r["grad_norm"]) for r in rows)
+best = min(rows, key=lambda r: r["nll"])
+print("finite grid points", len(rows))
+print("signal variance", exp(fit["log_sigma2"]))
+print("length scale", exp(-fit["log_theta"]))
+print("grid minimum minus fit", best["nll"] - fit["fit_nll"])
+print("gradient norm at fit", fit["fit_grad_norm"])
+#+end_src
 
-- Signal variance: $\sigma^2 \sim (0.67 \cdot \mathrm{range}(\mathbf{y}) / 3)^2$, where $\mathrm{range}(\mathbf{y})$ is
-  the energy range in the training set
-- Length scales: $\theta_p \sim 0.67 \sqrt{2} \cdot d_{\max,p} / 3$, where
-  $d_{\max,p}$ is the maximum pairwise distance in feature space for pair
-  type $p$
+For example, one run gave the following values, rounded to six
+places. The fitted signal variance and length scale are in the
+original parameterization.
 
-The 0.67 factor is NORMINV(0.75), following the MATLAB GPstuff convention.
+#+begin_example
+finite grid points 1750
+signal variance 0.583639
+length scale 0.330237
+grid minimum minus fit 0.585098
+gradient norm at fit 0.132303
+#+end_example
 
-** SymPy verification
+A positive difference means that the fit achieved a lower objective
+than any sampled grid point. A negative one identifies a sampled
+point worth investigating. The fit need not coincide with a node.
+The gradient here is with respect to the two log parameters. The
+force on an atom is the negative derivative of its energy with
+respect to its position. The nonzero gradient at the fit also shows
+why a lower value than the grid minimum alone cannot establish
+stationarity.
 
-The NLL gradient derivation (including the trace formula, MAP prior, and
-log-barrier) is verified in:
+** Reconstruct the objective
 
-#+begin_src bash
+Write $w=(\log\sigma^2,\log\theta)$ and let $K$ be the covariance
+matrix of the $M$ observations including noise and diagonal jitter.
+With targets $y$, the negative log marginal likelihood is
+
+\[
+L(w)=\tfrac12 y^{\mathsf T}K^{-1}y+
+\tfrac12\log |K|+\tfrac M2\log(2\pi).
+\]
+
+The program adds a prior penalty and a barrier to this quantity.
+The =nll= column includes both additions. When comparing the fit and
+the grid, keep the starting kernel as well as the training data fixed.
+Calling =training_prior= on the fitted kernel would recenter the prior.
+
+For the Gaussian prior, =training_prior= returns the initial log
+parameters $w^{(0)}$ and their variances $v$. The contribution is
+
+\[
+P(w)=\tfrac12\sum_j(w_j-w^{(0)}_j)^2/v_j.
+\]
+
+The log signal variance has prior variance 1. In this isotropic
+example the log inverse length scale has prior variance $1/6$.
+For an explicit feature map with $m$ features assigned to a scale,
+the variance is $0.5\,\mathrm{clamp}(m/3,0.3,1)$. A positive
+=prior_dof= selects a Student distribution on the signal standard
+deviation in place of the Gaussian term for $w_0$.
+
+For $N$ geometries the barrier is
+
+\[
+B(w)=-\min(10^{-4}+10^{-3}N,0.5)\log(\log 2-w_0).
+\]
+
+Points with $\sigma^2\geq2$ are infeasible. A failed Cholesky
+factorization can also remove a grid point. Treat missing values as
+missing when drawing contours. Filling them with zero can introduce
+a spurious minimum.
+
+** Check the gradient
+
+With SymPy and NumPy installed, run
+
+#+begin_src sh
 python scripts/sympy/t4_nll_gradient.py
 #+end_src
 
-This compares the analytical gradient against finite differences for a
-2-point energy-only GP, confirming the trace formula to machine precision.
+The script compares the derivative with a finite difference. For
+the likelihood term the trace formula uses $\alpha=K^{-1}y$ and
+
+\[
+\partial_j L=\tfrac12\mathrm{tr}
+\left[(K^{-1}-\alpha\alpha^{\mathsf T})\,\partial_j K\right].
+\]
+
+Add the prior and barrier derivatives when comparing against the
+full objective. See [[file:../reference/kernel_design.org][the covariance blocks]] for the kernel derivatives
+and [[file:scalability.org][the feature comparison]] for a test on held-out geometries.
