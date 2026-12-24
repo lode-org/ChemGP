@@ -13,13 +13,18 @@ license: MIT
 version: "0.1.0"
 preferred-citation:
   type: article
-  title: "Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches"
+  title: "A Tutorial Review of Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches"
   authors:
     - given-names: Rohit
       family-names: Goswami
       orcid: "https://orcid.org/0000-0002-2393-8056"
   journal: "ACS Physical Chemistry Au"
   year: 2026
+  volume: 6
+  issue: 4
+  start: 633
+  end: 664
+  doi: 10.1021/acsphyschemau.6c00038
 references:
   - type: article
     title: "Efficient Implementation of Gaussian Process Regression Accelerated Saddle Point Searches with Application to Molecular Reactions"
