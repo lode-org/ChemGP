@@ -192,7 +192,7 @@ def plot_variance(meta, minima, saddles, train_points, grids):
 
 
 def plot_gp_error(meta, minima, saddles, train_points, grids):
-    """GP prediction error (mean - true) for N=21."""
+    """Compare the posterior mean with the surface on the variance plot's grid."""
     n = 15
     if n not in grids:
         print(f"No grid data for N={n}", file=sys.stderr)

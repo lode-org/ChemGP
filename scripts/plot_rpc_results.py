@@ -78,6 +78,11 @@ def plot_petmad_minimize(path="petmad_minimize_comparison.jsonl"):
     ax.set_title("PET-MAD Minimization (system100)")
     ax.legend(frameon=False)
     fig.tight_layout()
+    OUTDIR.mkdir(parents=True, exist_ok=True)
+    target = OUTDIR / "system100_minimize_convergence.pdf"
+    fig.savefig(target)
+    plt.close(fig)
+    print(f"Wrote {target}")
 
 
 def plot_system100_neb(path="system100_neb_comparison.jsonl"):

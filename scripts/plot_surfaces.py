@@ -162,9 +162,14 @@ def plot_mb_minimize():
             if not rec.get("summary"):
                 groups[rec["method"]].append(rec)
 
-    palette = {"gp_minimize": TEAL, "direct_minimize": CORAL}
-    labels = {"gp_minimize": "GP Minimize", "direct_minimize": "L-BFGS"}
-    order = {"direct_minimize": 0, "gp_minimize": 1}
+    palette = {"gp_minimize": TEAL, "direct_minimize": CORAL, "chemgp": TEAL, "classical": CORAL}
+    labels = {
+        "gp_minimize": "GP Minimize",
+        "direct_minimize": "Gradient descent",
+        "chemgp": "ChemGP",
+        "classical": "Gradient descent",
+    }
+    order = {"direct_minimize": 0, "gp_minimize": 1, "classical": 0, "chemgp": 1}
 
     fig, ax = plt.subplots(1, 1, figsize=(4.5, 3.2))
     for method in sorted(groups, key=lambda m: order.get(m, 0)):

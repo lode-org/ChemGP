@@ -23,6 +23,10 @@ if HAS_PARSERS:
 OUTDIR = Path("scripts/figures/tutorial/output")
 
 PALETTE = {
+    "classical": CORAL,
+    "chemgp": TEAL,
+    "chemgp_aie": YELLOW,
+    "chemgp_oie": TEAL,
     "gp_minimize": TEAL,
     "direct_minimize": CORAL,
     "neb": CORAL,
@@ -30,10 +34,14 @@ PALETTE = {
     "gp_neb_oie": TEAL,
     "standard_dimer": YELLOW,
     "gp_dimer": CORAL,
-    "otgpd": TEAL,
+    "otgpd": YELLOW,
 }
 
 LABELS = {
+    "classical": "Classical",
+    "chemgp": "ChemGP",
+    "chemgp_aie": "GP-NEB AIE",
+    "chemgp_oie": "GP-NEB OIE",
     "gp_minimize": "GP Minimize",
     "direct_minimize": "L-BFGS",
     "neb": "Standard NEB",
@@ -45,6 +53,10 @@ LABELS = {
 }
 
 ORDER = {
+    "classical": 0,
+    "chemgp": 1,
+    "chemgp_aie": 1,
+    "chemgp_oie": 2,
     "direct_minimize": 0,
     "gp_minimize": 1,
     "neb": 0,
@@ -67,6 +79,9 @@ def load_jsonl(path):
             rec = json.loads(line.strip())
             if rec.get("summary"):
                 summary = rec
+            elif rec.get("type") in {"grid", "grid_meta", "neb_path", "saddle", "endpoint"}:
+                # NEB stores the energy surface and the path after the force traces.
+                continue
             else:
                 groups[rec["method"]].append(rec)
     return groups, summary
