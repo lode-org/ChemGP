@@ -1,7 +1,6 @@
-# ChemGP — Full Reference Summary
+{% for page in pages -%}
+# [{{ page.title }}]({{ page.url }})
 
-ChemGP provides GP-accelerated minimization, nudged elastic band (NEB), dimer/minimum-mode saddle search, and benchmark harnesses over `rgpot` potentials.
+{{ page.text }}
 
-## Links
-- Documentation: https://chemgp.rgoswami.me/
-- Repository: https://github.com/lode-org/ChemGP
+{% endfor %}
