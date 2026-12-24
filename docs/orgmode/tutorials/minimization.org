@@ -83,8 +83,9 @@ the energy gradient. The potential already supplies that gradient.
    :width: 75%
    :alt: LEPS energy as the two adjacent bond lengths vary in a collinear geometry.
 
-   A short AB distance and a long BC distance describe one arrangement.
-   Interchanging the lengths describes the other.
+   The band example places the reactant at (0.742, 3.0) and the product
+   at (3.0, 0.742) in angstroms. Both points and the potential grid
+   come from the same calculation.
 #+end_export
 
 The two methods start at the same coordinates. Both stop when the

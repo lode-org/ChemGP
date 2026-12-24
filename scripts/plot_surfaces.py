@@ -7,6 +7,9 @@ Generates:
     mb_minimize_convergence.pdf  MB minimization convergence (GP vs GD)
 
 Usage:
+    cargo run --locked --release --example mb_gp_quality
+    cargo run --locked --release --example mb_minimize
+    cargo run --locked --release --example leps_neb
     python scripts/plot_surfaces.py
 """
 
@@ -17,95 +20,38 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parent))
 from _theme import CORAL, TEAL, YELLOW, plt
+from plot_gp_quality import grid_to_arrays, load_data
 
 OUTDIR = Path("scripts/figures/tutorial/output")
 
-# -- Muller-Brown potential -------------------------------------------------
-
-_MB_A = [-200, -100, -170, 15]
-_MB_a = [-1, -1, -6.5, 0.7]
-_MB_b = [0, 0, 11, 0.6]
-_MB_c = [-10, -10, -6.5, 0.7]
-_MB_x0 = [1, 0, -0.5, -1]
-_MB_y0 = [0, 0.5, 1.5, 1]
-
-MB_MINIMA = [(-0.558, 1.442), (0.623, 0.028), (-0.050, 0.467)]
-MB_SADDLES = [(-0.822, 0.624), (0.212, 0.293)]
-
-
-def muller_brown(x, y):
-    v = 0.0
-    for i in range(4):
-        dx = x - _MB_x0[i]
-        dy = y - _MB_y0[i]
-        v += _MB_A[i] * np.exp(
-            _MB_a[i] * dx * dx + _MB_b[i] * dx * dy + _MB_c[i] * dy * dy
-        )
-    return v
-
-
-# -- LEPS potential (2D projection) ----------------------------------------
-
-_LEPS_DE = [4.746, 4.746, 3.445]
-_LEPS_BETA = [1.942, 1.942, 1.942]
-_LEPS_RE = [0.7414, 0.7414, 0.7414]
-_LEPS_K = [0.05, 0.30, 0.05]
-
-
-def _leps_q(r, i):
-    d, b, re = _LEPS_DE[i], _LEPS_BETA[i], _LEPS_RE[i]
-    x = np.exp(-b * (r - re))
-    return d * (1.5 * x * x - x) / (1 + _LEPS_K[i])
-
-
-def _leps_j(r, i):
-    d, b, re = _LEPS_DE[i], _LEPS_BETA[i], _LEPS_RE[i]
-    x = np.exp(-b * (r - re))
-    return d * (x * x - 6.0 * x) / (4.0 * (1 + _LEPS_K[i]))
-
-
-def leps_energy_2d(r_ab, r_bc):
-    r_ac = r_ab + r_bc
-    q_ab, q_bc, q_ac = _leps_q(r_ab, 0), _leps_q(r_bc, 1), _leps_q(r_ac, 2)
-    j_ab, j_bc, j_ac = _leps_j(r_ab, 0), _leps_j(r_bc, 1), _leps_j(r_ac, 2)
-    coulomb = q_ab + q_bc + q_ac
-    exchange = np.sqrt(
-        (j_ab - j_bc) ** 2 + (j_bc - j_ac) ** 2 + (j_ab - j_ac) ** 2
-    )
-    return coulomb - exchange
-
-
-# -- Plot functions ---------------------------------------------------------
-
-
 def plot_mb_pes():
-    nx, ny = 200, 200
-    x = np.linspace(-1.5, 1.2, nx)
-    y = np.linspace(-0.3, 2.0, ny)
-    X, Y = np.meshgrid(x, y)
-    Z = muller_brown(X, Y)
+    meta, minima, saddles, _, grids = load_data()
+    X, Y, Z, _, _ = grid_to_arrays(grids[3], meta)
 
     fig, ax = plt.subplots(1, 1, figsize=(5.5, 4.0))
     levels = np.linspace(-200, 50, 30)
-    cs = ax.contourf(X, Y, Z, levels=levels, cmap="RdYlGn_r", extend="both")
+    cs = ax.contourf(X, Y, Z, levels=levels, cmap="viridis", extend="both")
     ax.contour(X, Y, Z, levels=levels, colors="k", linewidths=0.3, alpha=0.4)
-    fig.colorbar(cs, ax=ax, label="Energy", shrink=0.85)
+    fig.colorbar(cs, ax=ax, label="Energy", ticks=np.arange(-200, 51, 50), shrink=0.85)
 
-    for i, (mx, my) in enumerate(MB_MINIMA):
+    for i, point in enumerate(minima):
+        mx, my = point["x"], point["y"]
         label = f"Min {chr(65 + i)}"
         ax.plot(mx, my, "*", color=YELLOW, markersize=12, markeredgecolor="k",
                 markeredgewidth=0.5, zorder=5)
         ax.annotate(label, (mx, my), textcoords="offset points",
-                    xytext=(8, 5), fontsize=9, color=TEAL, fontweight="bold")
+                    xytext=(7, 5), fontsize=9, color="black",
+                    bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=1))
 
-    for i, (sx, sy) in enumerate(MB_SADDLES):
+    for i, point in enumerate(saddles):
+        sx, sy = point["x"], point["y"]
         label = f"S{i + 1}"
         ax.plot(sx, sy, "D", color=CORAL, markersize=7, markeredgecolor="k",
                 markeredgewidth=0.5, zorder=5)
         ax.annotate(label, (sx, sy), textcoords="offset points",
-                    xytext=(8, 5), fontsize=9, color=CORAL, fontweight="bold")
+                    xytext=(7, 5), fontsize=9, color="black",
+                    bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=1))
 
     ax.set_xlabel("x")
     ax.set_ylabel("y")
@@ -117,27 +63,41 @@ def plot_mb_pes():
     print(f"Wrote {OUTDIR / 'mb_pes.pdf'}")
 
 
-def plot_leps_contour():
-    nr = 200
-    r_ab = np.linspace(0.5, 4.0, nr)
-    r_bc = np.linspace(0.5, 4.0, nr)
-    R_AB, R_BC = np.meshgrid(r_ab, r_bc)
-    Z = leps_energy_2d(R_AB, R_BC)
+def leps_grid(path):
+    """Read the exact surface and endpoint convention used by the band."""
+    with Path(path).open() as stream:
+        rows = [json.loads(line) for line in stream]
+    meta = next(row for row in rows if row.get("type") == "grid_meta")
+    points = [row for row in rows if row.get("type") == "grid"]
+    shape = (meta["ny"], meta["nx"])
+    arrays = np.full((3, *shape), np.nan)
+    for point in points:
+        iy, ix = point["iy"], point["ix"]
+        if not (0 <= iy < shape[0] and 0 <= ix < shape[1]):
+            raise ValueError("LEPS grid index out of range")
+        arrays[:, iy, ix] = point["rAB"], point["rBC"], point["energy"]
+    if len(points) != shape[0] * shape[1] or not np.isfinite(arrays).all():
+        raise ValueError("Expected a complete LEPS grid with one energy per point")
+    endpoints = {p["label"]: (p["rAB"], p["rBC"]) for p in rows if p.get("type") == "endpoint"}
+    return arrays, endpoints
 
+
+def plot_leps_contour():
+    (R_AB, R_BC, Z), endpoints = leps_grid("leps_neb_comparison.jsonl")
     fig, ax = plt.subplots(1, 1, figsize=(5.5, 4.5))
     levels = np.linspace(-5.0, -2.0, 30)
-    cs = ax.contourf(R_AB, R_BC, Z, levels=levels, cmap="RdYlGn_r",
+    cs = ax.contourf(R_AB, R_BC, Z, levels=levels, cmap="viridis",
                      extend="both")
     ax.contour(R_AB, R_BC, Z, levels=levels, colors="k", linewidths=0.3,
                alpha=0.4)
-    fig.colorbar(cs, ax=ax, label="Energy (eV)", shrink=0.85)
+    fig.colorbar(cs, ax=ax, label="Energy (eV)", ticks=np.arange(-5, -1.9, 0.5), shrink=0.85)
 
-    ax.annotate("H + H$_2$\n(reactant)", (3.0, 0.8), fontsize=10,
-                color="white", fontweight="bold", ha="center")
-    ax.annotate("H$_2$ + H\n(product)", (0.8, 3.0), fontsize=10,
-                color="white", fontweight="bold", ha="center")
-    ax.annotate("TS", (1.1, 1.1), fontsize=10,
-                color=YELLOW, fontweight="bold", ha="center")
+    for label, offset in (("reactant", (12, 5)), ("product", (-20, 14))):
+        point = endpoints[label]
+        ax.plot(*point, "o", color="white", markeredgecolor="black", zorder=5)
+        ax.annotate(label.capitalize(), point, textcoords="offset points",
+                    xytext=offset, fontsize=10, color="black",
+                    bbox=dict(facecolor="white", edgecolor="none", alpha=0.9, pad=2))
 
     ax.set_xlabel(r"$r_{AB}$ ($\AA$)")
     ax.set_ylabel(r"$r_{BC}$ ($\AA$)")
@@ -188,8 +148,7 @@ def plot_mb_minimize():
     ax.set_xlabel("Reported oracle calls")
     ax.set_ylabel("Energy")
     ax.set_title("Muller-Brown Minimization")
-    ax.legend(frameon=False)
-    fig.tight_layout()
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.25), ncol=2)
 
     OUTDIR.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUTDIR / "mb_minimize_convergence.pdf")
