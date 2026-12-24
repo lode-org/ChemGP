@@ -59,6 +59,9 @@ jobs:
         with:
           environments: rpc
 
+      - name: Check RPC server startup and cleanup
+        run: pixi run -e rpc python scripts/test_with_eon.py
+
       - name: Check a pair of argon atoms with the LJ server
         run: |
           pixi run -e rpc python scripts/with_eon.py lj \
