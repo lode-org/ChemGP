@@ -123,11 +123,13 @@ def export_manual(app, exception):
     while current is not None:
         tree = app.env.get_doctree(current)
         sections = [plain_chapter(node) for node in tree.children]
-        pages.append({
-            "title": app.env.titles[current].astext(),
-            "url": urljoin(base, app.builder.get_target_uri(current)),
-            "text": "\n\n".join(filter(None, sections)),
-        })
+        pages.append(
+            {
+                "title": app.env.titles[current].astext(),
+                "url": urljoin(base, app.builder.get_target_uri(current)),
+                "text": "\n\n".join(filter(None, sections)),
+            }
+        )
         current = relations[current][2]
 
     for filename in ("llms.txt", "llms-full.txt"):
