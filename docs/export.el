@@ -11,6 +11,15 @@
 (require 'ox-rst)
 (require 'ox-publish)
 
+(defun chemgp-manual-link (text backend _info)
+  "Point relative links in the exported manual at the rendered pages."
+  (if (eq backend 'rst)
+      (replace-regexp-in-string
+       "<\\([[:alnum:]_./-]+\\)\\.rst\\(#[^>]+\\)?>" "<\\1.html\\2>" text)
+    text))
+
+(add-to-list 'org-export-filter-link-functions #'chemgp-manual-link)
+
 ;; Define the Publishing Project
 (setq org-publish-project-alist
       '(("sphinx-rst"

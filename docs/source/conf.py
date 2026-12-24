@@ -30,12 +30,13 @@ html_context = {
     "source_user": "lode-org",
     "source_repo": "ChemGP",
     "source_version": "main",
-    "source_docs_path": "/docs/source/",
+    "source_docs_path": "/docs/orgmode/",
 }
 
 html_theme_options = {
     "github_url": "https://github.com/lode-org/ChemGP",
     "accent_color": "teal",
+    "show_ai_links": False,
     "dark_code": True,
     "globaltoc_expand_depth": 1,
     "nav_links": [
@@ -56,7 +57,7 @@ html_theme_options = {
                 },
                 {
                     "title": "rgpot",
-                    "url": "https://github.com/OmniPotentRPC/rgpot",
+                    "url": "https://rgpot.rgoswami.me/",
                     "summary": "RPC potential evaluation for GP-accelerated optimization",
                     "external": True,
                 },
@@ -81,3 +82,13 @@ html_sidebars = {
 html_baseurl = "https://chemgp.rgoswami.me/"
 sitemap_url_scheme = "{link}"
 html_extra_path = ["robots.txt", "llms.txt", "llms-full.txt"]
+
+
+def org_source(app, pagename, templatename, context, doctree):
+    """The editable chapters live in the Org tree."""
+    if doctree is not None and context.get("page_source_suffix"):
+        context["page_source_suffix"] = ".org"
+
+
+def setup(app):
+    app.connect("html-page-context", org_source)
