@@ -147,7 +147,7 @@ ase        = ">=3.22"
 cmd = "eonclient -p lj --serve-port 12345"
 
 [feature.rpc.tasks.serve-petmad]
-cmd = "eonclient -p metatomic --config petmad_hcn.ini --serve-port 12345"
+cmd = "eonclient -p metatomic --config config/eon_serve_petmad.ini --serve-port 12345"
 
 [feature.rpc.tasks.rpc-examples]
 cmd = """
