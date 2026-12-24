@@ -26,7 +26,8 @@ cwd = "docs"
 cmd = "emacs --batch --load export.el"
 
 [feature.docs.tasks.cpfigs]
-cmd = "bash -c 'command -v pdftoppm >/dev/null 2>&1 && ls scripts/figures/tutorial/output/*.pdf >/dev/null 2>&1 && for f in scripts/figures/tutorial/output/*.pdf; do pdftoppm -png -r 300 -singlefile \"$f\" \"docs/source/_static/figures/$(basename $f .pdf)\"; done || true'"
+cmd = "python scripts/figures/render.py --convert-only"
+description = "Convert the manual PDFs with pdftoppm and ImageMagick 7"
 
 [feature.docs.tasks.sphinxbld]
 depends-on = ["mkrst"]
