@@ -26,6 +26,14 @@ preferred-citation:
   end: 664
   doi: 10.1021/acsphyschemau.6c00038
 references:
+  - type: data
+    title: "Bayesian optimization with Gaussian processes to accelerate stationary point searches"
+    authors:
+      - given-names: Rohit
+        family-names: Goswami
+    year: 2026
+    doi: 10.24435/materialscloud:6e-xs
+    url: "https://archive.materialscloud.org/records/vks5n-d9824"
   - type: article
     title: "Efficient Implementation of Gaussian Process Regression Accelerated Saddle Point Searches with Application to Molecular Reactions"
     authors:

@@ -60,6 +60,14 @@ inspect those results without starting a potential server.
 Rohit Goswami, [[https://doi.org/10.1021/acsphyschemau.6c00038][A Tutorial Review of Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches]], /ACS Physical Chemistry Au/
 6 (4), 633-664 (2026).
 
+The [[https://doi.org/10.24435/materialscloud:6e-xs][Materials Cloud dataset]] contains the traces and plots used for
+the article. The [[https://github.com/lode-org/ChemGP/blob/main/docs/readme_materialscloudarchive.org][archive guide]] lists the file names and explains how to
+inspect them separately from a current calculation. Cite the dataset
+when you reuse those results.
+
+ChemGP is available under the [[https://github.com/lode-org/ChemGP/blob/main/LICENSE][MIT license]]. The dataset uses
+[[https://creativecommons.org/licenses/by/4.0/][Creative Commons Attribution 4.0]].
+
 ** References
 
 #+begin_export rst
