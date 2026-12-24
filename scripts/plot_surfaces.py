@@ -185,7 +185,7 @@ def plot_mb_minimize():
             zorder=order.get(method, 0) + 2,
         )
 
-    ax.set_xlabel("Oracle calls")
+    ax.set_xlabel("Reported oracle calls")
     ax.set_ylabel("Energy")
     ax.set_title("Muller-Brown Minimization")
     ax.legend(frameon=False)
