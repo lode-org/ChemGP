@@ -88,7 +88,7 @@ pub fn build_feature_map(
 pub struct PairScheme {
     pub mov_types: Vec<usize>,
     pub fro_types: Vec<usize>,
-    /// Symmetric matrix: pair_map[t1][t2] = parameter index (0-based)
+    /// The symmetric matrix entry `pair_map[t1][t2]` gives a zero-based parameter index.
     pub pair_map: Vec<Vec<usize>>,
     pub n_params: usize,
     pub species: Vec<i32>,

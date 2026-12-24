@@ -1,8 +1,8 @@
 //! Optimal Transport GP Dimer (OTGPD) saddle point search.
 //!
-//! Ports `otgpd.jl`: GP-dimer with initial rotation on true potential,
-//! adaptive GP threshold, HOD (hyperparameter oscillation detection),
-//! and convergence requiring negative curvature.
+//! The inner relaxation adapts its threshold to the measured gradient.
+//! The outer force test checks its largest absolute component. Inspect
+//! curvature separately when identifying a saddle point.
 //!
 //! Reference: Goswami et al., J. Chem. Theory Comput. (2025).
 

@@ -75,6 +75,8 @@ jobs:
         run: kill %1 || true
 
       - name: Build the Rust reference
+        env:
+          RUSTDOCFLAGS: "-D warnings"
         run: cargo doc --locked --no-deps -p chemgp-core --target-dir target/rust-api
 
       - name: Build documentation
