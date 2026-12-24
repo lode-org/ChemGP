@@ -58,22 +58,22 @@ files record the path through the images.
 
 | Figure | PDF                             | Surface    |
 |--------+---------------------------------+------------|
-| 3      | mb_gp_progression.pdf           | MB 2D      |
-| 4      | mb_variance.pdf                 | MB 2D      |
-| 7      | mb_hyperparams.pdf              | MB 2D      |
-| 9      | rpc_dimer_convergence.pdf       | C3H5 (RPC) |
-| 11     | mb_trust_region.pdf             | MB 2D      |
-| 12     | mb_neb.pdf                      | MB 2D      |
-| 13     | leps_neb.pdf                    | LEPS 9D    |
-| 14     | leps_aie_oie.pdf                | LEPS 9D    |
-| 15     | leps_minimize_convergence.pdf   | LEPS 9D    |
-| 18     | leps_fps.pdf                    | LEPS 9D    |
-| 19     | leps_rff_quality.pdf            | LEPS 9D    |
-| 20     | petmad_minimize_convergence.pdf | PET-MAD    |
-| 21     | system100_convergence.pdf       | PET-MAD    |
-| 22     | system100_neb_profile.pdf       | PET-MAD    |
-| 23     | system100_neb_landscape.pdf     | PET-MAD    |
-| S3     | leps_nll_landscape.pdf          | LEPS 9D    |
+| 3      | =mb_gp_progression.pdf=           | MB 2D      |
+| 4      | =mb_variance.pdf=                 | MB 2D      |
+| 7      | =mb_hyperparams.pdf=              | MB 2D      |
+| 9      | =rpc_dimer_convergence.pdf=       | C3H5 (RPC) |
+| 11     | =mb_trust_region.pdf=             | MB 2D      |
+| 12     | =mb_neb.pdf=                      | MB 2D      |
+| 13     | =leps_neb.pdf=                    | LEPS 9D    |
+| 14     | =leps_aie_oie.pdf=                | LEPS 9D    |
+| 15     | =leps_minimize_convergence.pdf=   | LEPS 9D    |
+| 18     | =leps_fps.pdf=                    | LEPS 9D    |
+| 19     | =leps_rff_quality.pdf=            | LEPS 9D    |
+| 20     | =petmad_minimize_convergence.pdf= | PET-MAD    |
+| 21     | =system100_convergence.pdf=       | PET-MAD    |
+| 22     | =system100_neb_profile.pdf=       | PET-MAD    |
+| 23     | =system100_neb_landscape.pdf=     | PET-MAD    |
+| S3     | =leps_nll_landscape.pdf=          | LEPS 9D    |
 
 The additional PDFs are =mb_gp_progression_scattered.pdf= and
 =petmad_rff_quality.pdf=. For the derivations, see [[file:../scripts/proofs/][proofs]] and

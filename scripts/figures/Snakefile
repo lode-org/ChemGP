@@ -190,10 +190,10 @@ rule readme_md:
     input: README_ORG
     output: README_MD
     shell:
-        "pandoc -f org -t gfm --wrap=none {input} -o {output}"
+        "pandoc --sandbox -f org -t gfm --wrap=none {input} -o {output}"
 
 rule get_petmad_model:
-    """Download PET-MAD checkpoint from HuggingFace, export to .pt, verify hash."""
+    """Export the potential checkpoint for a new molecular calculation."""
     output: PETMAD_MODEL
     log: os.path.join(LOGDIR, "get_petmad_model.log")
     shell:
@@ -205,8 +205,7 @@ rule serve_petmad:
     """Start eOn serve with PET-MAD (blocking, run in separate terminal)."""
     input: PETMAD_MODEL
     shell:
-        "eonclient --serve 'metatomic:12345' "
-        "--config {ROOT}/config/eon_serve_petmad.ini"
+        "cd {ROOT} && pixi run -e rpc serve-petmad"
 
 # ============================================================
 # Stage 1: Rust examples -> JSONL
