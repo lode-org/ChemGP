@@ -41,6 +41,7 @@ jobs:
 
       - name: Run examples
         run: |
+          cargo run --release --locked --example first_minimum
           cargo run --release --example leps_minimize
           cargo run --release --example leps_dimer
           cargo run --release --example leps_neb

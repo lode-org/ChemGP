@@ -73,6 +73,26 @@ For a new run, save the trace under a different
 name by setting =CHEMGP_BENCH_OUTPUT= to a file path. Check that
 =CHEMGP_BENCH_VARIANT= is unset to reproduce the default method.
 
+** Use the Rust API
+
+Run a three-atom example that calls =gp_minimize= directly and fits
+a GP to the returned observations.
+
+#+begin_src sh
+cargo run --release --locked --example first_minimum
+#+end_src
+
+Check for =CONVERGED= and a maximum force below 0.01. In the second
+line compare the first energy with its prediction. The fit uses
+energies relative to the first one. Restore that offset before
+comparing them. The [[https://github.com/lode-org/ChemGP/blob/main/CHEATSHEET.org][quick reference]] explains the arguments.
+
+#+begin_export rst
+.. literalinclude:: ../../crates/chemgp-core/examples/first_minimum.rs
+   :language: rust
+   :start-at: use chemgp_core::error
+#+end_export
+
 ** Change the question
 
 The LEPS examples model three collinear hydrogen atoms. Run one at a

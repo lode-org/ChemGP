@@ -35,6 +35,12 @@ jobs:
         with:
           environments: docs
 
+      - name: Verify the Rust example against its Org source
+        run: |
+          pixi run -e docs emacs --batch -Q --eval '(require (quote org))' \
+            --eval '(org-babel-tangle-file "CHEATSHEET.org")'
+          git diff --exit-code -- crates/chemgp-core/examples/first_minimum.rs
+
       - name: Check the published inputs
         run: uv run --no-project --python 3.12 python scripts/figures/check_archive.py
 
