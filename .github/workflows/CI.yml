@@ -59,14 +59,7 @@ jobs:
         with:
           environments: rpc
 
-      - name: Start LJ server
-        run: pixi run -e rpc eonclient -p lj --serve-port 12345 &
-
-      - name: Wait for server
-        run: sleep 2
-
-      - name: RPC smoke test
-        run: pixi run -e rpc cargo run --release --features rgpot --example rpc_smoke_test
-
-      - name: Stop server
-        run: kill %1 || true
+      - name: Check a pair of argon atoms with the LJ server
+        run: |
+          pixi run -e rpc python scripts/with_eon.py lj \
+            cargo run --locked --release --features rgpot --example rpc_smoke_test

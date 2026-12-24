@@ -67,6 +67,19 @@ the server is listening on localhost, port 12345. The clients read
 =RGPOT_HOST= and =RGPOT_PORT= when set. Stop the test server with
 Ctrl-C before reusing that port.
 
+In a batch job, run the same check with one command. The wrapper
+starts the server on 127.0.0.1, waits up to two minutes for the
+listener, runs the client and stops the server on exit. Free port
+12345 first. A process already listening there could be serving a
+different potential.
+
+#+begin_src bash
+pixi run -e rpc python scripts/with_eon.py lj cargo run --locked --release --features rgpot --example rpc_smoke_test
+#+end_src
+
+The test checks that the energy and all six gradient components are
+finite. The norm of the sum of the two forces must be below 1e-10.
+
 ** Run the molecular calculation
 
 Use an eOn client built with serve mode and the potential specified in
