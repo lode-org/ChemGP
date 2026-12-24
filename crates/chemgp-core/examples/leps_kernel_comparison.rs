@@ -1,13 +1,12 @@
 //! Compare CartesianSE vs MolInvDistSE kernel on LEPS minimization.
 //!
-//! Tutorial T3 (Molecular Kernels): demonstrates that the invariant
-//! inverse-distance kernel converges in far fewer oracle calls than
-//! the naive Cartesian kernel on a molecular potential.
+//! Both runs start at the reactant. The trust metrics and call budgets differ.
 //!
 //! Outputs `leps_kernel_comparison.jsonl` for plotting.
 
 use chemgp_core::kernel::{CartesianSE, Kernel, MolInvDistSE};
 use chemgp_core::minimize::{gp_minimize, MinimizationConfig};
+use chemgp_core::neb_path::max_atom_force;
 use chemgp_core::potentials::{leps_energy_gradient, LEPS_REACTANT};
 use chemgp_core::trust::TrustMetric;
 
@@ -33,7 +32,7 @@ fn main() {
     let mut mol_forces: Vec<f64> = Vec::new();
     for pt in &result_mol.trajectory {
         let (_, g) = oracle(pt);
-        let max_f = g.iter().map(|v| v.abs()).fold(0.0f64, f64::max);
+        let max_f = max_atom_force(&g, g.len() / 3, 3);
         mol_forces.push(max_f);
     }
 
@@ -75,7 +74,7 @@ fn main() {
     let mut cart_forces: Vec<f64> = Vec::new();
     for pt in &result_cart.trajectory {
         let (_, g) = oracle(pt);
-        let max_f = g.iter().map(|v| v.abs()).fold(0.0f64, f64::max);
+        let max_f = max_atom_force(&g, g.len() / 3, 3);
         cart_forces.push(max_f);
     }
 
@@ -101,9 +100,6 @@ fn main() {
         result_cart.oracle_calls, result_cart.e_final, result_cart.converged
     );
 
-    eprintln!("\nThe MolInvDistSE kernel exploits rotational and translational");
-    eprintln!("invariance via inverse distance features, converging faster on");
-    eprintln!("molecular potentials where the physics is invariant under rigid");
-    eprintln!("body motion.");
+    eprintln!("Check both convergence flags before comparing the call counts.");
     eprintln!("Output: {}", outfile);
 }

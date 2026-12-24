@@ -18,12 +18,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parent))
-from _theme import CORAL, MAGENTA, SKY, TEAL, YELLOW, HAS_PARSERS, plt
+from _theme import CORAL, MAGENTA, SKY, TEAL, YELLOW, plt
 from matplotlib.patches import Patch
-
-if HAS_PARSERS:
-    from chemparseplot.parse.chemgp_jsonl import parse_gp_quality_jsonl
 
 OUTDIR = Path("scripts/figures/tutorial/output")
 
@@ -57,7 +53,7 @@ def load_data(path="mb_gp_quality.jsonl"):
 def grid_to_arrays(grid_records, meta):
     """Convert grid records to numpy arrays."""
     nx, ny = meta["nx"], meta["ny"]
-    true_e = np.zeros((ny, nx))
+    true_e = np.full((ny, nx), np.nan)
     gp_e = np.zeros((ny, nx))
     gp_var = np.zeros((ny, nx))
     X = np.zeros((ny, nx))
@@ -65,28 +61,31 @@ def grid_to_arrays(grid_records, meta):
 
     for rec in grid_records:
         ix, iy = rec["ix"], rec["iy"]
+        if not (0 <= ix < nx and 0 <= iy < ny):
+            raise ValueError("Grid index out of range")
         true_e[iy, ix] = rec["true_e"]
         gp_e[iy, ix] = rec["gp_e"]
         gp_var[iy, ix] = rec["gp_var"]
         X[iy, ix] = rec["x"]
         Y[iy, ix] = rec["y"]
 
+    if len(grid_records) != nx * ny or not np.isfinite([X, Y, true_e, gp_e, gp_var]).all():
+        raise ValueError("Expected one finite record per grid point")
     return X, Y, true_e, gp_e, gp_var
 
 
 def plot_gp_progression(meta, minima, saddles, train_points, grids):
     """2x2 panel: GP mean at N=3, 8, 15, 30 with training points."""
     n_trains = [3, 8, 15, 30]
-    fig, axes = plt.subplots(2, 2, figsize=(8, 6.5), sharex=True, sharey=True)
+    fig, axes = plt.subplots(2, 2, figsize=(8, 6.5), sharex=True, sharey=True,
+                             layout="constrained")
 
     levels = np.linspace(-200, 50, 30)
 
     for ax, n in zip(axes.flat, n_trains):
-        if n not in grids:
-            continue
         X, Y, true_e, gp_e, gp_var = grid_to_arrays(grids[n], meta)
 
-        cs = ax.contourf(X, Y, gp_e, levels=levels, cmap="RdYlGn_r",
+        cs = ax.contourf(X, Y, gp_e, levels=levels, cmap="viridis",
                          extend="both")
         ax.contour(X, Y, gp_e, levels=levels, colors="k", linewidths=0.2,
                    alpha=0.3)
@@ -105,9 +104,8 @@ def plot_gp_progression(meta, minima, saddles, train_points, grids):
         ax.set_ylabel("y")
 
     fig.colorbar(cs, ax=axes, label="GP predicted energy", shrink=0.85,
-                 pad=0.02)
+                 ticks=np.arange(-200, 51, 50), pad=0.02)
     fig.suptitle("GP Surrogate Progression on Muller-Brown", fontsize=13)
-    fig.subplots_adjust(right=0.88, hspace=0.25, wspace=0.15)
 
     OUTDIR.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUTDIR / "mb_gp_progression.pdf")
@@ -127,12 +125,10 @@ def plot_variance(meta, minima, saddles, train_points, grids):
     fig, ax = plt.subplots(1, 1, figsize=(6, 4.5))
 
     levels = np.linspace(-200, 50, 30)
-    ax.contourf(X, Y, true_e, levels=levels, cmap="RdYlGn_r", extend="both",
+    ax.contourf(X, Y, true_e, levels=levels, cmap="viridis", extend="both",
                 alpha=0.7)
     ax.contour(X, Y, true_e, levels=levels, colors="k", linewidths=0.2,
                alpha=0.3)
-
-    var_clip = np.clip(gp_var, 0, np.percentile(gp_var, 95))
 
     med_thresh = np.percentile(gp_var, 50)
     high_thresh = np.percentile(gp_var, 75)
@@ -162,7 +158,7 @@ def plot_variance(meta, minima, saddles, train_points, grids):
 
     max_idx = np.unravel_index(np.argmax(gp_var), gp_var.shape)
     ax.plot(X[max_idx], Y[max_idx], "v", color=MAGENTA, markersize=10,
-            markeredgecolor="k", markeredgewidth=0.5, zorder=6)
+            markeredgecolor="k", markeredgewidth=0.5, zorder=6, clip_on=False)
 
     legend_elements = [
         Patch(facecolor="none", edgecolor=SKY, linestyle="dashed",
@@ -178,8 +174,8 @@ def plot_variance(meta, minima, saddles, train_points, grids):
         plt.Line2D([0], [0], marker="v", color=MAGENTA, markersize=8,
                    markeredgecolor="k", label="Max variance"),
     ]
-    ax.legend(handles=legend_elements, loc="upper right", fontsize=8,
-              framealpha=0.9)
+    ax.legend(handles=legend_elements, loc="upper center", fontsize=8,
+              bbox_to_anchor=(0.5, -0.16), ncol=3, frameon=False)
 
     ax.set_xlabel("x")
     ax.set_ylabel("y")
@@ -192,7 +188,7 @@ def plot_variance(meta, minima, saddles, train_points, grids):
 
 
 def plot_gp_error(meta, minima, saddles, train_points, grids):
-    """GP prediction error (mean - true) for N=21."""
+    """Compare the posterior mean with the surface on the variance plot's grid."""
     n = 15
     if n not in grids:
         print(f"No grid data for N={n}", file=sys.stderr)

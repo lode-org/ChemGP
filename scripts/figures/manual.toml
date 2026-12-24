@@ -1,0 +1,24 @@
+[gp_quality]
+inputs = ["mb_gp_quality.jsonl"]
+outputs = ["mb_gp_progression", "mb_variance", "mb_gp_error"]
+
+[surfaces]
+inputs = ["mb_gp_quality.jsonl", "mb_minimize_comparison.jsonl", "leps_neb_comparison.jsonl"]
+outputs = ["mb_pes", "leps_contour", "mb_minimize_convergence"]
+
+[comparisons]
+inputs = ["leps_minimize_comparison.jsonl", "leps_dimer_comparison.jsonl", "leps_neb_comparison.jsonl"]
+outputs = ["leps_minimize_convergence", "leps_dimer_convergence", "leps_neb_convergence"]
+
+[rff_quality]
+inputs = ["leps_rff_quality.jsonl"]
+outputs = ["leps_rff_quality"]
+
+[trust_illustration]
+inputs = []
+outputs = ["mb_trust_illustration"]
+
+[rpc_results]
+args = ["--archive"]
+inputs = ["docs/source/data/system100_minimize.jsonl", "docs/source/data/system100_neb.jsonl"]
+outputs = ["system100_minimize_convergence", "system100_neb_convergence"]

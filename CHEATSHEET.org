@@ -1,220 +1,175 @@
-#+TITLE: chemgp-core Rust API Quick Reference
-#+OPTIONS: toc:2
+#+title: ChemGP quick reference
+#+options: toc:2 num:nil ^:nil
 
-* Setup
+* Run a relaxation and inspect the fit
 
-#+begin_src toml
-# Cargo.toml
-[dependencies]
-chemgp-core = { path = "crates/chemgp-core" }
+From the workspace root run
 
-# Optional: I/O for .extxyz/.con files
-chemgp-core = { path = "crates/chemgp-core", features = ["io"] }
+#+begin_src sh
+cargo run --release --locked -p chemgp-core --example first_minimum
 #+end_src
 
-* Defining an Oracle
+Three hydrogen atoms start at the reactant geometry of the LEPS
+surface. Check the stopping reason and the largest force on an atom.
+For this run the program requires =CONVERGED= and a force below 0.01.
+The second line compares an observed energy with a prediction at the
+same geometry. This checks the energy offset. To measure the error on
+new geometries, keep some observations out of the fit.
 
-All optimizers take an oracle function: coordinates in, energy + gradient out.
+The function =leps_energy_gradient= supplies the energy and the
+gradient in Cartesian coordinates. A force has the opposite sign.
+Wrap the inverse-distance kernel in =Kernel::MolInvDist= before
+passing it to the optimizer. The last argument to =gp_minimize= lets
+you supply a set of observations. Here =None= asks for a fresh start.
 
-#+begin_src rust
-// Closure form (most common)
-let oracle = |x: &[f64]| -> (f64, Vec<f64>) {
-    // your_potential(x) -> (energy, gradient)
-    potentials::leps_energy_gradient(x)
-};
+#+begin_src rust :tangle crates/chemgp-core/examples/first_minimum.rs
+//! A LEPS relaxation and a prediction at one of the sampled geometries.
+//! Edit the Rust block in CHEATSHEET.org and tangle it with Org.
 
-// Type alias used internally
-type OracleFn = dyn Fn(&[f64]) -> (f64, Vec<f64>);
-#+end_src
-
-* GP Minimization
-
-#+begin_src rust
-use chemgp_core::kernel::MolInvDistSE;
+use chemgp_core::error::GpResult;
+use chemgp_core::kernel::{Kernel, MolInvDistSE};
 use chemgp_core::minimize::{gp_minimize, MinimizationConfig};
+use chemgp_core::neb_path::max_atom_force;
+use chemgp_core::potentials::{leps_energy_gradient, LEPS_REACTANT};
+use chemgp_core::predict::predict_with_variance;
+use chemgp_core::train::{prepare_training_targets, train_model};
+use chemgp_core::types::{init_kernel, GPModel};
 
-let kernel = MolInvDistSE::isotropic(1.0, 1.0, vec![]);
-let cfg = MinimizationConfig {
-    conv_tol: 0.01,
-    max_iter: 100,
-    verbose: false,
-    ..Default::default()
-};
+fn main() -> GpResult<()> {
+    let kernel = Kernel::MolInvDist(MolInvDistSE::isotropic(1.0, 1.0, vec![]));
+    let config = MinimizationConfig {
+        max_iter: 100,
+        max_oracle_calls: 50,
+        conv_tol: 0.01,
+        verbose: false,
+        ..Default::default()
+    };
+    let result = gp_minimize(
+        &leps_energy_gradient,
+        &LEPS_REACTANT,
+        &kernel,
+        &config,
+        None,
+    );
+    let force = max_atom_force(&result.g_final, LEPS_REACTANT.len() / 3, 3);
+    println!(
+        "{} E={:.6} max_force={force:.6}",
+        result.stop_reason, result.e_final
+    );
+    assert!(result.converged && force < config.conv_tol);
 
-let result = gp_minimize(&oracle, &x_init, &kernel, &cfg, None);
-// result.x_final, result.e_final, result.converged,
-// result.stop_reason, result.oracle_calls
-#+end_src
-
-* NEB (Nudged Elastic Band)
-
-Three variants, ordered by oracle efficiency:
-
-#+begin_src rust
-use chemgp_core::neb::{neb_optimize, gp_neb_aie};
-use chemgp_core::neb_oie::gp_neb_oie;
-use chemgp_core::neb_path::NEBConfig;
-
-let cfg = NEBConfig {
-    images: 5,            // intermediate images
-    conv_tol: 0.05,       // max force convergence
-    climbing_image: true, // CI-NEB
-    ..Default::default()
-};
-
-// Standard NEB (oracle at every image, every step)
-let r1 = neb_optimize(&oracle, &x_start, &x_end, &cfg);
-
-// GP-NEB AIE (all images evaluated per outer iteration)
-let r2 = gp_neb_aie(&oracle, &x_start, &x_end, &kernel, &cfg);
-
-// GP-NEB OIE (one oracle call per outer iteration, LCB selection)
-let r3 = gp_neb_oie(&oracle, &x_start, &x_end, &kernel, &cfg);
-
-// result.path.images -- Vec<Vec<f64>>, the relaxed path
-// result.path.energies -- energy at each image
-// result.history.max_force -- convergence trace
-// result.oracle_calls -- total oracle evaluations
-#+end_src
-
-* Dimer / OTGPD (Saddle Point Search)
-
-#+begin_src rust
-use chemgp_core::dimer::{gp_dimer, DimerConfig};
-use chemgp_core::otgpd::{otgpd, OTGPDConfig};
-
-// GP-Dimer
-let dimer_cfg = DimerConfig {
-    t_force_true: 0.01,
-    max_outer_iter: 50,
-    ..Default::default()
-};
-let r1 = gp_dimer(&oracle, &x_init, &orient, &kernel, &dimer_cfg, None, 0.01);
-
-// OTGPD (initial rotation on true potential + adaptive GP threshold + HOD)
-let otgpd_cfg = OTGPDConfig {
-    t_dimer: 0.01,
-    initial_rotation: true,
-    ..Default::default()
-};
-let r2 = otgpd(&oracle, &x_init, &orient, &kernel, &otgpd_cfg, None);
-
-// Convergence requires BOTH small force AND negative curvature
-// result.converged, result.r, result.orient
-#+end_src
-
-* Kernel Construction
-
-#+begin_src rust
-use chemgp_core::kernel::MolInvDistSE;
-
-// Isotropic: single lengthscale for all pair distances
-let k = MolInvDistSE::isotropic(signal_var, inv_lengthscale, frozen_coords);
-
-// Data-dependent initialization (recommended)
-use chemgp_core::types::init_mol_invdist_se;
-let k = init_mol_invdist_se(&training_data, &template_kernel);
-#+end_src
-
-* Training Data
-
-#+begin_src rust
-use chemgp_core::types::TrainingData;
-
-let mut td = TrainingData::new(dim); // dim = 3 * n_atoms
-td.add_point(&coords, energy, &gradient);
-td.npoints(); // number of stored configurations
-
-// Access stored data
-let x_i = td.col(i);            // coordinates of point i
-let e_i = td.energies[i];       // energy of point i
-#+end_src
-
-* GP Model
-
-#+begin_src rust
-use chemgp_core::types::GPModel;
-use chemgp_core::train::train_model;
-use chemgp_core::predict::{predict, predict_with_variance};
-
-// Target vector: [E1-Eref, E2-Eref, ..., G1_x, G1_y, G1_z, ...]
-let e_ref = td.energies[0];
-let mut y: Vec<f64> = td.energies.iter().map(|e| e - e_ref).collect();
-y.extend_from_slice(&td.gradients);
-
-let mut gp = GPModel::new(kernel, &td, y, 1e-6, 1e-4, 1e-6);
-//                                         noise  grad_noise  jitter
-train_model(&mut gp, 300, false); // 300 SCG iterations
-
-// Predict at new point
-let preds = predict(&gp, &x_test, 1);
-// preds[0] = energy (shifted), preds[1..] = gradient
-
-// With uncertainty
-let (mu, var) = predict_with_variance(&gp, &x_test, 1);
-// var[0] = energy variance, var[1..] = gradient variances
-#+end_src
-
-* I/O (requires ~features = ["io"]~)
-
-#+begin_src rust
-use chemgp_core::io::{read_structure, read_extxyz, read_con, write_extxyz, MolConfig};
-
-// Unified reader (dispatches on extension)
-let config = read_structure("molecule.con").unwrap();
-let config = read_structure("trajectory.extxyz").unwrap();
-
-// config.positions -- flat [x1,y1,z1, x2,y2,z2, ...]
-// config.atomic_numbers -- Vec<i32>
-// config.cell -- [[f64; 3]; 3]
-// config.energy -- Option<f64>
-// config.forces -- Option<Vec<f64>>
-
-// Write trajectory
-write_extxyz("output.xyz", &configs).unwrap();
-#+end_src
-
-* Built-in Potentials
-
-For testing and benchmarking (always available, no feature gate):
-
-#+begin_src rust
-use chemgp_core::potentials::*;
-
-let (e, g) = lj_energy_gradient(&coords_9d, epsilon, sigma);
-let (e, g) = muller_brown_energy_gradient(&xy_2d);
-let (e, g) = leps_energy_gradient(&coords_9d);
-let (e, g) = leps_energy_gradient_2d(&r_ab_bc);
-
-// Reference geometries
-let start = LEPS_REACTANT;  // [f64; 9]
-let end_  = LEPS_PRODUCT;   // [f64; 9]
-let mins  = MULLER_BROWN_MINIMA;   // [[f64; 2]; 3]
-let saddles = MULLER_BROWN_SADDLES; // [[f64; 2]; 2]
-#+end_src
-
-* StopReason
-
-#+begin_src rust
-use chemgp_core::StopReason;
-
-match result.stop_reason {
-    StopReason::Converged       => { /* success */ },
-    StopReason::MaxIterations   => { /* hit iter limit */ },
-    StopReason::OracleCap       => { /* budget exhausted */ },
-    StopReason::ForceStagnation => { /* forces plateaued */ },
-    StopReason::UserCallback    => { /* on_step returned :stop */ },
+    let samples = &result.final_training_data;
+    assert!(samples.npoints() > 1);
+    let (targets, reference) = prepare_training_targets(samples);
+    let fitted = init_kernel(samples, &kernel);
+    let mut model = GPModel::new(fitted, samples, targets, 1e-6, 1e-4, 1e-6)?;
+    train_model(&mut model, 100, false);
+    let (mean, variance) = predict_with_variance(&model, samples.col(0), 1);
+    assert_eq!(mean.len(), 1 + LEPS_REACTANT.len());
+    assert_eq!(variance.len(), mean.len());
+    assert!(mean.iter().chain(&variance).all(|v| v.is_finite()));
+    println!(
+        "first energy={reference:.6} prediction={:.6}",
+        reference + mean[0]
+    );
+    Ok(())
 }
 #+end_src
 
-* Running Examples
+The [[file:crates/chemgp-core/examples/first_minimum.rs][example source]] comes from this block. In Emacs, open this file
+and type =C-c C-v t= to tangle it. From the shell run
 
-#+begin_src bash
-# All examples output JSONL for plotting
-cargo run --release -p chemgp-core --example leps_minimize
-cargo run --release -p chemgp-core --example leps_neb
-cargo run --release -p chemgp-core --example leps_dimer
-
-# Plot results
-python scripts/plot_comparisons.py
+#+begin_src sh
+pixi run -e docs emacs --batch -Q --eval '(require (quote org))' \
+    --eval '(org-babel-tangle-file "CHEATSHEET.org")'
+git diff --exit-code -- crates/chemgp-core/examples/first_minimum.rs
 #+end_src
+
+** Prepare observations
+
+Create =TrainingData::new(dim)= with the number of coordinates per
+geometry. For three atoms in three dimensions use =dim = 9=. For the
+Muller-Brown surface use two coordinates and =Kernel::Cartesian=.
+Call ~data.add_point(&x, energy, &gradient)?~ for each observation
+and check its return value. Use the same atom order in every vector.
+The coordinate slice at index =i= is =data.col(i)= and its energy is
+=data.energies[i]=.
+
+Call =prepare_training_targets= only on a nonempty data set. It
+subtracts the first energy, then appends all the gradients. The three
+trailing arguments to =GPModel::new= are the energy noise variance,
+gradient noise variance and diagonal jitter. Handle the returned
+=Result= before training.
+
+** Read a prediction
+
+For one geometry, element zero of the mean vector gives the energy
+relative to the reference. Add the reference once. The remaining
+entries give the gradient. The second vector has the same layout and
+contains variances. Use =predict= when you need only the mean.
+See [[file:docs/orgmode/tutorials/gp_basics.org][Gaussian process regression]] and [[file:docs/orgmode/reference/kernel_design.org][kernel design]].
+
+* Choose a calculation
+
+| Question | Example to run | Check |
+|----------+----------------+-------|
+| How does a direct minimizer compare? | =leps_minimize= | Final force and energy for each search |
+| Does the coordinate representation matter? | =leps_kernel_comparison= | Compare the maximum forces at the same tolerance |
+| Where does the path cross the barrier? | =leps_neb= | Maximum force and convergence flag for each band |
+| Is this stationary point a saddle? | =leps_dimer= | Residual force and curvature along the dimer |
+| Where is the GP uncertain? | =mb_gp_quality= | Energy error against the analytic grid |
+
+Use the example name after =cargo run --release --locked --example=.
+Run each in its own output directory or save its JSON Lines files
+before a new run overwrites them. The [[file:scripts/figures/README.org][figure guide]] lists the inputs
+for each plot.
+
+** Bands
+
+The [[file:crates/chemgp-core/examples/leps_neb.rs][band example]] uses the same endpoints in three methods.
+=NEBConfig.images= counts only the interior images. Both endpoint
+geometries appear in =result.path.images=.
+
+- =neb::neb_optimize= evaluates the reference potential on the band.
+- =neb::gp_neb_aie= evaluates all interior images in an outer step.
+- =neb_oie::gp_neb_oie= selects one image for evaluation in an outer
+  step. Initialization also needs evaluations.
+
+Read =result.history.max_force=, =result.stop_reason= and
+=result.converged= together. The highest image in an unconverged band
+is a candidate for refinement. See [[file:docs/orgmode/tutorials/neb_method.org][the path tutorial]].
+
+** Dimers
+
+The [[file:crates/chemgp-core/examples/leps_dimer.rs][dimer example]] gives the initial orientation and separation.
+=gp_dimer= takes the separation as its last argument. Read
+=result.state.r= and =result.state.orient=. The =otgpd= result exposes
+=result.r= and =result.orient= directly. Inspect the curvature before
+accepting either result. See [[file:docs/orgmode/tutorials/dimer_method.org][the dimer tutorial]].
+
+** Stopping conditions
+
+| =StopReason= | What to inspect |
+|--------------+-----------------|
+| =Converged= | Recheck the force at the returned geometry |
+| =MaxIterations= | Last steps and remaining force |
+| =OracleCap= | Evaluation budget and progress per call |
+| =ForceStagnation= | Repeated forces and nearly identical geometries |
+| =UserCallback= | The stopping condition supplied by the caller |
+
+For minimization, the solver evaluates the returned point once more
+outside =oracle_calls=. If the cost depends on every call, count
+invocations in the function supplying the energy and gradient.
+
+* Read structures
+
+Enable the =io= feature for =chemgp_core::io=. Use =read_structure=
+for the first frame of a =.con=, =.convel=, =.xyz= or =.extxyz= file.
+Check the returned =Result= and the lengths of =positions= and
+=atomic_numbers=. The positions are flat triples. The cell is a
+three by three matrix. A frame can omit =energy= or =forces=.
+=write_extxyz= takes a file path and a slice of =MolConfig= values.
+Check its result before reading back the trajectory.
+
+See [[file:docs/orgmode/installation.org][installation and features]], the [[file:docs/orgmode/tutorials/production_minimize.org][RPC connection check]] and the
+[[https://chemgp.rgoswami.me/rustdoc/chemgp_core/index.html][Rust reference]].

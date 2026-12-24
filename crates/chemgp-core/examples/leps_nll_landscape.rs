@@ -5,8 +5,8 @@
 //! that SCG navigates during hyperparameter training.
 //!
 //! Uses MolInvDistSE kernel with isotropic length scales (single theta).
-//! Generates training data from 15 oracle calls along the LEPS reaction
-//! coordinate (reactant to product), then sweeps a 2D grid of
+//! Samples ten points along the reaction coordinate and five displaced
+//! geometries near its midpoint, then sweeps a two-dimensional grid of
 //! hyperparameter values. SCG-trained optimum is marked for reference.
 //!
 //! Outputs `leps_nll_landscape.jsonl` for contour plotting.
@@ -14,7 +14,7 @@
 use chemgp_core::kernel::{Kernel, MolInvDistSE};
 use chemgp_core::nll::{nll_and_grad, NllData, NllNoise, NllPrior};
 use chemgp_core::potentials::{leps_energy_gradient, LEPS_PRODUCT, LEPS_REACTANT};
-use chemgp_core::train::train_model;
+use chemgp_core::train::{train_model, training_prior};
 use chemgp_core::types::{init_kernel, GPModel, TrainingData};
 
 use std::io::Write;
@@ -23,7 +23,7 @@ fn main() {
     let oracle = |x: &[f64]| -> (f64, Vec<f64>) { leps_energy_gradient(x) };
     let dim = 9; // 3 atoms x 3D
 
-    // Collect training data: 15 points along reaction coordinate + off-path
+    // Collect ten points along the reaction coordinate and five perturbations.
     let mut td = TrainingData::new(dim);
     let x0 = LEPS_REACTANT.to_vec();
     let x1 = LEPS_PRODUCT.to_vec();
@@ -61,8 +61,9 @@ fn main() {
     // Train GP with SCG to find MAP optimum
     let kernel = Kernel::MolInvDist(MolInvDistSE::isotropic(1.0, 1.0, vec![]));
     let kernel = init_kernel(&td, &kernel);
+    let (w_prior, prior_var) = training_prior(&kernel);
     let (y, _y_mean, _y_std) = td.normalize();
-    let mut gp = GPModel::new(kernel.clone(), &td, y.clone(), 0.001, 0.001, 1e-8)
+    let mut gp = GPModel::new(kernel.clone(), &td, y, 0.001, 0.001, 1e-8)
         .expect("Failed to create GP model");
     train_model(&mut gp, 200, false);
 
@@ -78,17 +79,27 @@ fn main() {
         opt_ls2, opt_lt
     );
 
-    // Flatten training data for NLL evaluation
-    let x_data: Vec<f64> = (0..n).flat_map(|i| td.col(i).to_vec()).collect();
-
-    // Template kernel (isotropic, 1 length scale parameter)
-    let template = Kernel::MolInvDist(MolInvDistSE::isotropic(1.0, 1.0, vec![]));
-    let n_params = 1 + template.n_ls_params(); // sigma2 + theta
-
-    let noise_e = 0.001;
-    let noise_g = 0.001;
-    let jitter = 1e-8;
-    let const_sigma2 = 0.0;
+    // Evaluate the same posterior as the fit, with the starting kernel as template.
+    let data = NllData {
+        x_data: &gp.x_data,
+        dim: gp.dim,
+        n: gp.n_train,
+        y: &gp.y,
+        template: &kernel,
+    };
+    let noise = NllNoise {
+        noise_e: gp.noise_var,
+        noise_g: gp.grad_noise_var,
+        jitter: gp.jitter,
+        const_sigma2: gp.const_sigma2,
+    };
+    let prior = NllPrior {
+        w_prior: &w_prior,
+        prior_var: &prior_var,
+        prior_dof: gp.prior_dof,
+        prior_s2: gp.prior_s2,
+        prior_mu: gp.prior_mu,
+    };
 
     // Grid sweep centered on SCG optimum (+/- 3 in each direction)
     let n_grid = 50;
@@ -104,10 +115,6 @@ fn main() {
         .map(|i| lt_lo + (lt_hi - lt_lo) * i as f64 / (n_grid - 1) as f64)
         .collect();
 
-    // Prior centered at init_kernel defaults
-    let w_prior = vec![0.0; n_params];
-    let prior_var = vec![2.0; n_params];
-
     let outfile = "leps_nll_landscape.jsonl";
     let mut f = std::fs::File::create(outfile).expect("Failed to create output file");
 
@@ -116,36 +123,7 @@ fn main() {
 
     for &ls2 in &log_sigma2_range {
         for &lt in &log_theta_range {
-            // For isotropic MolInvDistSE, all theta params share the same value
-            let mut w = vec![ls2];
-            for _ in 0..template.n_ls_params() {
-                w.push(lt);
-            }
-
-            let (nll, grad) = nll_and_grad(
-                &w,
-                &NllData {
-                    x_data: &x_data,
-                    dim,
-                    n,
-                    y: &y,
-                    template: &template,
-                },
-                &NllNoise {
-                    noise_e,
-                    noise_g,
-                    jitter,
-                    const_sigma2,
-                },
-                &NllPrior {
-                    w_prior: &w_prior,
-                    prior_var: &prior_var,
-                    prior_dof: 0.0,
-                    prior_s2: 1.0,
-                    prior_mu: 0.0,
-                },
-            );
-
+            let (nll, grad) = nll_and_grad(&[ls2, lt], &data, &noise, &prior);
             if nll.is_finite() {
                 let grad_norm: f64 = grad.iter().map(|v| v * v).sum::<f64>().sqrt();
                 writeln!(
@@ -161,11 +139,14 @@ fn main() {
         }
     }
 
-    // Write SCG optimum as a separate record for the plotter
+    // Write the fitted point separately, since it need not lie on a grid node.
+    let (score, grad) = nll_and_grad(&[opt_ls2, opt_lt], &data, &noise, &prior);
+    let grad_norm = grad.iter().map(|v| v * v).sum::<f64>().sqrt();
+    assert!(score.is_finite() && grad_norm.is_finite());
     writeln!(
         f,
-        r#"{{"type":"scg_optimum","log_sigma2":{},"log_theta":{}}}"#,
-        opt_ls2, opt_lt
+        r#"{{"type":"scg_optimum","log_sigma2":{},"log_theta":{},"fit_nll":{},"fit_grad_norm":{}}}"#,
+        opt_ls2, opt_lt, score, grad_norm
     )
     .expect("Failed to write optimum");
 

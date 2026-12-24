@@ -4,104 +4,114 @@
 
 * Production Minimization
 
-This tutorial demonstrates GP-guided minimization on a real potential
-energy surface via an RPC oracle (PET-MAD universal ML potential).
+How many energy and force evaluations does it take to relax the nine
+atoms in System 100? Compare GP minimization and direct L-BFGS at a
+maximum force of 0.01 eV/Angstrom per atom. Both methods start from
+the same C2H4N2O coordinates in =petmad_minimize.rs=.
 
-** From analytical to real PES
-
-The preceding tutorials used analytical surfaces (Muller-Brown, LEPS) where
-the oracle is a function call. For real chemistry, the oracle is a
-computational engine: DFT, coupled cluster, or an ML potential.
-
-ChemGP connects to external codes through two oracle interfaces:
-
-- =RgpotOracle= :: links directly to a potential via the rgpot C API (in-process,
-  lowest latency)
-- =RpcOracle= :: connects to an eOn serve instance via Cap'n Proto RPC (network,
-  any backend that eOn supports)
-
-Both implement the same interface: input Cartesian coordinates, output
-(energy, gradient).
-
-** PET-MAD via RPC
-
-PET-MAD is a universal ML potential trained on the Alexandria dataset. It
-provides DFT-quality energies and forces at a fraction of the cost, making
-it useful as a production oracle for GP optimization.
-
-The RPC environment requires eOn (>=2.11.1) and ASE. Install and verify:
-
-#+begin_src bash
-pixi install -e rpc          # install eOn, ASE, Rust toolchain
-pixi run -e rpc serve-petmad # start PET-MAD server on localhost:12345
-#+end_src
-
-The server runs in the foreground. Open a second terminal for the examples.
-Verify connectivity with the smoke test:
-
-#+begin_src bash
-cargo run --release --features rgpot --example rpc_smoke_test
-#+end_src
-
-The PET-MAD model weights are downloaded on first use (~500 MB) and cached
-by metatensor. Subsequent launches are near-instant.
-
-To change the host or port, set =RGPOT_HOST= and =RGPOT_PORT= environment
-variables before running examples.
-
-** Running GP minimization
-
-#+begin_src bash
-cargo run --release --features rgpot --example petmad_minimize
-#+end_src
-
-This loads a system100 geometry (pre-minimized endpoints from the nebviz
-reference pipeline), then runs GP-guided minimization with =MolInvDistSE=
-kernel and =const_sigma2 = 1.0=.
-
-Key configuration for molecular systems:
-
-#+begin_src rust
-let mut cfg = MinimizationConfig::default();
-cfg.conv_tol = 0.01;           // eV/A force convergence
-cfg.trust_metric = TrustMetric::Emd;  // EMD for molecules
-cfg.atom_types = atomic_numbers.clone();
-cfg.fps_history = 20;
-cfg.const_sigma2 = 1.0;        // constant kernel for molecules
-#+end_src
+** Read a recorded run
 
 #+begin_export rst
-.. figure:: /_static/figures/petmad_minimize_convergence.png
-   :width: 80%
-   :align: center
-
-   Convergence on system100 (C\ :sub:`2`\ H\ :sub:`4`\ NO, 9 atoms).
-   GP minimization converges in 14 oracle calls vs 32 for classical L-BFGS
-   at a 0.01 eV/A per-atom force threshold.
+:download:`Download the minimization trace (JSON Lines) </data/system100_minimize.jsonl>`
 #+end_export
 
-** Differences from 2D examples
+The last record gives the tolerance and the evaluation count for each
+method. In the iteration records, =max_fatom= is the largest norm of an
+individual atom's force. Read the last row of each method to check that
+it crossed the threshold. The energy alone cannot tell you that.
 
-| Aspect | 2D surfaces | Real molecules |
-|--------+-------------+----------------|
-| Kernel | CartesianSE | MolInvDistSE |
-| Trust | Euclidean | EMD |
-| const_sigma2 | 0.0 | 1.0 |
-| Convergence | gradient L2 | per-atom max force |
-| Oracle cost | microseconds | milliseconds-seconds |
+| Method        | Calls | Final energy (eV) | Max force (eV/Angstrom) |
+|---------------+-------+-------------------+-------------------------|
+| GP minimize   |    14 |        -56.585903 |                 0.00509 |
+| Direct L-BFGS |    45 |        -56.585899 |                 0.00465 |
 
-The trust metric matters: EMD (Earth Mover's Distance) measures structural
-similarity using interatomic distance distributions, while Euclidean
-distance can be misleading for molecules (a rigid rotation changes
-Euclidean distance but not the structure).
+#+begin_export rst
+.. figure:: /figures/system100_minimize_convergence.png
+   :width: 85%
+   :align: center
+   :alt: Both curves end below 0.01 eV per Angstrom, at calls 14 and 45.
 
-** When to use GP minimization
+   System 100, archived run. Each marker is one recorded evaluation.
+   The dashed line is the force threshold in the file.
+#+end_export
 
-GP-guided minimization is most valuable when:
+To redraw the figure from the repository root, use the archived data.
+This path needs Python and Matplotlib. It makes no RPC calls.
 
-- The oracle is expensive (DFT: minutes per call, ML potentials: seconds)
-- The system is near a minimum (small corrections needed)
-- Gradients are available (mandatory for the GP energy+gradient model)
+#+begin_src bash
+pixi run -e rpc python scripts/plot_rpc_results.py --archive --only minimize
+#+end_src
 
-For cheap oracles (empirical force fields < 1ms per call), direct L-BFGS
-is faster because GP training overhead exceeds the oracle savings.
+Look for =system100_minimize_convergence.pdf= in
+=scripts/figures/tutorial/output/=. Compare elapsed times separately
+when deciding whether the calls saved justify the cost of fitting the GP.
+
+** Check the connection
+
+For a new run, use two terminals at the repository root. First test a
+Lennard-Jones calculation on two argon atoms. Start the server in the
+first terminal and leave it running.
+
+#+begin_src bash
+pixi run -e rpc serve-lj
+#+end_src
+
+In the second terminal, run the client.
+
+#+begin_src bash
+pixi run -e rpc rpc-smoke
+#+end_src
+
+Look for =RPC smoke test PASSED=. If the connection fails, check that
+the server is listening on localhost, port 12345. The clients read
+=RGPOT_HOST= and =RGPOT_PORT= when set. Stop the test server with
+Ctrl-C before reusing that port.
+
+In a batch job, run the same check with one command. The wrapper
+starts the server on 127.0.0.1, waits up to two minutes for the
+listener, runs the client and stops the server on exit. Free port
+12345 first. A process already listening there could be serving a
+different potential.
+
+#+begin_src bash
+pixi run -e rpc python scripts/with_eon.py lj cargo run --locked --release --features rgpot --example rpc_smoke_test
+#+end_src
+
+The test checks that the energy and all six gradient components are
+finite. The norm of the sum of the two forces must be below 1e-10.
+
+** Run the molecular calculation
+
+Use an eOn client built with serve mode and the potential specified in
+=config/eon_serve_petmad.ini=. Supply the exported weights at the
+relative path in =model_path= before starting the server. The
+[[https://github.com/lode-org/ChemGP/blob/main/.github/workflows/Documentation.yml][documentation workflow]] includes the export command. The server reads
+this file at startup. Check the working directory and file permissions
+if loading fails.
+
+#+begin_src bash
+pixi run -e rpc serve-petmad
+#+end_src
+
+Once the server is listening, run both methods in the second terminal.
+Save any previous output first. The example rewrites its trace.
+
+#+begin_src bash
+pixi run -e rpc cargo run --release --features rgpot --example petmad_minimize
+tail -n 1 petmad_minimize_comparison.jsonl
+pixi run -e rpc python scripts/plot_rpc_results.py --only minimize
+#+end_src
+
+Check =gp_converged=, =direct_max_fatom= and the last force of each
+method. The GP has a budget of 30 calls. A run that exhausts that
+budget with a large residual needs inspection. Record the potential,
+its weights, and the input revision alongside the trace when comparing
+your run with the archive.
+
+The GP uses inverse interatomic distances and a constant covariance
+term of 1.0. Its trust region compares distance distributions with
+Earth mover's distance. A rigid rotation can change every Cartesian
+coordinate while leaving those distances unchanged.
+
+Keep the molecular server running for the [[file:production_neb.org][band calculation]] or the
+[[file:production_saddle.org][dimer search]]. Stop it with Ctrl-C when you finish.

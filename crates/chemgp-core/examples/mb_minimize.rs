@@ -1,7 +1,7 @@
 //! GP minimize vs direct minimize on Muller-Brown surface.
 //!
 //! Demonstrates CartesianSE kernel on a 2D analytical potential.
-//! GP should converge in fewer oracle calls than direct gradient descent.
+//! Check the stopping condition before comparing the reported call counts.
 
 use chemgp_core::benchmarking::{
     linear_prior, linear_prior_candidates, nearest_linear_prior, output_path, seed_training_data,
@@ -17,7 +17,7 @@ fn main() {
     let oracle = |x: &[f64]| -> (f64, Vec<f64>) { muller_brown_energy_gradient(x) };
 
     // Start displaced from the second minimum [0.623, 0.028].
-    // GP should converge to a local minimum efficiently.
+    // Both methods start at the same point.
     let x_init = vec![0.4, 0.2];
 
     // GP minimize with CartesianSE kernel

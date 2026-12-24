@@ -4,14 +4,35 @@
 
 * API Reference
 
-** Rust API
+The [[file:../rustdoc/chemgp_core/index.html][crate reference]] contains the public modules and signatures for
+the default feature set. Each item has a source link. Use the same
+revision when comparing it with a local calculation.
 
-Generate and view the Rust documentation:
+** Pick an entry point
+
+- For a local minimum, read [[file:../rustdoc/chemgp_core/minimize/fn.gp_minimize.html][gp_minimize]] and [[file:../rustdoc/chemgp_core/minimize/struct.MinimizationConfig.html][MinimizationConfig]].
+  The [[file:../tutorials/minimization.org][minimization tutorial]] shows how to check the stopping condition.
+- For a saddle search, compare [[file:../rustdoc/chemgp_core/dimer/fn.gp_dimer.html][gp_dimer]] with [[file:../rustdoc/chemgp_core/otgpd/fn.otgpd.html][otgpd]]. Both use an
+  initial direction. See [[file:../tutorials/production_saddle.org][Preparing a displacement]].
+- For a band, start with [[file:../rustdoc/chemgp_core/neb_path/struct.NEBConfig.html][NEBConfig]]. Compare [[file:../rustdoc/chemgp_core/neb/fn.gp_neb_aie.html][gp_neb_aie]] and
+  [[file:../rustdoc/chemgp_core/neb_oie/fn.gp_neb_oie.html][gp_neb_oie]] on the [[file:../tutorials/production_neb.org][same endpoints]].
+
+** Build a local reference
+
+From the root of the workspace, run
 
 #+begin_src bash
-cargo doc --open -p chemgp-core
+cargo doc --locked --no-deps -p chemgp-core
 #+end_src
 
-The Rust API is the canonical reference. All public types, functions, and
-modules are documented with doc comments in the source.
+Open =target/doc/chemgp_core/index.html= in a browser. If you set
+=CARGO_TARGET_DIR=, look under its =doc= directory instead. Add the
+[[file:../installation.org][optional features]] you use to include their modules. For instance,
+with the RPC dependencies installed, run
 
+#+begin_src bash
+cargo doc --locked --no-deps -p chemgp-core --features rgpot
+#+end_src
+
+The additional =oracle= module documents the RPC client. The default
+reference requires no external potential.

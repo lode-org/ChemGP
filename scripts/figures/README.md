@@ -1,215 +1,66 @@
-# Overview
+# Reproduce the manual plots
 
-This directory contains the complete reproduction pipeline for all figures in the tutorial review "Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches" (ACS Physical Chemistry Au).
+Run the commands below from the ChemGP workspace root. The manual uses six analytic examples and two archived molecular traces. It requires no potential server. Use a stable Rust toolchain, uv, Poppler's `pdftoppm` and ImageMagick 7 (`magick`). The renderer declares its Python dependencies.
 
-All figures are generated from the `chemgp-core` Rust crate examples. The pipeline has four stages:
-
-1.  **Rust examples** produce JSONL output (convergence traces, GP quality data)
-2.  **jsonl<sub>toh5</sub>.py** converts JSONL to structured HDF5
-3.  **rgpycrumbs** reads HDF5 and renders publication-quality PDF plots
-4.  **pdftoppm** converts PDFs to PNG for documentation
-
-# Quick start
-
-## Standalone figures (no server needed)
-
-These figures use built-in analytic potentials (Muller-Brown, LEPS, Lennard-Jones):
+## Generate the example traces
 
 ``` bash
+cargo run --release --locked --example mb_gp_quality
+cargo run --release --locked --example mb_minimize
+cargo run --release --locked --example leps_minimize
+cargo run --release --locked --example leps_dimer
+cargo run --release --locked --example leps_neb
+cargo run --release --locked --example leps_rff_quality
+```
+
+Keep the default file names. In particular, unset `CHEMGP_BENCH_OUTPUT` and `CHEMGP_BENCH_VARIANT` before running the examples. The commands write JSON Lines files to the workspace root. Each new run can replace an existing trace.
+
+## Render and check the results
+
+``` bash
+uv run --no-project --python 3.12 python scripts/figures/check_archive.py
+uv run --script scripts/figures/render.py
+```
+
+The first command checks the two traces and the server configuration against the published data. The second reads [manual.toml](manual.toml) and runs each plotter. It writes PDFs under `scripts/figures/tutorial/output/` and 13 PNGs under `docs/source/figures/`. The manual uses the PNGs. Once the PDFs exist, `pixi run -e docs cpfigs` repeats only the conversion.
+
+- Check that the LEPS plot marks the reactant at (0.742, 3.0). The plot reads the grid and both endpoints from the band trace.
+- Compare the maximum force with the tolerance stored in that run. On the LEPS example only the classical band reaches the threshold.
+- The training panels show 3, 8, 15 and 30 observations with the same energy scale. Compare the contours with the analytic grid in `mb_gp_quality.jsonl`.
+- The two molecular plots use `docs/source/data/`. A calculation in the workspace root leaves these archived inputs unchanged.
+
+If a file is missing, look up the input in `manual.toml` and repeat the corresponding example. A missing grid point is an error. A missing stationary point in a band that did not converge can be expected.
+
+# Inspect the published data
+
+The [Materials Cloud archive](https://doi.org/10.24435/materialscloud:6e-xs) supplies the plots and raw data associated with the [article](https://doi.org/10.1021/acsphyschemau.6c00038). Use the [archive guide](../../docs/readme_materialscloudarchive.org) for the checksums, layout and figure numbers. Keep the extracted files separate from any new runs.
+
+The archive and the manual use some of the same PDF names. The manual plots show the current solver outputs. For example, the minimization compares a direct L-BFGS search with a GP search using the same per-atom force test. To inspect a published value use the PDF and trace in the archive.
+
+# Run the article workflow
+
+The [figure inventory](tutorial/README.org) maps examples to the HDF5 inputs and PDFs in the Snakemake workflow. Use this workflow in a separate clean workspace to avoid mixing its outputs with the manual plots. The `dev` Pixi environment includes Snakemake, the converters and the plotting package. The first command below lists the planned analytic work. The second runs it.
+
+``` bash
+pixi run -e dev snakemake -n -s scripts/figures/Snakefile standalone_pngs
 pixi run -e dev figures
 ```
 
-This runs all standalone Rust examples, converts to HDF5, and generates 12 PDFs + PNGs.
-
-## RPC figures (molecular systems with PET-MAD)
-
-These figures require an eOn serve instance providing a PET-MAD universal potential.
-
-### Setup eOn serve
+The molecular runs need an eOn server with the potential specified in `config/eon_serve_petmad.ini`. Use the exported file from the verified archive at the path in `model_path`. Start the server from the root of the workspace in one terminal.
 
 ``` bash
-# Terminal 1: start the potential server
-cd /path/to/eon_orchestrator  # or any eOn install with metatomic support
-eonclient --serve "metatomic:12345" --config config/eon_serve_petmad.ini
+pixi run -e rpc serve-petmad
 ```
 
-The INI config at `config/eon_serve_petmad.ini` specifies the model path. The PET-MAD-XS v1.5.0 model can be obtained via `mtt export` from HuggingFace:
+Once it listens on port 12345, use another terminal in the workspace to run the molecular examples. Keep the same server running until the last call returns.
 
 ``` bash
-pip install metatrain
-mtt export lab-cosmo/pet-mad models/pet-mad-xs-v1.5.0.ckpt
+pixi run -e rpc rpc-examples
+pixi run -e rpc rpc-figures
 ```
 
-### Generate RPC figures
+These tasks use the new molecular traces. The manual renderer reads the archived pair explicitly. Use the [molecular tutorial](https://chemgp.rgoswami.me/tutorials/production_minimize.html) to check the input structure and the force criterion. Stop the server with Ctrl-C. Record the program versions, inputs and configuration with your results.
 
-``` bash
-# Terminal 2: run RPC examples against the server
-pixi run -e dev figures-rpc
-```
+# Maintain the figures
 
-This produces 6 additional PDFs (petmad<sub>minimize</sub>, rpc<sub>dimerconvergence</sub>, system100<sub>convergence</sub>, system100<sub>nebprofile</sub>, system100<sub>neblandscape</sub>, petmad<sub>rffquality</sub>).
-
-## All figures
-
-``` bash
-pixi run -e dev figures-all  # requires eOn serve running
-```
-
-# Pipeline details
-
-## Snakemake workflow
-
-The `Snakefile` orchestrates the full pipeline. Key targets:
-
-| Target                                                             | Description                                   |
-|--------------------------------------------------------------------|-----------------------------------------------|
-| `standalone_pngs`                                                  | All standalone figures (12 PDFs + PNGs)       |
-| `rpc_pdfs`                                                         | RPC/molecular figures (6 PDFs)                |
-| `default`                                                          | Everything + PNG conversion                   |
-| `archive`                                                          | Create `chemgp_tutorial_data.tar.xz` tarball  |
-| `get_petmad_model=| Download and export PET-MAD-XS v1.5.0        | 
- | =serve_petmad`                                                    | Start eOn serve (blocking, separate terminal) |
-
-## Full archive generation
-
-``` bash
-# Terminal 1: download model and start serve
-pixi run -e dev snakemake get_petmad_model -s scripts/figures/Snakefile
-pixi run -e dev snakemake serve_petmad -s scripts/figures/Snakefile
-
-# Terminal 2: generate everything and create archive
-pixi run -e dev snakemake archive -s scripts/figures/Snakefile -j12 --resources rpc_slot=1
-```
-
-The archive target produces `scripts/figures/tutorial/chemgp_tutorial_data.tar.xz`.
-
-## Rehydrating from the archive
-
-The archive is a full snapshot. Extract it at the repo root to restore the exact state at submission time:
-
-``` bash
-cd /path/to/ChemGP
-tar -xJf scripts/figures/tutorial/chemgp_tutorial_data.tar.xz
-```
-
-This restores:
-
-- `scripts/figures/tutorial/output/` (JSONL, HDF5, PDF, .con, .dat)
-- `docs/source/_static/figures/` (PNG figures for documentation)
-- `models/` (PET-MAD-XS v1.5.0 .pt file)
-- Root-level JSONL files (expected by `jsonl_to_h5.py`)
-- Root-level .con/.dat files (system100 NEB path data)
-
-After rehydration, no recomputation is needed. The figures can be regenerated from the JSONL data without re-running the Rust examples or the RPC server.
-
-## Configuration
-
-- `tutorial/figures.toml`: plot configuration (axes, labels, colors, thresholds)
-- `tutorial/landscape.toml`: 2D landscape plot configuration
-- `config/eon_serve_petmad.ini`: eOn serve INI for PET-MAD potential (relative model path)
-
-## Output structure
-
-``` example
-tutorial/output/
-  *.jsonl          # Raw Rust example output
-  *.h5             # Converted HDF5 (structured)
-  *.pdf            # Publication-quality plots
-  *.con, *.dat     # NEB path data (system100)
-```
-
-## Deterministic reproduction
-
-All examples use fixed random seeds (`StdRng::seed_from_u64`) for deterministic output. The JSONL files contain the exact data used to generate manuscript figures.
-
-# Figure inventory
-
-| Figure | PDF filename                             | Source example              | Surface    |
-|--------|------------------------------------------|-----------------------------|------------|
-| 3      | mb<sub>gpprogression</sub>.pdf           | mb<sub>gpquality</sub>      | MB 2D      |
-| 4      | mb<sub>variance</sub>.pdf                | mb<sub>gpquality</sub>      | MB 2D      |
-| 7      | mb<sub>hyperparams</sub>.pdf             | mb<sub>hyperparams</sub>    | MB 2D      |
-| 9      | rpc<sub>dimerconvergence</sub>.pdf       | rpc<sub>dimer</sub>         | C3H5 (RPC) |
-| 11     | mb<sub>trustregion</sub>.pdf             | mb<sub>trust</sub>          | MB 2D      |
-| 12     | mb<sub>neb</sub>.pdf                     | mb<sub>neb</sub>            | MB 2D      |
-| 13     | leps<sub>neb</sub>.pdf                   | leps<sub>neb</sub>          | LEPS 9D    |
-| 14     | leps<sub>aieoie</sub>.pdf                | leps<sub>neb</sub>          | LEPS 9D    |
-| 15     | leps<sub>minimizeconvergence</sub>.pdf   | leps<sub>minimize</sub>     | LEPS 9D    |
-| 18     | leps<sub>fps</sub>.pdf                   | leps<sub>fps</sub>          | LEPS 9D    |
-| 19     | leps<sub>rffquality</sub>.pdf            | leps<sub>rffquality</sub>   | LEPS 9D    |
-| 20     | petmad<sub>minimizeconvergence</sub>.pdf | petmad<sub>minimize</sub>   | PET-MAD    |
-| 21     | system100<sub>convergence</sub>.pdf      | system100<sub>neb</sub>     | PET-MAD    |
-| 22     | system100<sub>nebprofile</sub>.pdf       | system100<sub>neb</sub>     | PET-MAD    |
-| 23     | system100<sub>neblandscape</sub>.pdf     | system100<sub>neb</sub>     | PET-MAD    |
-| S3     | leps<sub>nlllandscape</sub>.pdf          | leps<sub>nlllandscape</sub> | LEPS 9D    |
-
-TikZ figures (1, 2, 5, 6, 8, 10, 16, 17, S1, S2, TOC) are in `src/figures/tikz/` of the manuscript repository and compiled via `pixi run tikz-figs`.
-
-# Data formats (FAIR)
-
-| Format     | Extension | Description                                                                                        | Reader              |
-|------------|-----------|----------------------------------------------------------------------------------------------------|---------------------|
-| JSON Lines | `.jsonl`  | One JSON object per line. Records contain method, step, energy (eV), force (eV/A), oracle calls    | Any JSON parser     |
-| HDF5       | `.h5`     | Structured groups (`/table`, `/grids/{name}`, `/paths/{name}`, `/points/{name}`) with NumPy arrays | h5py, HDFView       |
-| eOn CON    | `.con`    | Atomic configurations (cell, species, positions). Human readable                                   | ASE, readcon, eOn   |
-| TSV        | `.dat`    | Tab-separated NEB path data (reaction coordinate, energy, forces)                                  | Any text reader     |
-| PDF        | `.pdf`    | Vector figures from rgpycrumbs                                                                     | Any PDF viewer      |
-| PNG        | `.png`    | Raster figures (300 DPI) for documentation                                                         | Any image viewer    |
-| PyTorch    | `.pt`     | PET-MAD-XS v1.5.0 exported model                                                                   | PyTorch, metatensor |
-
-# Computational provenance
-
-| Surface                 | System                   | Atoms | DOF | Potential                  |
-|-------------------------|--------------------------|-------|-----|----------------------------|
-| Muller-Brown            | 2D analytical            | N/A   | 2   | Built-in (`potentials.rs`) |
-| LEPS                    | H + H2 collinear         | 3     | 9   | Built-in (`potentials.rs`) |
-| PET-MAD minimize        | Molecular                | 9     | 27  | PET-MAD-XS v1.5.0          |
-| PET-MAD dimer (C3H5)    | Allyl radical            | 8     | 24  | PET-MAD-XS v1.5.0          |
-| PET-MAD NEB (System100) | C2H4 + N2O cycloaddition | 9     | 27  | PET-MAD-XS v1.5.0          |
-
-## Model
-
-- PET-MAD-XS v1.5.0 from [lab-cosmo/pet-mad](https://huggingface.co/lab-cosmo/pet-mad)
-- Exported via `mtt export` (metatrain)
-- SHA256: `5ea4404e44f281087fa5f294040546b10bf3b9c8110b166fdf4755fc39aa4a59`
-- Served via eOn `--serve metatomic:12345` for RPC examples
-
-## Software versions
-
-- chemgp-core 0.1.0 (Rust, deterministic seeds via `StdRng::seed_from_u64`)
-- eOn \>= 2.12.0 (serve mode with metatomic potential)
-- rgpycrumbs (Python, editable install)
-- chemparseplot (Python, editable install)
-
-# License
-
-- Data and figures: CC-BY-4.0
-- Code (chemgp-core): MIT
-- PET-MAD model: see [lab-cosmo/pet-mad](https://huggingface.co/lab-cosmo/pet-mad) license
-
-# Citation
-
-``` bibtex
-@article{goswami2026bayesian,
-  author  = {Goswami, Rohit},
-  title   = {Bayesian Optimization with Gaussian Processes to Accelerate
-             Stationary Point Searches},
-  journal = {ACS Physical Chemistry Au},
-  year    = {2026},
-}
-```
-
-## Materials Cloud Archive
-
-> TODO: replace with actual DOI after submission
-
-``` bibtex
-@misc{goswami2026chemgp_data,
-  author    = {Goswami, Rohit},
-  title     = {Data for: Bayesian Optimization with Gaussian Processes to
-               Accelerate Stationary Point Searches},
-  year      = {2026},
-  publisher = {Materials Cloud Archive},
-  doi       = {10.24435/materialscloud:XXXX},
-}
-```
+Edit the Org guides and the TOML plot definitions. Run `scripts/export-readmes.sh` to refresh the Markdown copies used by the repository and data packaging. Keep the license and attribution with any redistributed data. The [code license](../../LICENSE) covers the software. The [data record](https://archive.materialscloud.org/records/vks5n-d9824) gives the terms for the published files.
