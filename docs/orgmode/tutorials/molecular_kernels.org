@@ -77,6 +77,20 @@ by =kernel=, then inspect the energy as a function of =oracle_calls=.
 The file's =max_fatom= field gives the largest three-component force
 norm on a single atom, as in the [[file:minimization.org][minimization example]].
 
+For example, both runs reported convergence in a run with the
+default settings. The last row of each trace gave
+
+| Kernel          | Reported calls |   Energy | Maximum force |
+|-----------------+----------------+----------+---------------|
+| =MolInvDistSE=  |              9 | -4.514934 |      0.009885 |
+| =CartesianSE=   |             23 | -4.516108 |      0.007584 |
+
+The trace numbers the stored geometries from one in =oracle_calls=.
+For these runs the last index agrees with the search count printed
+to the terminal. The solver evaluates the returned geometry again.
+The example also reevaluates the stored geometries to write the force
+column. Include those evaluations when measuring the total cost.
+
 Both runs use a force tolerance of 0.01. The inverse-distance run
 allows 50 calls and uses the EMD trust metric. The Cartesian run
 allows 80 and uses Euclidean distance. The example compares these

@@ -51,11 +51,26 @@ print("grid minimum minus fit", best["nll"] - fit["fit_nll"])
 print("gradient norm at fit", fit["fit_grad_norm"])
 #+end_src
 
+For example, one run gave the following values, rounded to six
+places. The fitted signal variance and length scale are in the
+original parameterization.
+
+#+begin_example
+finite grid points 1750
+signal variance 0.583639
+length scale 0.330237
+grid minimum minus fit 0.585098
+gradient norm at fit 0.132303
+#+end_example
+
 A positive difference means that the fit achieved a lower objective
 than any sampled grid point. A negative one identifies a sampled
 point worth investigating. The fit need not coincide with a node.
 The gradient here is with respect to the two log parameters. The
-force on an atom is a derivative with respect to its position.
+force on an atom is the negative derivative of its energy with
+respect to its position. The nonzero gradient at the fit also shows
+why a lower value than the grid minimum alone cannot establish
+stationarity.
 
 ** Reconstruct the objective
 
