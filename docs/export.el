@@ -32,3 +32,4 @@
 
 ;; Run the publish
 (org-publish "sphinx-rst" t)
+(copy-file "orgmode/references.bib" "source/references.bib" t)

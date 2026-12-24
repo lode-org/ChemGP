@@ -80,7 +80,9 @@ jobs:
         run: cargo doc --locked --no-deps -p chemgp-core --target-dir target/rust-api
 
       - name: Build documentation
-        run: pixi run -e docs docbld
+        run: |
+          pixi run -e docs docbld
+          git diff --exit-code -- docs/source/references.bib
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
