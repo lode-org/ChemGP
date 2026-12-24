@@ -45,7 +45,9 @@ def rasterize(stem, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--convert-only", action="store_true", help="reuse existing PDFs")
+    parser.add_argument(
+        "--convert-only", action="store_true", help="reuse existing PDFs"
+    )
     args = parser.parse_args()
     with Path(__file__).with_name("manual.toml").open("rb") as stream:
         plots = tomllib.load(stream)
@@ -57,7 +59,9 @@ def main():
             if not args.convert_only:
                 for source in spec["inputs"]:
                     if not (ROOT / source).is_file():
-                        raise FileNotFoundError(f"Missing {source}. See scripts/figures/README.org")
+                        raise FileNotFoundError(
+                            f"Missing {source}. See scripts/figures/README.org"
+                        )
                 subprocess.run(
                     [sys.executable, f"scripts/plot_{name}.py", *spec.get("args", [])],
                     cwd=ROOT,
