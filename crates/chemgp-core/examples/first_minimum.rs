@@ -19,7 +19,13 @@ fn main() -> GpResult<()> {
         verbose: false,
         ..Default::default()
     };
-    let result = gp_minimize(&leps_energy_gradient, &LEPS_REACTANT, &kernel, &config, None);
+    let result = gp_minimize(
+        &leps_energy_gradient,
+        &LEPS_REACTANT,
+        &kernel,
+        &config,
+        None,
+    );
     let force = max_atom_force(&result.g_final, LEPS_REACTANT.len() / 3, 3);
     println!(
         "{} E={:.6} max_force={force:.6}",
