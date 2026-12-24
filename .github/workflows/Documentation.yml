@@ -74,12 +74,8 @@ jobs:
         if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.build_figures == 'true' }}
         run: kill %1 || true
 
-      - name: Restore published figure assets
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.build_figures == 'true') }}
-        run: |
-          mkdir -p docs/source
-          git fetch --depth=1 origin gh-pages
-          git archive origin/gh-pages _static/figures | tar -x -C docs/source
+      - name: Build the Rust reference
+        run: cargo doc --locked --no-deps -p chemgp-core --target-dir target/rust-api
 
       - name: Build documentation
         run: pixi run -e docs docbld

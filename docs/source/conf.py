@@ -23,7 +23,7 @@ intersphinx_mapping = {
 
 # -- Options for HTML output -------------------------------------------------
 html_theme = "shibuya"
-html_static_path = ["_static"]
+html_static_path = []
 
 html_context = {
     "source_type": "github",

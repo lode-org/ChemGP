@@ -30,10 +30,16 @@ cmd = "bash -c 'command -v pdftoppm >/dev/null 2>&1 && ls scripts/figures/tutori
 
 [feature.docs.tasks.sphinxbld]
 depends-on = ["mkrst"]
-cmd = "sphinx-build -d docs/doctrees docs/source/ docs/build"
+cmd = "sphinx-build -E -W --keep-going -d docs/doctrees docs/source/ docs/build"
 
 [feature.docs.tasks.docbld]
-depends-on = ["mkrst", "sphinxbld"]
+depends-on = ["sphinxbld"]
+description = "Assemble the manual with the crate reference from target/rust-api"
+cmd = """
+test -s target/rust-api/doc/chemgp_core/index.html && \
+mkdir -p docs/build/rustdoc && \
+cp -R target/rust-api/doc/. docs/build/rustdoc/
+"""
 
 [feature.docs.tasks.docdel]
 cwd = "docs"
