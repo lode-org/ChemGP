@@ -60,7 +60,7 @@ def main():
                 for source in spec["inputs"]:
                     if not (ROOT / source).is_file():
                         raise FileNotFoundError(
-                            f"Missing {source}. See scripts/figures/README.org"
+                            f"Missing {source}. See scripts/figures/README.md"
                         )
                 subprocess.run(
                     [sys.executable, f"scripts/plot_{name}.py", *spec.get("args", [])],

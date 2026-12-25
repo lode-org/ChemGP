@@ -1,16 +1,23 @@
 # Read the published data
 
-The [Materials Cloud record](https://doi.org/10.24435/materialscloud:6e-xs) for Rohit Goswami's [tutorial review](https://doi.org/10.1021/acsphyschemau.6c00038) contains the example traces, plots and molecular inputs. To inspect a published number, use the archive dated 17 April 2026. To repeat a calculation with the current library, use the [figure instructions](../scripts/figures/README.org). Solver behavior and the figures generated from a new run can differ from the archive.
+The [Materials Cloud record](https://doi.org/10.24435/materialscloud:6e-xs) for Rohit Goswami's [tutorial review](https://doi.org/10.1021/acsphyschemau.6c00038) contains the example traces, plots and molecular inputs.
+To inspect a published number, use the archive dated 17 April 2026.
+To repeat a calculation with the current library, use the [figure instructions](../scripts/figures/README.md).
+Solver behavior and the figures generated from a new run can differ from the archive.
 
 ## Verify the inputs
 
-Download `chemgp_tutorial_data.tar.xz` from the record. With Python 3.11 or newer, run the following command at the root of the ChemGP checkout, passing the path to the file.
+Download `chemgp_tutorial_data.tar.xz` from the record.
+With Python 3.11 or newer, run the following command at the root of the ChemGP checkout, passing the path to the file.
 
-``` bash
+```bash
 python scripts/figures/check_archive.py chemgp_tutorial_data.tar.xz
 ```
 
-The check reads the compressed file without extracting it. It verifies the archive digest, counts 110 regular files and checks the five inputs listed in [archive.toml](archive.toml). The tar listing also has ten directories. Without a file argument the command checks the copies in the checkout alone.
+The check reads the compressed file without extracting it.
+It verifies the archive digest, counts 110 regular files and checks the five inputs listed in [archive.toml](archive.toml).
+The tar listing also has ten directories.
+Without a file argument the command checks the copies in the checkout alone.
 
 Two files in the manual reproduce the original molecular data.
 
@@ -19,20 +26,27 @@ Two files in the manual reproduce the original molecular data.
 | `petmad_minimize_comparison.jsonl` | `system100_minimize.jsonl`     |
 | `system100_neb_comparison.jsonl`   | `system100_neb.jsonl`          |
 
-The [relaxation](https://chemgp.rgoswami.me/tutorials/production_minimize.html) and [band](https://chemgp.rgoswami.me/tutorials/production_neb.html) chapters explain the stopping conditions. The archive also contains `config/eon_serve_petmad.ini`, an exported weights file and its checkpoint. The two weight files have different digests.
+The [relaxation](https://chemgp.rgoswami.me/tutorials/production_minimize.html) and [band](https://chemgp.rgoswami.me/tutorials/production_neb.html) chapters explain the stopping conditions.
+The archive also contains `config/eon_serve_petmad.ini`, an exported weights file and its checkpoint.
+The two weight files have different digests.
 
 ## Locate a plot
 
-To inspect the published plots, extract the verified tarball into an empty directory beside the download. From the directory containing the tarball run
+To inspect the published plots, extract the verified tarball into an empty directory beside the download.
+From the directory containing the tarball run
 
-``` bash
+```bash
 mkdir chemgp-data
 tar -xJf chemgp_tutorial_data.tar.xz -C chemgp-data
 cd chemgp-data/scripts/figures/tutorial/output
 ls *.pdf
 ```
 
-There are 18 PDFs and 18 HDF5 files in this directory. It also holds copies of the 17 JSON Lines files in the archive root. The original PNG files are in `docs/source/_static/figures/` relative to that root. The coordinate files use the eOn CON format. The accompanying DAT files record the path through the images.
+There are 18 PDFs and 18 HDF5 files in this directory.
+It also holds copies of the 17 JSON Lines files in the archive root.
+The original PNG files are in `docs/source/_static/figures/` relative to that root.
+The coordinate files use the eOn CON format.
+The accompanying DAT files record the path through the images.
 
 ## Figure inventory
 
@@ -55,8 +69,12 @@ There are 18 PDFs and 18 HDF5 files in this directory. It also holds copies of t
 | 23     | `system100_neb_landscape.pdf`     | PET-MAD    |
 | S3     | `leps_nll_landscape.pdf`          | LEPS 9D    |
 
-The additional PDFs are `mb_gp_progression_scattered.pdf` and `petmad_rff_quality.pdf`. For the derivations, see [proofs](../scripts/proofs/) and [symbolic checks](../scripts/sympy/) in the source repository.
+The additional PDFs are `mb_gp_progression_scattered.pdf` and `petmad_rff_quality.pdf`.
+For the derivations, see [proofs](../scripts/proofs/) and [symbolic checks](../scripts/sympy/) in the source repository.
 
 ## Citation and license
 
-Cite both the [article](https://doi.org/10.1021/acsphyschemau.6c00038) and the [dataset](https://doi.org/10.24435/materialscloud:6e-xs) when reporting results from the archive. The [citation file](../CITATION.cff) records their titles and identifiers. The dataset is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). ChemGP source code uses the [MIT license](../LICENSE).
+Cite both the [article](https://doi.org/10.1021/acsphyschemau.6c00038) and the [dataset](https://doi.org/10.24435/materialscloud:6e-xs) when reporting results from the archive.
+The [citation file](../CITATION.cff) records their titles and identifiers.
+The dataset is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+ChemGP source code uses the [MIT license](../LICENSE).

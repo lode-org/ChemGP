@@ -1,14 +1,19 @@
 # Article figure inventory
 
-For a first calculation see [Quickstart](../../../docs/orgmode/quickstart.org). The [rendering guide](../README.org) describes the manual plots and the archived figures. This page lists the files produced by the article workflow under `scripts/figures/tutorial/`.
+For a first calculation see [Quickstart](../../../docs/orgmode/quickstart.org).
+The [rendering guide](../README.md) describes the manual plots and the archived figures.
+This page lists the files produced by the article workflow under `scripts/figures/tutorial/`.
 
 ## Trace a figure back to its input
 
-For example, the profile in `system100_neb_profile.pdf` uses `system100_neb.h5`. Look up the conversion in [the HDF5 converter](../../jsonl_to_h5.py) and compare the energy at each image with the reported band in `system100_neb_comparison.jsonl`. Check the units and the reference energy before comparing methods.
+For example, the profile in `system100_neb_profile.pdf` uses `system100_neb.h5`.
+Look up the conversion in [the HDF5 converter](../../jsonl_to_h5.py) and compare the energy at each image with the reported band in `system100_neb_comparison.jsonl`.
+Check the units and the reference energy before comparing methods.
 
 - [The standalone configuration](figures_standalone.toml) selects the plots from analytic surfaces.
 - [figures.toml](figures.toml) adds the molecular calculations.
-- [landscape.toml](landscape.toml) selects the band coordinates and energy data for the landscape plot. The [Snakefile](../Snakefile) lists the saddle and comparison paths that it also needs.
+- [landscape.toml](landscape.toml) selects the band coordinates and energy data for the landscape plot.
+  The [Snakefile](../Snakefile) lists the saddle and comparison paths that it also needs.
 
 ## HDF5 file structure
 
@@ -89,9 +94,15 @@ Grid datasets store `x_range`, `y_range`, `x_length`, `y_length` as HDF5 attribu
 
 ## Add an article plot
 
-1.  Add an example under `crates/chemgp-core/examples/` and choose a distinct output file. Record the units and the stopping condition.
-2.  Add the conversion to `scripts/jsonl_to_h5.py`. Check the stored arrays against the input trace, including the order of images.
-3.  Register the input and output in the matching TOML files. Add the example and file names to the Snakefile rules.
-4.  Inspect the plan with Snakemake's `-n` option. Check the rendered plot and the underlying values together. Update the inventory above.
+1. Add an example under `crates/chemgp-core/examples/` and choose a distinct output file.
+   Record the units and the stopping condition.
+2. Add the conversion to `scripts/jsonl_to_h5.py`.
+   Check the stored arrays against the input trace, including the order of images.
+3. Register the input and output in the matching TOML files.
+   Add the example and file names to the Snakefile rules.
+4. Inspect the plan with Snakemake's `-n` option.
+   Check the rendered plot and the underlying values together.
+   Update the inventory above.
 
-The figure list for the online manual lives in [manual.toml](../manual.toml). A change to the article inventory alone leaves that list unchanged.
+The figure list for the online manual lives in [manual.toml](../manual.toml).
+A change to the article inventory alone leaves that list unchanged.
