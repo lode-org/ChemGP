@@ -11,60 +11,10 @@ version     = "0.1.0"
 [dependencies]
 python = ">=3.10"
 
-[feature.docs.dependencies]
-nodejs = ">=22,<26"
-emacs  = ">=30.2,<31"
-
-[feature.docs.pypi-dependencies]
-shibuya            = ">=2025.12.13, <2026"
-sphinx             = ">=8.0, <10"
-sphinx-sitemap     = ">=2.9.0, <3"
-sphinxcontrib-bibtex = ">=2.6, <3"
-
-[feature.docs.tasks.mkrst]
-cwd = "docs"
-cmd = "emacs --batch --load export.el"
-
-[feature.docs.tasks.cpfigs]
-cmd = "python scripts/figures/render.py --convert-only"
-description = "Convert the manual PDFs with pdftoppm and ImageMagick 7"
-
-[feature.docs.tasks.sphinxbld]
-depends-on = ["mkrst"]
-cmd = "sphinx-build -E -W --keep-going -d docs/doctrees docs/source/ docs/build"
-
-[feature.docs.tasks.docbld]
-depends-on = ["sphinxbld"]
-description = "Assemble the manual with the crate reference from target/rust-api"
-cmd = """
-test -s target/rust-api/doc/chemgp_core/index.html && \
-mkdir -p docs/build/rustdoc && \
-cp -R target/rust-api/doc/. docs/build/rustdoc/
-"""
-
-[feature.docs.tasks.docdel]
-cwd = "docs"
-cmd = """
-rm -rf build
-rm -rf doctrees
-rm -rf source/*.rst
-"""
-
-[feature.docs.tasks.minify]
-cmd = """
-npx html-minifier-terser \
-  --input-dir docs/build \
-  --output-dir docs/build \
-  --file-ext html \
-  --collapse-whitespace \
-  --remove-comments \
-  --minify-js true \
-  --minify-css true
-"""
-
 [feature.dev.dependencies]
 rust    = ">=1.75"
 poppler = ">=24"
+imagemagick = ">=7"
 snakemake = ">=9.16.3,<10"
 
 [feature.dev.activation]
@@ -121,6 +71,10 @@ cmd = "snakemake -j4 rpc_pdfs -s scripts/figures/Snakefile --resources rpc_slot=
 cmd = "snakemake -j12 -s scripts/figures/Snakefile --resources rpc_slot=1"
 description = "Build all figures. Requires: pixi run -e rpc serve-petmad (in another terminal)"
 
+[feature.dev.tasks.cpfigs]
+cmd = "python scripts/figures/render.py --convert-only"
+description = "Convert the PDFs of the manual to pictures"
+
 [feature.dev.tasks.bench-smoke]
 cwd = "benchmarks"
 cmd = "pixi run bench-smoke"
@@ -171,7 +125,20 @@ depends-on = ["rpc-examples"]
 [feature.rpc.tasks.rpc-smoke]
 cmd = "cargo run --release --features rgpot --example rpc_smoke_test"
 
+[feature.docs.dependencies]
+emacs = ">=30"
+python = ">=3.12"
+rust = ">=1.85"
+
+[feature.docs.pypi-dependencies]
+meerkat-stats = { git = "https://github.com/TurtleTech-ehf/meerkat", tag = "v0.10.0", extras = ["site"] }
+sphinxcontrib-bibtex = "*"
+
+[feature.docs.tasks]
+rustdoc = { cmd = "cargo doc --locked --no-deps -p chemgp-core --target-dir target/rust-api", env = { RUSTDOCFLAGS = "-D warnings" } }
+docbld = { cmd = "sphinx-build -W --keep-going docs/source docs/build", depends-on = ["rustdoc"] }
+
 [environments]
-docs = ["docs"]
+docs = { features = ["docs"], no-default-feature = true }
 dev  = ["dev"]
 rpc  = ["rpc"]

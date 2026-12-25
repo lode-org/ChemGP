@@ -1,7 +1,0 @@
-# {{ project }}
-
-{% for page in pages -%}
-- [{{ page.title }}]({{ page.url }})
-{% endfor -%}
-- [Rust API]({{ base }}rustdoc/chemgp_core/index.html)
-- [Full text]({{ base }}llms-full.txt)

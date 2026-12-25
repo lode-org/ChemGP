@@ -1,6 +1,0 @@
-{% for page in pages -%}
-# [{{ page.title }}]({{ page.url }})
-
-{{ page.text }}
-
-{% endfor %}

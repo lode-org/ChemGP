@@ -1,14 +1,6 @@
 #+TITLE: ChemGP
 #+AUTHOR: [[https://rgoswami.me][Rohit Goswami]]
-#+OPTIONS: toc:nil todo:nil num:nil author:nil title:nil
-
-#+begin_export rst
-==========
-``ChemGP``
-==========
-
-:Author: `Rohit Goswami <https://rgoswami.me>`_
-#+end_export
+#+OPTIONS: toc:nil todo:nil num:nil author:nil
 
 ChemGP fits a Gaussian process (GP) to energies and gradients. The
 optimizer can take several steps on this model between calls to the
@@ -61,7 +53,7 @@ Rohit Goswami, [[https://doi.org/10.1021/acsphyschemau.6c00038][A Tutorial Revie
 6 (4), 633-664 (2026).
 
 The [[https://doi.org/10.24435/materialscloud:6e-xs][Materials Cloud dataset]] contains the traces and plots used for
-the article. The [[https://github.com/lode-org/ChemGP/blob/main/docs/readme_materialscloudarchive.org][archive guide]] lists the file names and explains how to
+the article. The [[https://github.com/lode-org/ChemGP/blob/main/docs/readme_materialscloudarchive.md][archive guide]] lists the file names and explains how to
 inspect them separately from a current calculation. Cite the dataset
 when you reuse those results.
 

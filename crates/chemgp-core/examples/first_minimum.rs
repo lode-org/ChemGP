@@ -1,5 +1,4 @@
 //! A LEPS relaxation and a prediction at one of the sampled geometries.
-//! Edit the Rust block in CHEATSHEET.org and tangle it with Org.
 
 use chemgp_core::error::GpResult;
 use chemgp_core::kernel::{Kernel, MolInvDistSE};

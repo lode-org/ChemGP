@@ -38,19 +38,12 @@ scripts/figures/tutorial/output/
 
 # Sphinx build output
 docs/build/
-docs/doctrees/
-docs/Manifest.toml
 
-# Generated RST (from org-to-RST export pipeline)
-docs/source/*.rst
-docs/source/**/*.rst
-
-# Copied figures for Sphinx build
+# Pictures of the article workflow
 docs/source/_static/figures/
 
 # Logs
 *.log
 
-# Claude Code config (local only)
-CLAUDE.md
-.claude/
+# Records of Snakemake
+.snakemake/

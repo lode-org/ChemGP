@@ -85,8 +85,8 @@ finite. The norm of the sum of the two forces must be below 1e-10.
 Use an eOn client built with serve mode and the potential specified in
 =config/eon_serve_petmad.ini=. Supply the exported weights at the
 relative path in =model_path= before starting the server. The
-[[https://github.com/lode-org/ChemGP/blob/main/.github/workflows/Documentation.yml][documentation workflow]] includes the export command. The server reads
-this file at startup. Check the working directory and file permissions
+rule =get_petmad_model= of the [[https://github.com/lode-org/ChemGP/blob/main/scripts/figures/Snakefile][Snakefile]] holds the export command.
+The server reads this file at startup. Check the working directory and file permissions
 if loading fails.
 
 #+begin_src bash
