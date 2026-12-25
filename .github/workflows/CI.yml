@@ -26,6 +26,9 @@ jobs:
           cargo test -p chemgp-core
           cargo test --locked -p chemgp-core --example leps_minimize
 
+      - name: Check the published inputs
+        run: python3 scripts/figures/check_archive.py
+
       - name: Clippy
         run: cargo clippy -p chemgp-core -- -D warnings
 
