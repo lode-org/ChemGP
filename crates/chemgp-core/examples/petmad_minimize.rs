@@ -14,6 +14,7 @@
 use std::cell::RefCell;
 use std::io::Write;
 
+use chemgp_core::benchmarking::minimization_evaluations;
 use chemgp_core::benchmarking::{
     linear_prior, linear_prior_candidates, load_prior_library, nearest_linear_prior,
     nearest_prior_library_label, output_path, prior_library_from_training_data, save_prior_library,
@@ -145,6 +146,7 @@ pub fn main() {
 
     let variant = BenchmarkVariant::from_env();
     let mut gp_training_data = None;
+    let mut seeding = 0;
     let mut prior_label = "reference".to_string();
     if variant.uses_prior() {
         let (td_seed, observations) = seed_training_data(
@@ -154,6 +156,7 @@ pub fn main() {
             gp_cfg.perturb_scale,
             gp_cfg.seed,
         );
+        seeding = observations.len();
         let best_obs = observations
             .iter()
             .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
@@ -460,11 +463,7 @@ pub fn main() {
             writeln!(
                 f,
                 r#"{{"method":"{}","step":{},"energy":{},"max_fatom":{},"oracle_calls":{}}}"#,
-                gp_label,
-                i,
-                e,
-                max_f,
-                i + 1
+                gp_label, i, e, max_f, gp_result.trajectory_calls[i]
             )
             .expect("Operation failed");
         }
@@ -483,10 +482,11 @@ pub fn main() {
 
     writeln!(
         f,
-        r#"{{"summary":true,"gp_method":"{}","prior_label":"{}","gp_calls":{},"gp_energy":{},"gp_converged":{},"direct_calls":{},"direct_energy":{},"direct_max_fatom":{},"conv_tol":{}}}"#,
+        r#"{{"summary":true,"gp_method":"{}","prior_label":"{}","gp_calls":{},"gp_evaluations":{},"gp_energy":{},"gp_converged":{},"direct_calls":{},"direct_energy":{},"direct_max_fatom":{},"conv_tol":{}}}"#,
         gp_label,
         prior_label,
-        gp_result_opt.as_ref().map(|r| r.oracle_calls).unwrap_or(0),
+        gp_result_opt.as_ref().map(|r| r.calls.budget_used()).unwrap_or(0),
+        gp_result_opt.as_ref().map(|r| minimization_evaluations(r, seeding, gp_max_fatom.len())).unwrap_or(serde_json::Value::Null),
         gp_result_opt.as_ref().map(|r| r.e_final).unwrap_or(f64::NAN),
         gp_result_opt.as_ref().map(|r| r.converged).unwrap_or(false),
         direct_calls,

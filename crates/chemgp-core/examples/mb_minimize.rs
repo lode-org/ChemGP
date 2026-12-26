@@ -3,6 +3,7 @@
 //! Demonstrates CartesianSE kernel on a 2D analytical potential.
 //! Check the stopping condition before comparing the reported call counts.
 
+use chemgp_core::benchmarking::minimization_evaluations;
 use chemgp_core::benchmarking::{
     linear_prior, linear_prior_candidates, nearest_linear_prior, output_path, seed_training_data,
     BenchmarkVariant,
@@ -36,6 +37,7 @@ fn main() {
 
     let variant = BenchmarkVariant::from_env();
     let mut gp_training_data = None;
+    let mut seeding = 0;
     if variant.uses_prior() {
         let (td_seed, observations) = seed_training_data(
             &oracle,
@@ -44,6 +46,7 @@ fn main() {
             gp_cfg.perturb_scale,
             gp_cfg.seed,
         );
+        seeding = observations.len();
         let best_obs = observations
             .iter()
             .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
@@ -133,10 +136,7 @@ fn main() {
         writeln!(
             f,
             r#"{{"method":"{}","step":{},"energy":{},"oracle_calls":{}}}"#,
-            gp_label,
-            i,
-            e,
-            i + 1
+            gp_label, i, e, gp_result.trajectory_calls[i]
         )
         .expect("Operation failed");
     }
@@ -155,9 +155,11 @@ fn main() {
     // Summary
     writeln!(
         f,
-        r#"{{"summary":true,"gp_method":"{}","gp_calls":{},"gp_energy":{},"gp_converged":{},"direct_calls":{},"direct_energy":{},"conv_tol":{}}}"#,
+        r#"{{"summary":true,"gp_method":"{}","gp_calls":{},"gp_evaluations":{},"gp_energy":{},"gp_converged":{},"direct_calls":{},"direct_energy":{},"conv_tol":{}}}"#,
         gp_label,
-        gp_result.oracle_calls, gp_result.e_final, gp_result.converged,
+        gp_result.calls.budget_used(),
+        minimization_evaluations(&gp_result, seeding, 0),
+        gp_result.e_final, gp_result.converged,
         direct_calls, direct_energies.last().unwrap_or(&f64::NAN), gp_cfg.conv_tol
     )
     .expect("Operation failed");
@@ -179,7 +181,7 @@ fn main() {
         .expect("Operation failed");
 
     eprintln!(
-        "GP minimize: {} oracle calls, final E = {:.4}, converged = {}, nearest_min = {} (d={:.4})",
+        "GP minimize: {} solver calls, final E = {:.4}, converged = {}, nearest_min = {} (d={:.4})",
         gp_result.oracle_calls, gp_result.e_final, gp_result.converged, min_idx, dist_to_min
     );
     eprintln!(
