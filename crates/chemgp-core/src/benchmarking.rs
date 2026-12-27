@@ -49,6 +49,26 @@ impl BenchmarkVariant {
     }
 }
 
+/// Break down calls made by a benchmark, including work outside the optimizer.
+///
+/// `seeding` counts calls to produce supplied observations in this run. Reading
+/// cached observations uses no calls. `plotting` counts extra force evaluations.
+pub fn minimization_evaluations(
+    result: &crate::minimize::MinimizationResult,
+    seeding: usize,
+    plotting: usize,
+) -> serde_json::Value {
+    serde_json::json!({
+        "supplied": result.calls.supplied,
+        "seeding": seeding,
+        "initial": result.calls.initial,
+        "search": result.calls.search,
+        "validation": result.calls.validation,
+        "plotting": plotting,
+        "total": seeding + result.oracle_calls + plotting,
+    })
+}
+
 pub fn output_path(default_name: &str) -> String {
     std::env::var("CHEMGP_BENCH_OUTPUT").unwrap_or_else(|_| default_name.to_string())
 }

@@ -49,7 +49,7 @@ three initial perturbations and a perturbation scale of 0.15.
 #+end_export
 
 In the run shown here, the direct gradient descent reached the tolerance
-in 34 evaluations. The GP reached its limit of 50 reported calls. It
+in 34 evaluations. The GP reached its search limit of 50 calls. It
 returned an energy of -106.8686 and =gp_converged= was false.
 
 #+begin_export rst
@@ -63,9 +63,39 @@ returned an energy of -106.8686 and =gp_converged= was false.
 
 Read =gp_energy= from the summary for the energy at the returned point.
 The last sampled energy is the value at the last recorded trial.
-The solver evaluates the returned point separately. That call is outside
-its reported search counter. If the cost of every evaluation matters,
-count calls at the potential interface.
+The solver evaluates the returned point separately. That last check
+raises the total to 51.
+
+** Count evaluations
+
+The last record separates the budget (=gp_calls=) from calls to the
+potential in this run (=gp_evaluations.total=). An existing observation
+uses one budget slot. Loading it from disk costs no evaluation.
+
+| Field in =gp_evaluations= | What it counts                                         |
+|---------------------------+--------------------------------------------------------|
+| =supplied=                | Observations passed to the solver                      |
+| =seeding=                 | Calls the example made to produce those observations   |
+| =initial=                 | Starting point and perturbations tried by the solver   |
+| =search=                  | Calls at proposed steps, including rejected trials     |
+| =validation=              | Checks of the returned geometry                        |
+| =plotting=                | Extra calls to reconstruct forces for the plot         |
+
+To check a trace, read the summary as in the [[file:../quickstart.org][quickstart]].
+
+#+begin_src python
+cost = summary["gp_evaluations"]
+budget = cost["supplied"] + cost["initial"] + cost["search"]
+solver = cost["initial"] + cost["search"] + cost["validation"]
+assert summary["gp_calls"] == budget
+assert cost["total"] == cost["seeding"] + solver + cost["plotting"]
+#+end_src
+
+In Rust, =result.calls.budget_used()= gives the first count and
+=result.oracle_calls= gives the solver count. The vector
+=result.trajectory_calls= records the budget used at each stored
+geometry. A gap between entries can mean the solver rejected a trial.
+Older traces without =gp_evaluations= record only the budget.
 
 ** Relax three atoms
 
@@ -92,10 +122,10 @@ The two methods start at the same coordinates. Both stop when the
 largest Euclidean force on any one atom falls below 0.01. The
 =leps_minimize_comparison.jsonl= trace names this value =max_fatom=.
 
-| Method       | Reported calls | Final energy | Last maximum force |
-|--------------+----------------+--------------+--------------------|
-| GP           |              9 |    -4.514934 |           0.009885 |
-| Direct L-BFGS |            12 |    -4.517837 |           0.007872 |
+| Method        | Search calls | Total evaluations | Final energy | Last maximum force |
+|---------------+--------------+-------------------+--------------+--------------------|
+| GP            |            9 |                19 |    -4.514934 |           0.009885 |
+| Direct L-BFGS |           12 |                12 |    -4.517837 |           0.007872 |
 
 #+begin_export rst
 .. figure:: /figures/leps_minimize_convergence.png
@@ -106,11 +136,12 @@ largest Euclidean force on any one atom falls below 0.01. The
    meet the force threshold.
 #+end_export
 
-The example reevaluates stored GP coordinates to plot the forces.
-These diagnostics add work outside the reported search. The counts
-also omit fitting time. For a performance comparison check that the
-relaxed geometries agree within your required tolerance, record every
-potential evaluation and measure elapsed time.
+Five initial calls and four proposed steps bring the GP search to nine.
+The solver checks the returned geometry once. The example then evaluates
+all nine stored geometries again to plot the forces. The direct run
+stores each force when it computes the gradient. To compare runtimes,
+include fitting time and check that the relaxed geometries agree within
+the tolerance your calculation needs.
 
 ** Diagnose a stop
 

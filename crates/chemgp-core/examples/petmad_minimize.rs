@@ -11,9 +11,11 @@
 //
 // Outputs `petmad_minimize_comparison.jsonl` for plotting.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::io::Write;
+use std::rc::Rc;
 
+use chemgp_core::benchmarking::minimization_evaluations;
 use chemgp_core::benchmarking::{
     linear_prior, linear_prior_candidates, load_prior_library, nearest_linear_prior,
     nearest_prior_library_label, output_path, prior_library_from_training_data, save_prior_library,
@@ -115,7 +117,10 @@ pub fn main() {
         .expect("Failed to create local metatomic oracle");
 
     let oracle_cell = RefCell::new(oracle_impl);
+    let oracle_calls = Rc::new(Cell::new(0usize));
+    let counter = Rc::clone(&oracle_calls);
     let oracle = move |x: &[f64]| -> (f64, Vec<f64>) {
+        counter.set(counter.get() + 1);
         oracle_cell
             .borrow_mut()
             .evaluate(x)
@@ -126,6 +131,7 @@ pub fn main() {
 
     // Verify oracle works
     let (e0, g0) = oracle(&x_init);
+    let probe_calls = oracle_calls.get();
     let g_norm = g0.iter().map(|v| v * v).sum::<f64>().sqrt();
     eprintln!("  Initial E = {:.6} eV, |G| = {:.6}", e0, g_norm);
 
@@ -145,8 +151,9 @@ pub fn main() {
 
     let variant = BenchmarkVariant::from_env();
     let mut gp_training_data = None;
+    let mut seeding = 0;
     let mut prior_label = "reference".to_string();
-    if variant.uses_prior() {
+    if run_gp && variant.uses_prior() {
         let (td_seed, observations) = seed_training_data(
             &oracle,
             &x_init,
@@ -154,6 +161,7 @@ pub fn main() {
             gp_cfg.perturb_scale,
             gp_cfg.seed,
         );
+        seeding = observations.len();
         let best_obs = observations
             .iter()
             .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
@@ -460,11 +468,7 @@ pub fn main() {
             writeln!(
                 f,
                 r#"{{"method":"{}","step":{},"energy":{},"max_fatom":{},"oracle_calls":{}}}"#,
-                gp_label,
-                i,
-                e,
-                max_f,
-                i + 1
+                gp_label, i, e, max_f, gp_result.trajectory_calls[i]
             )
             .expect("Operation failed");
         }
@@ -481,20 +485,32 @@ pub fn main() {
         }
     }
 
-    writeln!(
-        f,
-        r#"{{"summary":true,"gp_method":"{}","prior_label":"{}","gp_calls":{},"gp_energy":{},"gp_converged":{},"direct_calls":{},"direct_energy":{},"direct_max_fatom":{},"conv_tol":{}}}"#,
-        gp_label,
-        prior_label,
-        gp_result_opt.as_ref().map(|r| r.oracle_calls).unwrap_or(0),
-        gp_result_opt.as_ref().map(|r| r.e_final).unwrap_or(f64::NAN),
-        gp_result_opt.as_ref().map(|r| r.converged).unwrap_or(false),
-        direct_calls,
-        direct_data.last().map(|d| d.1).unwrap_or(f64::NAN),
-        direct_data.last().map(|d| d.2).unwrap_or(f64::NAN),
-        gp_cfg.conv_tol
-    )
-    .expect("Operation failed");
+    let gp = gp_result_opt.as_ref();
+    let evaluations = oracle_calls.get();
+    assert_eq!(
+        evaluations,
+        probe_calls
+            + seeding
+            + gp.map_or(0, |r| r.oracle_calls)
+            + gp_max_fatom.len()
+            + direct_calls
+    );
+    let summary = serde_json::json!({
+        "summary": true,
+        "gp_method": gp_label,
+        "prior_label": prior_label,
+        "gp_calls": gp.map_or(0, |r| r.calls.budget_used()),
+        "gp_evaluations": gp.map(|r| minimization_evaluations(r, seeding, gp_max_fatom.len())),
+        "gp_energy": gp.map(|r| r.e_final),
+        "gp_converged": gp.is_some_and(|r| r.converged),
+        "direct_calls": direct_calls,
+        "direct_energy": direct_data.last().map(|d| d.1),
+        "direct_max_fatom": direct_data.last().map(|d| d.2),
+        "probe_calls": probe_calls,
+        "total_evaluations": evaluations,
+        "conv_tol": gp_cfg.conv_tol,
+    });
+    writeln!(f, "{summary}").expect("Failed to write minimization summary");
 
     eprintln!("Output: {}", outfile);
 }

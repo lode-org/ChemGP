@@ -14,7 +14,7 @@ cargo run --release --locked --example mb_minimize
 tail -n 1 mb_minimize_comparison.jsonl
 ```
 
-Both methods start at `(0.4, 0.2)` on the Muller-Brown surface. The last line reports `gp_converged`, the two energies and the number of potential evaluations each method used. A run can spend all 50 GP calls without meeting the gradient tolerance. The [worked example](https://chemgp.rgoswami.me/quickstart.html) shows how to recognize that outcome and how to read the individual steps.
+Both methods start at `(0.4, 0.2)` on the Muller-Brown surface. Check `gp_converged` before using the final coordinates. In the [worked example](https://chemgp.rgoswami.me/quickstart.html) the GP spends its budget of 50 and checks the returned point once more. Compare `gp_evaluations.total` (51) with `direct_calls` (34) to count the work each method asks of the potential.
 
 ## Choose an example
 
