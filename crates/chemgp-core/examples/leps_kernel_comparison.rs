@@ -48,14 +48,18 @@ fn main() {
             i,
             e,
             max_f,
-            i + 1
+            result_mol.trajectory_calls[i]
         )
         .expect("Failed to write to output file");
     }
 
     eprintln!(
-        "MolInvDistSE: {} oracle calls, E = {:.6}, converged = {}",
-        result_mol.oracle_calls, result_mol.e_final, result_mol.converged
+        "MolInvDistSE: {} solver calls, {} plotting, {} total, E = {:.6}, converged = {}",
+        result_mol.oracle_calls,
+        mol_forces.len(),
+        result_mol.oracle_calls + mol_forces.len(),
+        result_mol.e_final,
+        result_mol.converged
     );
 
     // --- CartesianSE (non-invariant kernel) ---
@@ -90,14 +94,18 @@ fn main() {
             i,
             e,
             max_f,
-            i + 1
+            result_cart.trajectory_calls[i]
         )
         .expect("Failed to write to output file");
     }
 
     eprintln!(
-        "CartesianSE:  {} oracle calls, E = {:.6}, converged = {}",
-        result_cart.oracle_calls, result_cart.e_final, result_cart.converged
+        "CartesianSE: {} solver calls, {} plotting, {} total, E = {:.6}, converged = {}",
+        result_cart.oracle_calls,
+        cart_forces.len(),
+        result_cart.oracle_calls + cart_forces.len(),
+        result_cart.e_final,
+        result_cart.converged
     );
 
     eprintln!("Check both convergence flags before comparing the call counts.");
