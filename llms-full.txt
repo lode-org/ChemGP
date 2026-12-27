@@ -91,8 +91,8 @@ cargo run --release --locked --example mb_minimize
 The example starts at (0.4, 0.2). A Gaussian process (GP) suggests
 steps using a Cartesian kernel. A second run follows the gradient of
 the same surface directly. Both ask for a gradient norm below 1.0.
-The GP search has a budget of 50 reported calls. The direct loop
-allows 200. One call returns both the energy and its gradient.
+The GP search has a budget of 50 calls. The direct loop allows 200.
+One call returns both the energy and its gradient.
 
 Inspect the result
 
@@ -114,7 +114,9 @@ for method in (summary["gp_method"], "classical"):
     steps = [row for row in rows if row["method"] == method]
     print(method, "initial energy", round(steps[0]["energy"], 4))
     print("last recorded step", steps[-1]["step"])
-print("GP", summary["gp_calls"], round(summary["gp_energy"], 4))
+cost = summary["gp_evaluations"]
+print("GP budget used", summary["gp_calls"])
+print("GP", cost["total"], round(summary["gp_energy"], 4))
 print("Direct", summary["direct_calls"], round(summary["direct_energy"], 4))
 print("GP converged", summary["gp_converged"])
 ```
@@ -126,7 +128,8 @@ chemgp initial energy -80.9006
 last recorded step 49
 classical initial energy -80.9006
 last recorded step 33
-GP 50 -106.8686
+GP budget used 50
+GP 51 -106.8686
 Direct 34 -108.1667
 GP converged False
 ```
@@ -138,9 +141,10 @@ when the gradient met that tolerance. An exit status of zero means the
 example ran successfully. Check gp_converged before using its final
 point as a minimum.
 
-The step index starts at zero. Use oracle_calls on the horizontal
-axis for the recorded search. The solver evaluates its returned point
-again outside that count. The minimization tutorial explains why
+The four initial evaluations and 46 search trials use all 50 calls.
+One final check brings the total to 51. Plot each point against its
+oracle_calls value. The step field numbers stored points from zero
+and can miss rejected trials. The minimization tutorial explains why
 the last trial and the returned point can differ.
 
 For a new run, save the trace under a different
@@ -486,7 +490,7 @@ The starting point lies near the minimum at approximately (0.623,
 0.028). A comparison of final energies alone can miss a change of basin.
 
 In the run shown here, the direct gradient descent reached the tolerance
-in 34 evaluations. The GP reached its limit of 50 reported calls. It
+in 34 evaluations. The GP reached its search limit of 50 calls. It
 returned an energy of -106.8686 and gp_converged was false.
 
 Direct descent settles near -108 while the model-guided trace includes high-energy trials.
@@ -496,9 +500,38 @@ in the trace even when the solver returns a different point.
 
 Read gp_energy from the summary for the energy at the returned point.
 The last sampled energy is the value at the last recorded trial.
-The solver evaluates the returned point separately. That call is outside
-its reported search counter. If the cost of every evaluation matters,
-count calls at the potential interface.
+The solver evaluates the returned point separately. That last check
+raises the total to 51.
+
+Count evaluations
+
+The last record separates the budget (gp_calls) from calls to the
+potential in this run (gp_evaluations.total). An existing observation
+uses one budget slot. Loading it from disk costs no evaluation.
+
+Field in gp_evaluations | What it counts
+supplied | Observations passed to the solver
+seeding | Calls the example made to produce those observations
+initial | Starting point and perturbations tried by the solver
+search | Calls at proposed steps, including rejected trials
+validation | Checks of the returned geometry
+plotting | Extra calls to reconstruct forces for the plot
+
+To check a trace, read the summary as in the quickstart.
+
+```
+cost = summary["gp_evaluations"]
+budget = cost["supplied"] + cost["initial"] + cost["search"]
+solver = cost["initial"] + cost["search"] + cost["validation"]
+assert summary["gp_calls"] == budget
+assert cost["total"] == cost["seeding"] + solver + cost["plotting"]
+```
+
+In Rust, result.calls.budget_used() gives the first count and
+result.oracle_calls gives the solver count. The vector
+result.trajectory_calls records the budget used at each stored
+geometry. A gap between entries can mean the solver rejected a trial.
+Older traces without gp_evaluations record only the budget.
 
 Relax three atoms
 
@@ -521,20 +554,21 @@ The two methods start at the same coordinates. Both stop when the
 largest Euclidean force on any one atom falls below 0.01. The
 leps_minimize_comparison.jsonl trace names this value max_fatom.
 
-Method | Reported calls | Final energy | Last maximum force
-GP | 9 | -4.514934 | 0.009885
-Direct L-BFGS | 12 | -4.517837 | 0.007872
+Method | Search calls | Total evaluations | Final energy | Last maximum force
+GP | 9 | 19 | -4.514934 | 0.009885
+Direct L-BFGS | 12 | 12 | -4.517837 | 0.007872
 
 Energy of the GP and direct L-BFGS searches from the same LEPS reactant.
 
 The direct run reaches a lower energy in this example. Both traces
 meet the force threshold.
 
-The example reevaluates stored GP coordinates to plot the forces.
-These diagnostics add work outside the reported search. The counts
-also omit fitting time. For a performance comparison check that the
-relaxed geometries agree within your required tolerance, record every
-potential evaluation and measure elapsed time.
+Five initial calls and four proposed steps bring the GP search to nine.
+The solver checks the returned geometry once. The example then evaluates
+all nine stored geometries again to plot the forces. The direct run
+stores each force when it computes the gradient. To compare runtimes,
+include fitting time and check that the relaxed geometries agree within
+the tolerance your calculation needs.
 
 Diagnose a stop
 
@@ -637,11 +671,10 @@ Kernel | Reported calls | Energy | Maximum force
 MolInvDistSE | 9 | -4.514934 | 0.009885
 CartesianSE | 23 | -4.516108 | 0.007584
 
-The trace numbers the stored geometries from one in oracle_calls.
-For these runs the last index agrees with the search count printed
-to the terminal. The solver evaluates the returned geometry again.
-The example also reevaluates the stored geometries to write the force
-column. Include those evaluations when measuring the total cost.
+Each oracle_calls entry gives the search budget used at that point.
+The solver checks the returned geometry once more. The example then
+evaluates each stored geometry to write its force. The terminal reports
+solver calls, plotting calls and their sum for each kernel.
 
 Both runs use a force tolerance of 0.01. The inverse-distance run
 allows 50 calls and uses the EMD trust metric. The Cartesian run
@@ -1383,6 +1416,13 @@ method. The GP has a budget of 30 calls. A run that exhausts that
 budget with a large residual needs inspection. Record the potential,
 its weights, and the input revision alongside the trace when comparing
 your run with the archive.
+
+Read total_evaluations for the number of calls to the potential in
+this run. It includes the initial connection check (probe_calls),
+the GP work including force plots (gp_evaluations.total) and
+direct_calls. With --method gp or --method classical, the energy
+for the method you left out is null. Keep archived traces labelled
+with their original counts.
 
 The GP uses inverse interatomic distances and a constant covariance
 term of 1.0. Its trust region compares distance distributions with

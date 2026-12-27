@@ -99,11 +99,10 @@ default settings. The last row of each trace gave
     | ``CartesianSE``  |             23 | -4.516108 |      0.007584 |
     +------------------+----------------+-----------+---------------+
 
-The trace numbers the stored geometries from one in ``oracle_calls``.
-For these runs the last index agrees with the search count printed
-to the terminal. The solver evaluates the returned geometry again.
-The example also reevaluates the stored geometries to write the force
-column. Include those evaluations when measuring the total cost.
+Each ``oracle_calls`` entry gives the search budget used at that point.
+The solver checks the returned geometry once more. The example then
+evaluates each stored geometry to write its force. The terminal reports
+solver calls, plotting calls and their sum for each kernel.
 
 Both runs use a force tolerance of 0.01. The inverse-distance run
 allows 50 calls and uses the EMD trust metric. The Cartesian run

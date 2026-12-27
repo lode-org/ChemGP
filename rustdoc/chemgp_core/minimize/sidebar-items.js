@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["gp_minimize"],"struct":["MinimizationConfig","MinimizationResult"],"type":["OracleFn"]};
+window.SIDEBAR_ITEMS = {"fn":["gp_minimize"],"struct":["MinimizationCalls","MinimizationConfig","MinimizationResult"],"type":["OracleFn"]};

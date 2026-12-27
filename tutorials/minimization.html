@@ -116,6 +116,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#follow-one-outer-iteration">Follow one outer iteration</a></li>
 <li><a class="reference internal" href="#a-point-on-a-plane">A point on a plane</a></li>
+<li><a class="reference internal" href="#count-evaluations">Count evaluations</a></li>
 <li><a class="reference internal" href="#relax-three-atoms">Relax three atoms</a></li>
 <li><a class="reference internal" href="#diagnose-a-stop">Diagnose a stop</a></li>
 </ul>
@@ -207,30 +208,77 @@ Exhausting the budget and meeting the tolerance are distinct exits.</p></li>
 <code class="docutils literal notranslate"><span class="pre">(0.4,</span> <span class="pre">0.2)</span></code>. Each solver tests the Euclidean gradient norm against
 1.0. The GP uses <code class="docutils literal notranslate"><span class="pre">CartesianSE</span></code> with a Euclidean trust radius of 0.3,
 three initial perturbations and a perturbation scale of 0.15.</p>
-<figure class="align-default" id="id1">
+<figure class="align-default" id="id2">
 <a class="reference internal image-reference" href="../_images/mb_pes.png"><img alt="Muller-Brown energy contours with three local minima and two saddles." src="../_images/mb_pes.png" style="width: 75%;" />
 </a>
 <figcaption>
 <p><span class="caption-text">The starting point lies near the minimum at approximately (0.623,
-0.028). A comparison of final energies alone can miss a change of basin.</span><a class="headerlink" href="#id1" title="Link to this image">¶</a></p>
+0.028). A comparison of final energies alone can miss a change of basin.</span><a class="headerlink" href="#id2" title="Link to this image">¶</a></p>
 </figcaption>
 </figure>
 <p>In the run shown here, the direct gradient descent reached the tolerance
-in 34 evaluations. The GP reached its limit of 50 reported calls. It
+in 34 evaluations. The GP reached its search limit of 50 calls. It
 returned an energy of -106.8686 and <code class="docutils literal notranslate"><span class="pre">gp_converged</span></code> was false.</p>
-<figure class="align-default" id="id2">
+<figure class="align-default" id="id3">
 <a class="reference internal image-reference" href="../_images/mb_minimize_convergence.png"><img alt="Direct descent settles near -108 while the model-guided trace includes high-energy trials." src="../_images/mb_minimize_convergence.png" style="width: 80%;" />
 </a>
 <figcaption>
 <p><span class="caption-text">Each marker shows a sampled energy. A high-energy trial can appear
-in the trace even when the solver returns a different point.</span><a class="headerlink" href="#id2" title="Link to this image">¶</a></p>
+in the trace even when the solver returns a different point.</span><a class="headerlink" href="#id3" title="Link to this image">¶</a></p>
 </figcaption>
 </figure>
 <p>Read <code class="docutils literal notranslate"><span class="pre">gp_energy</span></code> from the summary for the energy at the returned point.
 The last sampled energy is the value at the last recorded trial.
-The solver evaluates the returned point separately. That call is outside
-its reported search counter. If the cost of every evaluation matters,
-count calls at the potential interface.</p>
+The solver evaluates the returned point separately. That last check
+raises the total to 51.</p>
+</section>
+<section id="count-evaluations">
+<h2>Count evaluations<a class="headerlink" href="#count-evaluations" title="Link to this heading">¶</a></h2>
+<p>The last record separates the budget (<code class="docutils literal notranslate"><span class="pre">gp_calls</span></code>) from calls to the
+potential in this run (<code class="docutils literal notranslate"><span class="pre">gp_evaluations.total</span></code>). An existing observation
+uses one budget slot. Loading it from disk costs no evaluation.</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field in <code class="docutils literal notranslate"><span class="pre">gp_evaluations</span></code></p></th>
+<th class="head"><p>What it counts</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">supplied</span></code></p></td>
+<td><p>Observations passed to the solver</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">seeding</span></code></p></td>
+<td><p>Calls the example made to produce those observations</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">initial</span></code></p></td>
+<td><p>Starting point and perturbations tried by the solver</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">search</span></code></p></td>
+<td><p>Calls at proposed steps, including rejected trials</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validation</span></code></p></td>
+<td><p>Checks of the returned geometry</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">plotting</span></code></p></td>
+<td><p>Extra calls to reconstruct forces for the plot</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>To check a trace, read the summary as in the <a class="reference external" href="../quickstart.html">quickstart</a>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">cost</span> <span class="o">=</span> <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;gp_evaluations&quot;</span><span class="p">]</span>
+</span><span data-line="2"><span class="n">budget</span> <span class="o">=</span> <span class="n">cost</span><span class="p">[</span><span class="s2">&quot;supplied&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">cost</span><span class="p">[</span><span class="s2">&quot;initial&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">cost</span><span class="p">[</span><span class="s2">&quot;search&quot;</span><span class="p">]</span>
+</span><span data-line="3"><span class="n">solver</span> <span class="o">=</span> <span class="n">cost</span><span class="p">[</span><span class="s2">&quot;initial&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">cost</span><span class="p">[</span><span class="s2">&quot;search&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">cost</span><span class="p">[</span><span class="s2">&quot;validation&quot;</span><span class="p">]</span>
+</span><span data-line="4"><span class="k">assert</span> <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;gp_calls&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="n">budget</span>
+</span><span data-line="5"><span class="k">assert</span> <span class="n">cost</span><span class="p">[</span><span class="s2">&quot;total&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="n">cost</span><span class="p">[</span><span class="s2">&quot;seeding&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">solver</span> <span class="o">+</span> <span class="n">cost</span><span class="p">[</span><span class="s2">&quot;plotting&quot;</span><span class="p">]</span>
+</span></pre></div>
+</div>
+<p>In Rust, <code class="docutils literal notranslate"><span class="pre">result.calls.budget_used()</span></code> gives the first count and
+<code class="docutils literal notranslate"><span class="pre">result.oracle_calls</span></code> gives the solver count. The vector
+<code class="docutils literal notranslate"><span class="pre">result.trajectory_calls</span></code> records the budget used at each stored
+geometry. A gap between entries can mean the solver rejected a trial.
+Older traces without <code class="docutils literal notranslate"><span class="pre">gp_evaluations</span></code> record only the budget.</p>
 </section>
 <section id="relax-three-atoms">
 <h2>Relax three atoms<a class="headerlink" href="#relax-three-atoms" title="Link to this heading">¶</a></h2>
@@ -241,13 +289,13 @@ count calls at the potential interface.</p>
 <a class="reference external" href="molecular_kernels.html">inverse-distance kernel</a>. The direct method uses L-BFGS. Its
 search direction is minus the approximate inverse Hessian applied to
 the energy gradient. The potential already supplies that gradient.</p>
-<figure class="align-default" id="id3">
+<figure class="align-default" id="id4">
 <a class="reference internal image-reference" href="../_images/leps_contour.png"><img alt="LEPS energy as the two adjacent bond lengths vary in a collinear geometry." src="../_images/leps_contour.png" style="width: 75%;" />
 </a>
 <figcaption>
 <p><span class="caption-text">The band example places the reactant at (0.742, 3.0) and the product
 at (3.0, 0.742) in angstroms. Both points and the potential grid
-come from the same calculation.</span><a class="headerlink" href="#id3" title="Link to this image">¶</a></p>
+come from the same calculation.</span><a class="headerlink" href="#id4" title="Link to this image">¶</a></p>
 </figcaption>
 </figure>
 <p>The two methods start at the same coordinates. Both stop when the
@@ -257,7 +305,8 @@ largest Euclidean force on any one atom falls below 0.01. The
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Method</p></th>
-<th class="head"><p>Reported calls</p></th>
+<th class="head"><p>Search calls</p></th>
+<th class="head"><p>Total evaluations</p></th>
 <th class="head"><p>Final energy</p></th>
 <th class="head"><p>Last maximum force</p></th>
 </tr>
@@ -265,10 +314,12 @@ largest Euclidean force on any one atom falls below 0.01. The
 <tbody>
 <tr class="row-even"><td><p>GP</p></td>
 <td><p>9</p></td>
+<td><p>19</p></td>
 <td><p>-4.514934</p></td>
 <td><p>0.009885</p></td>
 </tr>
 <tr class="row-odd"><td><p>Direct L-BFGS</p></td>
+<td><p>12</p></td>
 <td><p>12</p></td>
 <td><p>-4.517837</p></td>
 <td><p>0.007872</p></td>
@@ -276,19 +327,20 @@ largest Euclidean force on any one atom falls below 0.01. The
 </tbody>
 </table>
 </div>
-<figure class="align-default" id="id4">
+<figure class="align-default" id="id5">
 <a class="reference internal image-reference" href="../_images/leps_minimize_convergence.png"><img alt="Energy of the GP and direct L-BFGS searches from the same LEPS reactant." src="../_images/leps_minimize_convergence.png" style="width: 80%;" />
 </a>
 <figcaption>
 <p><span class="caption-text">The direct run reaches a lower energy in this example. Both traces
-meet the force threshold.</span><a class="headerlink" href="#id4" title="Link to this image">¶</a></p>
+meet the force threshold.</span><a class="headerlink" href="#id5" title="Link to this image">¶</a></p>
 </figcaption>
 </figure>
-<p>The example reevaluates stored GP coordinates to plot the forces.
-These diagnostics add work outside the reported search. The counts
-also omit fitting time. For a performance comparison check that the
-relaxed geometries agree within your required tolerance, record every
-potential evaluation and measure elapsed time.</p>
+<p>Five initial calls and four proposed steps bring the GP search to nine.
+The solver checks the returned geometry once. The example then evaluates
+all nine stored geometries again to plot the forces. The direct run
+stores each force when it computes the gradient. To compare runtimes,
+include fitting time and check that the relaxed geometries agree within
+the tolerance your calculation needs.</p>
 </section>
 <section id="diagnose-a-stop">
 <h2>Diagnose a stop<a class="headerlink" href="#diagnose-a-stop" title="Link to this heading">¶</a></h2>

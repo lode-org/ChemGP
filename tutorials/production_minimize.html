@@ -273,6 +273,12 @@ method. The GP has a budget of 30 calls. A run that exhausts that
 budget with a large residual needs inspection. Record the potential,
 its weights, and the input revision alongside the trace when comparing
 your run with the archive.</p>
+<p>Read <code class="docutils literal notranslate"><span class="pre">total_evaluations</span></code> for the number of calls to the potential in
+this run. It includes the initial connection check (<code class="docutils literal notranslate"><span class="pre">probe_calls</span></code>),
+the GP work including force plots (<code class="docutils literal notranslate"><span class="pre">gp_evaluations.total</span></code>) and
+<code class="docutils literal notranslate"><span class="pre">direct_calls</span></code>. With <code class="docutils literal notranslate"><span class="pre">--method</span> <span class="pre">gp</span></code> or <code class="docutils literal notranslate"><span class="pre">--method</span> <span class="pre">classical</span></code>, the energy
+for the method you left out is <code class="docutils literal notranslate"><span class="pre">null</span></code>. Keep archived traces labelled
+with their original counts.</p>
 <p>The GP uses inverse interatomic distances and a constant covariance
 term of 1.0. Its trust region compares distance distributions with
 Earth mover’s distance. A rigid rotation can change every Cartesian
