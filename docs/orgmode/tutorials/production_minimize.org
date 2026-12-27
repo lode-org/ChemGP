@@ -108,6 +108,13 @@ budget with a large residual needs inspection. Record the potential,
 its weights, and the input revision alongside the trace when comparing
 your run with the archive.
 
+Read =total_evaluations= for the number of calls to the potential in
+this run. It includes the initial connection check (=probe_calls=),
+the GP work including force plots (=gp_evaluations.total=) and
+=direct_calls=. With =--method gp= or =--method classical=, the energy
+for the method you left out is =null=. Keep archived traces labelled
+with their original counts.
+
 The GP uses inverse interatomic distances and a constant covariance
 term of 1.0. Its trust region compares distance distributions with
 Earth mover's distance. A rigid rotation can change every Cartesian

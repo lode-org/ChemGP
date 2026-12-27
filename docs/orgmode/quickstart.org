@@ -17,8 +17,8 @@ cargo run --release --locked --example mb_minimize
 The example starts at =(0.4, 0.2)=. A Gaussian process (GP) suggests
 steps using a Cartesian kernel. A second run follows the gradient of
 the same surface directly. Both ask for a gradient norm below 1.0.
-The GP search has a budget of 50 reported calls. The direct loop
-allows 200. One call returns both the energy and its gradient.
+The GP search has a budget of 50 calls. The direct loop allows 200.
+One call returns both the energy and its gradient.
 
 ** Inspect the result
 
@@ -40,7 +40,9 @@ for method in (summary["gp_method"], "classical"):
     steps = [row for row in rows if row["method"] == method]
     print(method, "initial energy", round(steps[0]["energy"], 4))
     print("last recorded step", steps[-1]["step"])
-print("GP", summary["gp_calls"], round(summary["gp_energy"], 4))
+cost = summary["gp_evaluations"]
+print("GP budget used", summary["gp_calls"])
+print("GP", cost["total"], round(summary["gp_energy"], 4))
 print("Direct", summary["direct_calls"], round(summary["direct_energy"], 4))
 print("GP converged", summary["gp_converged"])
 #+end_src
@@ -52,7 +54,8 @@ chemgp initial energy -80.9006
 last recorded step 49
 classical initial energy -80.9006
 last recorded step 33
-GP 50 -106.8686
+GP budget used 50
+GP 51 -106.8686
 Direct 34 -108.1667
 GP converged False
 #+end_example
@@ -64,9 +67,10 @@ when the gradient met that tolerance. An exit status of zero means the
 example ran successfully. Check =gp_converged= before using its final
 point as a minimum.
 
-The =step= index starts at zero. Use =oracle_calls= on the horizontal
-axis for the recorded search. The solver evaluates its returned point
-again outside that count. The [[file:tutorials/minimization.org][minimization tutorial]] explains why
+The four initial evaluations and 46 search trials use all 50 calls.
+One final check brings the total to 51. Plot each point against its
+=oracle_calls= value. The =step= field numbers stored points from zero
+and can miss rejected trials. The [[file:tutorials/minimization.org][minimization tutorial]] explains why
 the last trial and the returned point can differ.
 
 For a new run, save the trace under a different
