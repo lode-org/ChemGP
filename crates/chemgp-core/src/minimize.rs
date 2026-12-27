@@ -25,6 +25,8 @@ pub struct MinimizationConfig {
     pub trust_radius: f64,
     pub conv_tol: f64,
     pub max_iter: usize,
+    /// Budget for supplied observations, initialization and search. Zero is unlimited.
+    /// The independent check at the returned point is outside this budget.
     pub max_oracle_calls: usize,
     pub gp_train_iter: usize,
     pub n_initial_perturb: usize,
@@ -102,6 +104,35 @@ impl Default for MinimizationConfig {
     }
 }
 
+/// Potential evaluations at each stage of minimization.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct MinimizationCalls {
+    /// Observations supplied by the caller. These count toward the search budget.
+    pub supplied: usize,
+    /// Evaluations at the start and its perturbations, including rejected trials.
+    pub initial: usize,
+    /// Evaluations of proposed steps, including rejected trials.
+    pub search: usize,
+    /// Independent evaluations at the returned coordinates.
+    pub validation: usize,
+}
+
+impl MinimizationCalls {
+    /// Search budget consumed, including the input observations.
+    pub fn budget_used(&self) -> usize {
+        self.supplied + self.initial + self.search
+    }
+
+    /// Calls made by the minimizer, including the final check.
+    pub fn evaluations(&self) -> usize {
+        self.initial + self.search + self.validation
+    }
+
+    fn at_limit(&self, limit: usize) -> bool {
+        limit > 0 && self.budget_used() >= limit
+    }
+}
+
 /// Result of GP-guided minimization.
 #[derive(Debug, Clone)]
 pub struct MinimizationResult {
@@ -110,7 +141,12 @@ pub struct MinimizationResult {
     pub g_final: Vec<f64>,
     pub converged: bool,
     pub stop_reason: StopReason,
+    /// Actual calls to the potential during this invocation, including validation.
     pub oracle_calls: usize,
+    /// Evaluation counts by stage, including the supplied observation count.
+    pub calls: MinimizationCalls,
+    /// Search budget used at each recorded point, aligned with `trajectory`.
+    pub trajectory_calls: Vec<usize>,
     pub trajectory: Vec<Vec<f64>>,
     pub energies: Vec<f64>,
     pub final_training_data: TrainingData,
@@ -131,6 +167,11 @@ pub fn gp_minimize(
     let cfg = config;
 
     let mut td = training_data.unwrap_or_else(|| TrainingData::new(d));
+    let mut calls = MinimizationCalls {
+        supplied: td.npoints(),
+        ..Default::default()
+    };
+    let mut trajectory_calls = Vec::new();
     let mut trajectory: Vec<Vec<f64>> = Vec::new();
     let mut all_energies: Vec<f64> = Vec::new();
 
@@ -141,13 +182,18 @@ pub fn gp_minimize(
         }
 
         let (e, g) = oracle(x_init);
+        calls.initial += 1;
         td.add_point(x_init, e, &g)
             .expect("add_point failed: invalid data");
+        trajectory_calls.push(calls.budget_used());
         trajectory.push(x_init.to_vec());
         all_energies.push(e);
 
         let mut rng = StdRng::seed_from_u64(cfg.seed);
         for _k in 0..cfg.n_initial_perturb {
+            if calls.at_limit(cfg.max_oracle_calls) {
+                break;
+            }
             let perturb: Vec<f64> = (0..d)
                 .map(|_| (rng.random::<f64>() - 0.5) * cfg.perturb_scale)
                 .collect();
@@ -157,9 +203,11 @@ pub fn gp_minimize(
                 .map(|(a, b)| a + b)
                 .collect();
             let (e_p, g_p) = oracle(&x_p);
+            calls.initial += 1;
             if e_p.is_finite() && e_p < 1e6 {
                 td.add_point(&x_p, e_p, &g_p)
                     .expect("add_point failed: invalid data");
+                trajectory_calls.push(calls.budget_used());
                 trajectory.push(x_p);
                 all_energies.push(e_p);
             }
@@ -167,7 +215,6 @@ pub fn gp_minimize(
     }
 
     let mut x_curr = x_init.to_vec();
-    let mut oracle_calls = td.npoints();
     let mut prev_kern: Option<Kernel> = None;
     let mut stagnation_count = 0;
     let mut prev_force = f64::NEG_INFINITY;
@@ -183,7 +230,7 @@ pub fn gp_minimize(
     };
 
     for outer_step in 0..cfg.max_iter {
-        if cfg.max_oracle_calls > 0 && oracle_calls >= cfg.max_oracle_calls {
+        if calls.at_limit(cfg.max_oracle_calls) {
             stop_reason = StopReason::OracleCap;
             break;
         }
@@ -435,7 +482,7 @@ pub fn gp_minimize(
 
         // Step 4: Call oracle
         let (e_true, g_true) = oracle(&x_curr);
-        oracle_calls += 1;
+        calls.search += 1;
         current_true_e = e_true;
         current_true_g = g_true.clone();
 
@@ -508,6 +555,7 @@ pub fn gp_minimize(
         };
 
         if e_true > e_best + regress_tol && g_norm > cfg.conv_tol * 10.0 {
+            trajectory_calls.push(calls.budget_used());
             trajectory.push(x_curr.clone());
             all_energies.push(e_true);
             td.add_point(&x_curr, e_true, &g_true)
@@ -518,6 +566,7 @@ pub fn gp_minimize(
             continue;
         }
 
+        trajectory_calls.push(calls.budget_used());
         trajectory.push(x_curr.clone());
         all_energies.push(e_true);
         td.add_point(&x_curr, e_true, &g_true)
@@ -537,12 +586,16 @@ pub fn gp_minimize(
         if cfg.verbose && outer_step % 10 == 0 {
             eprintln!(
                 "Step {}: E={:.4}, |F|={:.5}, oc={}",
-                outer_step, e_true, g_norm, oracle_calls
+                outer_step,
+                e_true,
+                g_norm,
+                calls.budget_used()
             );
         }
     }
 
     let (e_final, g_final) = oracle(&x_curr);
+    calls.validation += 1;
 
     MinimizationResult {
         x_final: x_curr,
@@ -550,7 +603,9 @@ pub fn gp_minimize(
         g_final,
         converged: stop_reason == StopReason::Converged,
         stop_reason,
-        oracle_calls,
+        oracle_calls: calls.evaluations(),
+        calls,
+        trajectory_calls,
         trajectory,
         energies: all_energies,
         final_training_data: td,
