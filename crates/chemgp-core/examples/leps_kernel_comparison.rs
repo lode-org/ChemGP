@@ -45,10 +45,7 @@ fn main() {
         writeln!(
             f,
             r#"{{"kernel":"MolInvDistSE","step":{},"energy":{},"max_fatom":{},"oracle_calls":{}}}"#,
-            i,
-            e,
-            max_f,
-            result_mol.trajectory_calls[i]
+            i, e, max_f, result_mol.trajectory_calls[i]
         )
         .expect("Failed to write to output file");
     }
@@ -91,10 +88,7 @@ fn main() {
         writeln!(
             f,
             r#"{{"kernel":"CartesianSE","step":{},"energy":{},"max_fatom":{},"oracle_calls":{}}}"#,
-            i,
-            e,
-            max_f,
-            result_cart.trajectory_calls[i]
+            i, e, max_f, result_cart.trajectory_calls[i]
         )
         .expect("Failed to write to output file");
     }

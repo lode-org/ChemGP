@@ -489,7 +489,11 @@ pub fn main() {
     let evaluations = oracle_calls.get();
     assert_eq!(
         evaluations,
-        probe_calls + seeding + gp.map_or(0, |r| r.oracle_calls) + gp_max_fatom.len() + direct_calls
+        probe_calls
+            + seeding
+            + gp.map_or(0, |r| r.oracle_calls)
+            + gp_max_fatom.len()
+            + direct_calls
     );
     let summary = serde_json::json!({
         "summary": true,
