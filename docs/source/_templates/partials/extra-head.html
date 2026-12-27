@@ -1,3 +1,26 @@
+{% if pagename in ("search", "genindex", "py-modindex") %}
+  {% include "components/meta-opengraph.html" %}
+{% endif %}
+<meta name="twitter:title" content="{{ title|striptags|e }}">
+<meta name="twitter:description" content="{{ meta.description|e }}">
+<meta name="twitter:image" content="{{ (meta.cover or meta.image)|e }}">
+{% if pagename == "index" %}
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ChemGP. Minima, saddle points and reaction paths.">
+<meta name="twitter:image:alt" content="ChemGP. Minima, saddle points and reaction paths.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "ChemGP",
+  "description": "Locate a minimum or saddle point and trace a path between molecular structures with Gaussian process models in ChemGP.",
+  "url": "https://chemgp.rgoswami.me/",
+  "image": "https://chemgp.rgoswami.me/_static/preview.png",
+  "codeRepository": "https://github.com/lode-org/ChemGP"
+}
+</script>
+{% endif %}
 <!-- Antics analytics -->
 <script defer src="https://antics-api.turtletech.us/antics.js" data-token="317f37c4e08948f29e273217acdf4ab0"></script>
 <script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
