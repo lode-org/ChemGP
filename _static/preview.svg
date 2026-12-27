@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-labelledby="title desc">
+  <title id="title">ChemGP</title>
+  <desc id="desc">Locate a minimum or saddle point and trace a path between molecular structures with Gaussian process models in ChemGP.</desc>
+  <rect width="1200" height="630" fill="#132137"/>
+  <path d="M712 0h488v630H712z" fill="#cfbcf9"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#faf7ed">
+    <text x="62" y="90" fill="#cfbcf9" font-size="22" font-weight="bold" letter-spacing="4">LODE</text>
+    <text x="56" y="285" font-weight="bold" font-size="96" letter-spacing="-3">ChemGP</text>
+    <text x="61" y="407" font-size="35">Minima, saddle points</text>
+    <text x="61" y="455" font-size="35">and reaction paths</text>
+    <path d="M62 533h585" stroke="#6b7889"/>
+    <text x="62" y="579" font-family="DejaVu Sans Mono, monospace" font-size="20" fill="#cfbcf9">chemgp.rgoswami.me</text>
+  </g>
+  <g transform="translate(780 140)">
+    <ellipse cx="241" cy="78" rx="17" ry="8" transform="rotate(-26 241 78)" stroke="#132137" stroke-width="3" fill="none"/>
+    <ellipse cx="89" cy="273" rx="12" ry="9" transform="rotate(32 89 273)" stroke="#132137" stroke-width="3" fill="none"/>
+    <ellipse cx="241" cy="78" rx="40" ry="21" transform="rotate(-26 241 78)" stroke="#132137" stroke-width="3" fill="none"/>
+    <ellipse cx="89" cy="273" rx="30" ry="21" transform="rotate(32 89 273)" stroke="#132137" stroke-width="3" fill="none"/>
+    <ellipse cx="241" cy="78" rx="63" ry="34" transform="rotate(-26 241 78)" stroke="#132137" stroke-width="3" fill="none"/>
+    <ellipse cx="89" cy="273" rx="48" ry="33" transform="rotate(32 89 273)" stroke="#132137" stroke-width="3" fill="none"/>
+    <ellipse cx="241" cy="78" rx="86" ry="47" transform="rotate(-26 241 78)" stroke="#132137" stroke-width="3" fill="none"/>
+    <ellipse cx="89" cy="273" rx="66" ry="45" transform="rotate(32 89 273)" stroke="#132137" stroke-width="3" fill="none"/>
+    <ellipse cx="241" cy="78" rx="109" ry="60" transform="rotate(-26 241 78)" stroke="#132137" stroke-width="3" fill="none"/>
+    <ellipse cx="89" cy="273" rx="84" ry="57" transform="rotate(32 89 273)" stroke="#132137" stroke-width="3" fill="none"/>
+    <ellipse cx="241" cy="78" rx="132" ry="73" transform="rotate(-26 241 78)" stroke="#132137" stroke-width="3" fill="none"/>
+    <ellipse cx="89" cy="273" rx="102" ry="69" transform="rotate(32 89 273)" stroke="#132137" stroke-width="3" fill="none"/>
+    <path d="M89 273C296 258 43 141 241 78" fill="none" stroke-width="8" stroke="#fffbef" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="241" cy="78" r="10" fill="#132137"/>
+    <circle cx="89" cy="273" r="10" fill="#132137"/>
+
+  </g>
+</svg>
