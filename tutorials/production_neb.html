@@ -102,7 +102,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="otgpd.html">OTGPD</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="constant_kernel.html">Constant Kernel</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="constant_kernel.html">Constant kernel</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="production_minimize.html">Production Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="production_saddle.html">Production Saddle Search</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Production NEB</a></li>
@@ -184,15 +184,16 @@ data-aria-dark="Switch to auto color mode">
 <h1>Production NEB<a class="headerlink" href="#production-neb" title="Link to this heading">¶</a></h1>
 <p>Follow the cycloaddition of N2O and C2H4 on a band with two endpoints
 and ten intermediate images. The example compares standard nudged
-elastic band (NEB) with two ways to update a Gaussian process. AIE
-evaluates all intermediate images at an update. OIE selects one.</p>
+elastic band (NEB) with two ways to update a Gaussian process:
+all-images evaluation (AIE) evaluates every intermediate image at an
+update, whereas one-image evaluation (OIE) selects one.</p>
 <section id="read-the-force-trace">
 <h2>Read the force trace<a class="headerlink" href="#read-the-force-trace" title="Link to this heading">¶</a></h2>
 <p><a class="reference download internal" download="" href="../_downloads/89f40b576446f6f932edc98d15d26f27/system100_neb.jsonl"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">the</span> <span class="pre">band</span> <span class="pre">trace</span> <span class="pre">(JSON</span> <span class="pre">Lines)</span></code></a></p>
 <p>The archived run uses a climbing image force threshold of
 0.5 eV/Angstrom. Compare the final <code class="docutils literal notranslate"><span class="pre">ci_force</span></code> for each method with
 <code class="docutils literal notranslate"><span class="pre">conv_tol</span></code> in the summary. The separate <code class="docutils literal notranslate"><span class="pre">max_force</span></code> field reports the
-largest force across the band. Both columns below are in eV/Angstrom.</p>
+largest force across the band. Both force columns are in eV/Angstrom.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -238,9 +239,10 @@ its own reactant energy as zero.</span><a class="headerlink" href="#id1" title="
 exceed it. Check the remaining images before using this band as a
 relaxed path. AIE needed two fewer calls than OIE here. The number of
 outer iterations also matters when comparing acquisition strategies.</p>
-<p>Reproduce each peak by grouping the <code class="docutils literal notranslate"><span class="pre">path_energy</span></code> records by <code class="docutils literal notranslate"><span class="pre">method</span></code>,
-sorting by <code class="docutils literal notranslate"><span class="pre">image</span></code> and subtracting the first energy from the maximum.
-To redraw both panels from the repository root without a server, run</p>
+<p>To compare each acquisition strategy’s peak energy, group the
+<code class="docutils literal notranslate"><span class="pre">path_energy</span></code> records by <code class="docutils literal notranslate"><span class="pre">method</span></code>, sort by <code class="docutils literal notranslate"><span class="pre">image</span></code> and subtract the
+first energy from the maximum. To redraw both panels from the
+repository root without a server, run</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>rpc<span class="w"> </span>python<span class="w"> </span>scripts/plot_rpc_results.py<span class="w"> </span>--archive<span class="w"> </span>--only<span class="w"> </span>neb
 </span></pre></div>
 </div>
@@ -256,12 +258,14 @@ In a second terminal at the repository root, run</p>
 </div>
 <p>The program reads <code class="docutils literal notranslate"><span class="pre">reactant_minimized.con</span></code> and <code class="docutils literal notranslate"><span class="pre">product_minimized.con</span></code>
 under <code class="docutils literal notranslate"><span class="pre">data/system100/</span></code>, then refines the endpoints at 0.05 eV/Angstrom.
-SIDPP initializes the path from interatomic distances. The band uses
-energy-weighted springs and a climbing image.</p>
-<p>The <code class="docutils literal notranslate"><span class="pre">all</span></code> comparison runs <code class="docutils literal notranslate"><span class="pre">neb</span></code>, <code class="docutils literal notranslate"><span class="pre">aie</span></code> and <code class="docutils literal notranslate"><span class="pre">oie-enhanced</span></code>. The enhanced
-variant defaults to <code class="docutils literal notranslate"><span class="pre">--acquisition</span> <span class="pre">ucb</span></code>. Use <code class="docutils literal notranslate"><span class="pre">--method</span> <span class="pre">oie</span></code> separately
-for the variance-based baseline. Save the existing outputs before each
-run. The baseline and enhanced calculations use the same output suffix.</p>
+Sequential image-dependent pair potential (SIDPP) initializes the path
+from interatomic distances. The band uses energy-weighted springs and a
+climbing image.</p>
+<p>To compare climbing image strategies on this band, the <code class="docutils literal notranslate"><span class="pre">all</span></code> option
+runs <code class="docutils literal notranslate"><span class="pre">neb</span></code>, <code class="docutils literal notranslate"><span class="pre">aie</span></code> and <code class="docutils literal notranslate"><span class="pre">oie-enhanced</span></code>. The enhanced variant defaults to
+<code class="docutils literal notranslate"><span class="pre">--acquisition</span> <span class="pre">ucb</span></code>. Use <code class="docutils literal notranslate"><span class="pre">--method</span> <span class="pre">oie</span></code> separately for the
+variance-based baseline. Save the existing outputs before each run.
+The baseline and enhanced calculations use the same output suffix.</p>
 </section>
 <section id="inspect-the-path">
 <h2>Inspect the path<a class="headerlink" href="#inspect-the-path" title="Link to this heading">¶</a></h2>
@@ -271,14 +275,15 @@ method also writes three files. For AIE they are</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">system100_neb_path_aie.con</span></code> contains the ordered geometries.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">system100_neb_aie.dat</span></code> gives the path profile.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">system100_neb_sp_aie.con</span></code> holds the highest-energy image.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">system100_neb_sp_aie.con</span></code> stores the highest-energy image.</p></li>
 </ul>
 <p>Inspect the path for atom crossings and discontinuous changes in
 bond lengths. If the force criterion passes but the geometry looks
 wrong, check atom ordering and endpoint relaxation first. Keep the
 potential and the number of images fixed while diagnosing the issue.</p>
-<p>For a <a class="reference external" href="production_saddle.html">saddle search</a>, take an interior peak and use its two neighbours
-to estimate a tangent. The single peak file contains no direction.</p>
+<p>From the relaxed images of that geometry, take an interior peak and
+use its two neighbours to estimate a tangent for a
+<a class="reference external" href="production_saddle.html">saddle search</a>. The single peak file contains no direction.</p>
 </section>
 </section>
 

@@ -102,7 +102,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="otgpd.html">OTGPD</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="constant_kernel.html">Constant Kernel</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="constant_kernel.html">Constant kernel</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="production_minimize.html">Production Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="production_saddle.html">Production Saddle Search</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="production_neb.html">Production NEB</a></li>
@@ -196,19 +196,20 @@ prediction. You can test either choice on its own.</p>
 It fits the inverse-distance kernel to 20 geometries, then predicts
 energies and gradients at 50 axial displacements. Each prediction uses
 the same fitted hyperparameters. The random feature seed is 42.</p>
-<p>Read <code class="docutils literal notranslate"><span class="pre">leps_rff_quality.jsonl</span></code> one record at a time. The first record
-gives the errors of the exact Gaussian process (GP) against the LEPS
-surface. The remaining 11 records each give two comparisons.</p>
+<p>After running the example, read <code class="docutils literal notranslate"><span class="pre">leps_rff_quality.jsonl</span></code> one record at
+a time. The first record gives the errors of the exact Gaussian process
+(GP) against the London-Eyring-Polanyi-Sato (LEPS) surface. The
+remaining 11 records each give two comparisons.</p>
 <ul class="simple">
 <li><p>The fields ending in <code class="docutils literal notranslate"><span class="pre">_vs_true</span></code> measure error against the analytic
 surface. Use them to judge the predictions.</p></li>
 <li><p>The fields ending in <code class="docutils literal notranslate"><span class="pre">_vs_gp</span></code> measure disagreement with the exact GP.
 Use them to isolate the effect of the feature approximation.</p></li>
 </ul>
-<p>The energy mean absolute error (MAE) averages 50 absolute differences.
-The gradient MAE averages all nine components at all 50 geometries.
-These are selected rows from a run of the example, rounded to four
-significant figures.</p>
+<p>For those predictions, the energy mean absolute error (MAE) averages
+50 absolute differences. The gradient MAE averages all nine components
+at all 50 geometries. These are selected rows from a run of the
+example, rounded to four significant figures.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -259,7 +260,7 @@ error of the exact GP against LEPS.</span><a class="headerlink" href="#id1" titl
 <p>At 75 terms the approximate predictor happens to be closer to LEPS
 than the exact GP on these displacements. This ordering reverses at
 200 terms. Repeat the comparison on geometries along your own path.
-A small component average can hide a large force on one atom. For a
+A small component average can mask a large force on one atom. For a
 minimization, also check the largest per-atom force and the final
 stopping condition against the original potential.</p>
 </section>
@@ -272,10 +273,10 @@ set of <a class="reference external" href="hyperparameter_training.html">kernel 
 <p>In <code class="docutils literal notranslate"><span class="pre">MinimizationConfig</span></code>, set <code class="docutils literal notranslate"><span class="pre">fps_history</span></code> to limit the number of
 geometries in the fit. Zero uses all retained geometries. With a
 positive limit smaller than the history, <code class="docutils literal notranslate"><span class="pre">select_optim_subset</span></code> keeps
-up to <code class="docutils literal notranslate"><span class="pre">fps_latest_points</span></code> recent geometries. Farthest point sampling
-(FPS) fills the remaining places. Each step selects the candidate
-whose distance to its nearest selected point is largest. The
-minimizer uses the configured <a class="reference external" href="../reference/trust_regions.html">trust metric</a> for these distances.</p>
+up to <code class="docutils literal notranslate"><span class="pre">fps_latest_points</span></code> recent geometries. Farthest point sampling (FPS)
+fills the remaining places. Each step selects the candidate whose
+distance to its nearest selected point is largest. The minimizer uses
+the configured <a class="reference external" href="../reference/trust_regions.html">trust metric</a> for these distances.</p>
 <p>For 50 geometries with nine coordinates, a limit of 15 reduces the
 factorization from 500 rows to 150. The minimizer still builds its
 predictor on all retained geometries. The separate
@@ -296,8 +297,8 @@ The phase is uniform on <span class="math notranslate nohighlight">\([0,2\pi)\)<
 <span class="math notranslate nohighlight">\(i\)</span> has mean zero and variance <span class="math notranslate nohighlight">\(2\theta_i^2\)</span>. Differentiating through
 <span class="math notranslate nohighlight">\(\phi\)</span> gives the gradient rows. One extra column represents the
 <a class="reference external" href="constant_kernel.html">constant kernel</a>. Its derivatives vanish.</p>
-<p>For a design matrix <span class="math notranslate nohighlight">\(Z\)</span> with <span class="math notranslate nohighlight">\(M\)</span> rows and <span class="math notranslate nohighlight">\(R+1\)</span> columns and diagonal
-noise precision <span class="math notranslate nohighlight">\(P\)</span>, the system for the weights is</p>
+<p>Let <span class="math notranslate nohighlight">\(Z\)</span> be the <span class="math notranslate nohighlight">\(M \times (R+1)\)</span> design matrix and <span class="math notranslate nohighlight">\(P\)</span> the diagonal
+noise precision. The linear system for the weights is</p>
 <div class="math-wrapper docutils container">
 <div class="math notranslate nohighlight">
 \[(I+Z^{\mathsf T}PZ)\alpha=Z^{\mathsf T}Py.\]</div>

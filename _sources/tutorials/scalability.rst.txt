@@ -22,9 +22,10 @@ It fits the inverse-distance kernel to 20 geometries, then predicts
 energies and gradients at 50 axial displacements. Each prediction uses
 the same fitted hyperparameters. The random feature seed is 42.
 
-Read ``leps_rff_quality.jsonl`` one record at a time. The first record
-gives the errors of the exact Gaussian process (GP) against the LEPS
-surface. The remaining 11 records each give two comparisons.
+After running the example, read ``leps_rff_quality.jsonl`` one record at
+a time. The first record gives the errors of the exact Gaussian process
+(GP) against the London-Eyring-Polanyi-Sato (LEPS) surface. The
+remaining 11 records each give two comparisons.
 
 - The fields ending in ``_vs_true`` measure error against the analytic
   surface. Use them to judge the predictions.
@@ -32,10 +33,10 @@ surface. The remaining 11 records each give two comparisons.
 - The fields ending in ``_vs_gp`` measure disagreement with the exact GP.
   Use them to isolate the effect of the feature approximation.
 
-The energy mean absolute error (MAE) averages 50 absolute differences.
-The gradient MAE averages all nine components at all 50 geometries.
-These are selected rows from a run of the example, rounded to four
-significant figures.
+For those predictions, the energy mean absolute error (MAE) averages
+50 absolute differences. The gradient MAE averages all nine components
+at all 50 geometries. These are selected rows from a run of the
+example, rounded to four significant figures.
 
 .. table::
 
@@ -64,7 +65,7 @@ significant figures.
 At 75 terms the approximate predictor happens to be closer to LEPS
 than the exact GP on these displacements. This ordering reverses at
 200 terms. Repeat the comparison on geometries along your own path.
-A small component average can hide a large force on one atom. For a
+A small component average can mask a large force on one atom. For a
 minimization, also check the largest per-atom force and the final
 stopping condition against the original potential.
 
@@ -79,10 +80,10 @@ set of `kernel parameters <hyperparameter_training.html>`_.
 In ``MinimizationConfig``, set ``fps_history`` to limit the number of
 geometries in the fit. Zero uses all retained geometries. With a
 positive limit smaller than the history, ``select_optim_subset`` keeps
-up to ``fps_latest_points`` recent geometries. Farthest point sampling
-(FPS) fills the remaining places. Each step selects the candidate
-whose distance to its nearest selected point is largest. The
-minimizer uses the configured `trust metric <../reference/trust_regions.html>`_ for these distances.
+up to ``fps_latest_points`` recent geometries. Farthest point sampling (FPS)
+fills the remaining places. Each step selects the candidate whose
+distance to its nearest selected point is largest. The minimizer uses
+the configured `trust metric <../reference/trust_regions.html>`_ for these distances.
 
 For 50 geometries with nine coordinates, a limit of 15 reduces the
 factorization from 500 rows to 150. The minimizer still builds its
@@ -109,8 +110,8 @@ The phase is uniform on :math:`[0,2\pi)` and the frequency along feature
 :math:`\phi` gives the gradient rows. One extra column represents the
 `constant kernel <constant_kernel.html>`_. Its derivatives vanish.
 
-For a design matrix :math:`Z` with :math:`M` rows and :math:`R+1` columns and diagonal
-noise precision :math:`P`, the system for the weights is
+Let :math:`Z` be the :math:`M \times (R+1)` design matrix and :math:`P` the diagonal
+noise precision. The linear system for the weights is
 
 
 

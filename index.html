@@ -114,7 +114,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/otgpd.html">OTGPD</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/constant_kernel.html">Constant Kernel</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/constant_kernel.html">Constant kernel</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/production_minimize.html">Production Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/production_saddle.html">Production Saddle Search</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="tutorials/production_neb.html">Production NEB</a></li>
@@ -207,13 +207,14 @@ data-aria-dark="Switch to auto color mode">
 </dd>
 </dl>
 <p>ChemGP fits a Gaussian process (GP) to energies and gradients. The
-optimizer can take several steps on this model between calls to the
+optimizer takes successive steps on this model between calls to the
 potential. The potential still decides whether the proposed structure
 meets the force tolerance.</p>
-<p>Start with the <a class="reference external" href="quickstart.html">two-dimensional example</a>. It runs without a server and
-shows how a calculation can finish before it converges. See
-<a class="reference external" href="installation.html">Installation</a> for build requirements and optional features. The
-<a class="reference external" href="api/index.html">Rust API</a> links each method to its signature and source.</p>
+<p>To try the optimizer first, start with the <a class="reference external" href="quickstart.html">two-dimensional example</a>.
+It runs without a potential server and shows how a calculation can
+finish before it converges. See <a class="reference external" href="installation.html">Installation</a> for build requirements
+and optional features. The <a class="reference external" href="api/index.html">Rust API</a> links each method to its
+signature and source.</p>
 <section id="choose-a-calculation">
 <h2>Choose a calculation<a class="headerlink" href="#choose-a-calculation" title="Link to this heading">¶</a></h2>
 <ul class="simple">
@@ -221,7 +222,7 @@ shows how a calculation can finish before it converges. See
 a plane or the largest force on any atom in a molecule.</p></li>
 <li><p><strong>One structure and a direction.</strong> Look for a <a class="reference external" href="tutorials/dimer_method.html">saddle point</a> with the
 dimer method. Compare the rotation and translation steps with
-<a class="reference external" href="tutorials/otgpd.html">Optimal Transport GP Dimer</a>. Check the curvature as well as the force.</p></li>
+<a class="reference external" href="tutorials/otgpd.html">Optimal Transport GP Dimer</a>. Check both the curvature and the force.</p></li>
 <li><p><strong>Two minima.</strong> Construct a <a class="reference external" href="tutorials/neb_method.html">nudged elastic band</a> between them. Check the
 largest force on the band before comparing the cost of evaluating one
 image or all images.</p></li>
@@ -235,13 +236,14 @@ when comparing methods. Measure elapsed time too.</p>
 <h2>Understand the model<a class="headerlink" href="#understand-the-model" title="Link to this heading">¶</a></h2>
 <p>Start with <a class="reference external" href="tutorials/gp_basics.html">regression on a plane</a>. Each energy and gradient supplies
 one value and one derivative per coordinate. For molecules, the
-<a class="reference external" href="tutorials/molecular_kernels.html">inverse-distance kernel</a> represents a translated or rotated structure
-with the same set of distances. The <a class="reference external" href="tutorials/constant_kernel.html">constant kernel</a> gives the model
+<a class="reference external" href="tutorials/molecular_kernels.html">inverse-distance kernel</a> maps a translated or rotated structure
+to the same set of distances. The <a class="reference external" href="tutorials/constant_kernel.html">constant kernel</a> gives the model
 a way to represent an energy offset.</p>
-<p>Read about <a class="reference external" href="tutorials/hyperparameter_training.html">fitting length scales</a> and <a class="reference external" href="reference/trust_regions.html">limiting extrapolation</a> before
-changing the optimizer. The <a class="reference external" href="tutorials/scalability.html">scalability tutorial</a> compares selecting a
-subset of observations with approximating the kernel. The
-<a class="reference external" href="reference/architecture.html">architecture</a> and <a class="reference external" href="reference/kernel_design.html">kernel design</a> chapters describe the code behind both.</p>
+<p>Before changing the GP kernel model or fitting energy gradients with a
+different optimizer, read about <a class="reference external" href="tutorials/hyperparameter_training.html">fitting length scales</a> and <a class="reference external" href="reference/trust_regions.html">limiting extrapolation</a>. The
+<a class="reference external" href="tutorials/scalability.html">scalability tutorial</a> compares selecting a subset of observations with
+approximating the kernel. The <a class="reference external" href="reference/architecture.html">architecture</a> and <a class="reference external" href="reference/kernel_design.html">kernel design</a> chapters
+describe the code behind both.</p>
 </section>
 <section id="work-with-molecular-data">
 <h2>Work with molecular data<a class="headerlink" href="#work-with-molecular-data" title="Link to this heading">¶</a></h2>
@@ -251,14 +253,14 @@ inspect those results without starting a potential server.</p>
 </section>
 <section id="citation">
 <h2>Citation<a class="headerlink" href="#citation" title="Link to this heading">¶</a></h2>
-<p>Rohit Goswami, <a class="reference external" href="https://doi.org/10.1021/acsphyschemau.6c00038">A Tutorial Review of Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches</a>, <em>ACS Physical Chemistry Au</em>
+<p>Rohit Goswami, <a class="reference external" href="https://doi.org/10.1021/acsphyschemau.6c00038">A Tutorial Review of Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches</a>, <em>American Chemical Society (ACS) Physical Chemistry Au</em>
 6 (4), 633-664 (2026).</p>
-<p>The <a class="reference external" href="https://doi.org/10.24435/materialscloud:6e-xs">Materials Cloud dataset</a> contains the traces and plots used for
-the article. The <a class="reference external" href="https://github.com/lode-org/ChemGP/blob/main/docs/readme_materialscloudarchive.org">archive guide</a> lists the file names and explains how to
-inspect them separately from a current calculation. Cite the dataset
-when you reuse those results.</p>
-<p>ChemGP is available under the <a class="reference external" href="https://github.com/lode-org/ChemGP/blob/main/LICENSE">MIT license</a>. The dataset uses
-<a class="reference external" href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a>.</p>
+<p>The <a class="reference external" href="https://doi.org/10.24435/materialscloud:6e-xs">Materials Cloud dataset</a> for that tutorial review contains the
+traces and plots used for the article. The <a class="reference external" href="https://github.com/lode-org/ChemGP/blob/main/docs/readme_materialscloudarchive.org">archive guide</a> lists the
+file names and explains how to inspect them separately from a current
+calculation. Cite the dataset when you reuse those results.</p>
+<p>ChemGP is available under the <a class="reference external" href="https://github.com/lode-org/ChemGP/blob/main/LICENSE">Massachusetts Institute of Technology (MIT) license</a>.
+The dataset uses <a class="reference external" href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a>.</p>
 <section id="references">
 <h3>References<a class="headerlink" href="#references" title="Link to this heading">¶</a></h3>
 <div class="docutils container" id="id1">
@@ -318,7 +320,7 @@ when you reuse those results.</p>
 <li class="toctree-l1"><a class="reference internal" href="tutorials/dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1"><a class="reference internal" href="tutorials/neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1"><a class="reference internal" href="tutorials/otgpd.html">OTGPD</a></li>
-<li class="toctree-l1"><a class="reference internal" href="tutorials/constant_kernel.html">Constant Kernel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tutorials/constant_kernel.html">Constant kernel</a></li>
 <li class="toctree-l1"><a class="reference internal" href="tutorials/production_minimize.html">Production Minimization</a></li>
 <li class="toctree-l1"><a class="reference internal" href="tutorials/production_saddle.html">Production Saddle Search</a></li>
 <li class="toctree-l1"><a class="reference internal" href="tutorials/production_neb.html">Production NEB</a></li>

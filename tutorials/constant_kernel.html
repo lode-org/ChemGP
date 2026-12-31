@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Constant Kernel - ChemGP documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Production Minimization" href="production_minimize.html" /><link rel="prev" title="OTGPD" href="otgpd.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Constant kernel - ChemGP documentation</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Production Minimization" href="production_minimize.html" /><link rel="prev" title="OTGPD" href="otgpd.html" />
       <link rel="canonical" href="https://chemgp.rgoswami.me/tutorials/constant_kernel.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
@@ -20,11 +20,11 @@
 </style>
     <meta property="og:type" content="website"/>
   <meta property="og:url" content="https://chemgp.rgoswami.me/tutorials/constant_kernel.html"/>
-  <meta property="og:title" content="Constant Kernel"/><meta property="og:image" content="https://chemgp.rgoswami.me/_static/preview.png"/>
+  <meta property="og:title" content="Constant kernel"/><meta property="og:image" content="https://chemgp.rgoswami.me/_static/preview.png"/>
     <meta name="description" content="A uniform change of the energy zero leaves the gradient unchanged. A constant kernel models a shared uncertain offset across all geometries. Write the total..."/>
     <meta property="og:description" content="A uniform change of the energy zero leaves the gradient unchanged. A constant kernel models a shared uncertain offset across all geometries. Write the total..."/><meta name="twitter:card" content="summary_large_image"/>
   
-<meta name="twitter:title" content="Constant Kernel">
+<meta name="twitter:title" content="Constant kernel">
 <meta name="twitter:description" content="A uniform change of the energy zero leaves the gradient unchanged. A constant kernel models a shared uncertain offset across all geometries. Write the total...">
 <meta name="twitter:image" content="https://chemgp.rgoswami.me/_static/preview.png">
 <meta property="og:image:width" content="1200">
@@ -102,7 +102,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="otgpd.html">OTGPD</a></li>
-<li class="toctree-l1 current"><a class="current reference internal" href="#">Constant Kernel</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Constant kernel</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="production_minimize.html">Production Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="production_saddle.html">Production Saddle Search</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="production_neb.html">Production NEB</a></li>
@@ -125,7 +125,7 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#check-the-covariance-blocks">Check the covariance blocks</a></li>
-<li><a class="reference internal" href="#use-random-fourier-features">Use random Fourier features</a></li>
+<li><a class="reference internal" href="#append-a-constant-feature">Append a constant feature</a></li>
 <li><a class="reference internal" href="#set-the-variance">Set the variance</a></li>
 <li><a class="reference internal" href="#check-the-algebra">Check the algebra</a></li>
 </ul>
@@ -168,7 +168,7 @@ data-aria-dark="Switch to auto color mode">
         <span>/</span>
         <meta itemprop="position" content="1" />
       </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-        <strong itemprop="name">Constant Kernel</strong>
+        <strong itemprop="name">Constant kernel</strong>
         <meta itemprop="position" content="2" />
       </li></ol>
     <div class="xl:hidden ml-1">
@@ -182,7 +182,7 @@ data-aria-dark="Switch to auto color mode">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
   <article class="yue dark-code" role="main">
           <section id="constant-kernel">
-<h1>Constant Kernel<a class="headerlink" href="#constant-kernel" title="Link to this heading">¶</a></h1>
+<h1>Constant kernel<a class="headerlink" href="#constant-kernel" title="Link to this heading">¶</a></h1>
 <p>A uniform change of the energy zero leaves the gradient unchanged.
 A constant kernel models a shared uncertain offset across all
 geometries. Write the total covariance as</p>
@@ -200,21 +200,21 @@ is a separate operation.</p>
 <div class="math notranslate nohighlight">
 \[\begin{split}c\begin{pmatrix}1 &amp; 1\\1 &amp; 1\end{pmatrix}.\end{split}\]</div>
 </div>
-<p>This is a shared offset. Independent observation noise would add to
+<p>This contribution is a shared offset. Independent observation noise would add to
 the diagonal alone. With <span class="math notranslate nohighlight">\(N\)</span> energies the contribution is the rank-one
 matrix <span class="math notranslate nohighlight">\(c\,\mathbf{1}\mathbf{1}^{\mathsf T}\)</span> for positive <span class="math notranslate nohighlight">\(c\)</span>.</p>
-<p>All first and mixed coordinate derivatives of the added term vanish.
+<p>All first and mixed coordinate derivatives of this rank-one term vanish.
 It adds nothing directly to the energy-gradient or gradient-gradient
 blocks. Changing the energy block can still change the fitted weights
 and thus the predicted gradient.</p>
 </section>
-<section id="use-random-fourier-features">
-<h2>Use random Fourier features<a class="headerlink" href="#use-random-fourier-features" title="Link to this heading">¶</a></h2>
-<p>Append one constant component <span class="math notranslate nohighlight">\(\sqrt{c}\)</span> to the feature vector. The
-dot product gains <span class="math notranslate nohighlight">\(c\)</span> and the new row of the feature Jacobian is zero.
-The linear model needs one extra coefficient when this component is
-active. See <a class="reference external" href="scalability.html">the feature comparison</a> for how to test errors in both
-energy and gradient.</p>
+<section id="append-a-constant-feature">
+<h2>Append a constant feature<a class="headerlink" href="#append-a-constant-feature" title="Link to this heading">¶</a></h2>
+<p>Append one constant component <span class="math notranslate nohighlight">\(\sqrt{c}\)</span> to the random Fourier feature
+vector. The dot product gains <span class="math notranslate nohighlight">\(c\)</span> and the new row of the feature
+Jacobian is zero. The linear model needs one extra coefficient when
+this component is active. See <a class="reference external" href="scalability.html">the feature comparison</a> for how to test
+errors in both energy and gradient.</p>
 </section>
 <section id="set-the-variance">
 <h2>Set the variance<a class="headerlink" href="#set-the-variance" title="Link to this heading">¶</a></h2>
@@ -230,12 +230,14 @@ following fragment supplies a fixed variance.</p>
 </span></pre></div>
 </div>
 <p>Minimization and band prediction take the configured variance. In the
-GP dimer and OTGPD fits, a positive setting enables a data-dependent
-value. For the mean <span class="math notranslate nohighlight">\(m\)</span> of the shifted training energies, these fits
-use <span class="math notranslate nohighlight">\(\max(1,m^2)\)</span>. Inspect the shifted targets before comparing runs.</p>
-<p>Keep the coordinates and force tolerance fixed when testing this
-choice. Compare gradients at held-out points as well as the result
-of the search. A useful energy offset need not improve the force test.</p>
+GP dimer and optimal transport Gaussian process dimer (OTGPD) fits, a
+positive setting enables a data-dependent value. For the mean <span class="math notranslate nohighlight">\(m\)</span> of
+the shifted training energies, these fits use <span class="math notranslate nohighlight">\(\max(1,m^2)\)</span>. Inspect
+the shifted targets before comparing runs.</p>
+<p>Keep the coordinates, shifted targets and force tolerance fixed when
+testing this choice. Compare gradients at held-out points and the
+result of the search. A useful energy offset need not improve the
+force test.</p>
 </section>
 <section id="check-the-algebra">
 <h2>Check the algebra<a class="headerlink" href="#check-the-algebra" title="Link to this heading">¶</a></h2>

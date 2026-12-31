@@ -7,14 +7,15 @@ Author
 Rohit Goswami
 
 ChemGP fits a Gaussian process (GP) to energies and gradients. The
-optimizer can take several steps on this model between calls to the
+optimizer takes successive steps on this model between calls to the
 potential. The potential still decides whether the proposed structure
 meets the force tolerance.
 
-Start with the two-dimensional example. It runs without a server and
-shows how a calculation can finish before it converges. See
-Installation for build requirements and optional features. The
-Rust API links each method to its signature and source.
+To try the optimizer first, start with the two-dimensional example.
+It runs without a potential server and shows how a calculation can
+finish before it converges. See Installation for build requirements
+and optional features. The Rust API links each method to its
+signature and source.
 
 Choose a calculation
 
@@ -23,7 +24,7 @@ a plane or the largest force on any atom in a molecule.
 
 One structure and a direction. Look for a saddle point with the
 dimer method. Compare the rotation and translation steps with
-Optimal Transport GP Dimer. Check the curvature as well as the force.
+Optimal Transport GP Dimer. Check both the curvature and the force.
 
 Two minima. Construct a nudged elastic band between them. Check the
 largest force on the band before comparing the cost of evaluating one
@@ -38,14 +39,15 @@ Understand the model
 
 Start with regression on a plane. Each energy and gradient supplies
 one value and one derivative per coordinate. For molecules, the
-inverse-distance kernel represents a translated or rotated structure
-with the same set of distances. The constant kernel gives the model
+inverse-distance kernel maps a translated or rotated structure
+to the same set of distances. The constant kernel gives the model
 a way to represent an energy offset.
 
-Read about fitting length scales and limiting extrapolation before
-changing the optimizer. The scalability tutorial compares selecting a
-subset of observations with approximating the kernel. The
-architecture and kernel design chapters describe the code behind both.
+Before changing the GP kernel model or fitting energy gradients with a
+different optimizer, read about fitting length scales and limiting extrapolation. The
+scalability tutorial compares selecting a subset of observations with
+approximating the kernel. The architecture and kernel design chapters
+describe the code behind both.
 
 Work with molecular data
 
@@ -55,16 +57,16 @@ inspect those results without starting a potential server.
 
 Citation
 
-Rohit Goswami, A Tutorial Review of Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches, ACS Physical Chemistry Au
+Rohit Goswami, A Tutorial Review of Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches, American Chemical Society (ACS) Physical Chemistry Au
 6 (4), 633-664 (2026).
 
-The Materials Cloud dataset contains the traces and plots used for
-the article. The archive guide lists the file names and explains how to
-inspect them separately from a current calculation. Cite the dataset
-when you reuse those results.
+The Materials Cloud dataset for that tutorial review contains the
+traces and plots used for the article. The archive guide lists the
+file names and explains how to inspect them separately from a current
+calculation. Cite the dataset when you reuse those results.
 
-ChemGP is available under the MIT license. The dataset uses
-Creative Commons Attribution 4.0.
+ChemGP is available under the Massachusetts Institute of Technology (MIT) license.
+The dataset uses Creative Commons Attribution 4.0.
 
 References
 
@@ -848,9 +850,10 @@ It fits the inverse-distance kernel to 20 geometries, then predicts
 energies and gradients at 50 axial displacements. Each prediction uses
 the same fitted hyperparameters. The random feature seed is 42.
 
-Read leps_rff_quality.jsonl one record at a time. The first record
-gives the errors of the exact Gaussian process (GP) against the LEPS
-surface. The remaining 11 records each give two comparisons.
+After running the example, read leps_rff_quality.jsonl one record at
+a time. The first record gives the errors of the exact Gaussian process
+(GP) against the London-Eyring-Polanyi-Sato (LEPS) surface. The
+remaining 11 records each give two comparisons.
 
 The fields ending in _vs_true measure error against the analytic
 surface. Use them to judge the predictions.
@@ -858,10 +861,10 @@ surface. Use them to judge the predictions.
 The fields ending in _vs_gp measure disagreement with the exact GP.
 Use them to isolate the effect of the feature approximation.
 
-The energy mean absolute error (MAE) averages 50 absolute differences.
-The gradient MAE averages all nine components at all 50 geometries.
-These are selected rows from a run of the example, rounded to four
-significant figures.
+For those predictions, the energy mean absolute error (MAE) averages
+50 absolute differences. The gradient MAE averages all nine components
+at all 50 geometries. These are selected rows from a run of the
+example, rounded to four significant figures.
 
 Predictor | Energy MAE against LEPS | Gradient MAE against LEPS | Energy MAE against GP
 Exact GP | 9.494e-6 | 4.848e-4 | 0
@@ -879,7 +882,7 @@ error of the exact GP against LEPS.
 At 75 terms the approximate predictor happens to be closer to LEPS
 than the exact GP on these displacements. This ordering reverses at
 200 terms. Repeat the comparison on geometries along your own path.
-A small component average can hide a large force on one atom. For a
+A small component average can mask a large force on one atom. For a
 minimization, also check the largest per-atom force and the final
 stopping condition against the original potential.
 
@@ -893,10 +896,10 @@ set of kernel parameters.
 In MinimizationConfig, set fps_history to limit the number of
 geometries in the fit. Zero uses all retained geometries. With a
 positive limit smaller than the history, select_optim_subset keeps
-up to fps_latest_points recent geometries. Farthest point sampling
-(FPS) fills the remaining places. Each step selects the candidate
-whose distance to its nearest selected point is largest. The
-minimizer uses the configured trust metric for these distances.
+up to fps_latest_points recent geometries. Farthest point sampling (FPS)
+fills the remaining places. Each step selects the candidate whose
+distance to its nearest selected point is largest. The minimizer uses
+the configured trust metric for these distances.
 
 For 50 geometries with nine coordinates, a limit of 15 reduces the
 factorization from 500 rows to 150. The minimizer still builds its
@@ -920,8 +923,8 @@ i has mean zero and variance 2\theta_i^2. Differentiating through
 \phi gives the gradient rows. One extra column represents the
 constant kernel. Its derivatives vanish.
 
-For a design matrix Z with M rows and R+1 columns and diagonal
-noise precision P, the system for the weights is
+Let Z be the M \times (R+1) design matrix and P the diagonal
+noise precision. The linear system for the weights is
 
 \[
 (I+Z^{\mathsf T}PZ)\alpha=Z^{\mathsf T}Py.
@@ -1239,9 +1242,9 @@ The configuration reference lists the other fields. Keep the starting
 direction, separation, gradient measure and curvature check with a
 reported result.
 
-# [Constant Kernel](https://chemgp.rgoswami.me/tutorials/constant_kernel.html)
+# [Constant kernel](https://chemgp.rgoswami.me/tutorials/constant_kernel.html)
 
-Constant Kernel
+Constant kernel
 
 A uniform change of the energy zero leaves the gradient unchanged.
 A constant kernel models a shared uncertain offset across all
@@ -1263,22 +1266,22 @@ For two measured energies, the offset contributes the matrix
 c\begin{pmatrix}1 & 1\\1 & 1\end{pmatrix}.
 \]
 
-This is a shared offset. Independent observation noise would add to
+This contribution is a shared offset. Independent observation noise would add to
 the diagonal alone. With N energies the contribution is the rank-one
 matrix c\,\mathbf{1}\mathbf{1}^{\mathsf T} for positive c.
 
-All first and mixed coordinate derivatives of the added term vanish.
+All first and mixed coordinate derivatives of this rank-one term vanish.
 It adds nothing directly to the energy-gradient or gradient-gradient
 blocks. Changing the energy block can still change the fitted weights
 and thus the predicted gradient.
 
-Use random Fourier features
+Append a constant feature
 
-Append one constant component \sqrt{c} to the feature vector. The
-dot product gains c and the new row of the feature Jacobian is zero.
-The linear model needs one extra coefficient when this component is
-active. See the feature comparison for how to test errors in both
-energy and gradient.
+Append one constant component \sqrt{c} to the random Fourier feature
+vector. The dot product gains c and the new row of the feature
+Jacobian is zero. The linear model needs one extra coefficient when
+this component is active. See the feature comparison for how to test
+errors in both energy and gradient.
 
 Set the variance
 
@@ -1296,13 +1299,15 @@ assert_eq!(config.const_sigma2, 1.0);
 ```
 
 Minimization and band prediction take the configured variance. In the
-GP dimer and OTGPD fits, a positive setting enables a data-dependent
-value. For the mean m of the shifted training energies, these fits
-use \max(1,m^2). Inspect the shifted targets before comparing runs.
+GP dimer and optimal transport Gaussian process dimer (OTGPD) fits, a
+positive setting enables a data-dependent value. For the mean m of
+the shifted training energies, these fits use \max(1,m^2). Inspect
+the shifted targets before comparing runs.
 
-Keep the coordinates and force tolerance fixed when testing this
-choice. Compare gradients at held-out points as well as the result
-of the search. A useful energy offset need not improve the force test.
+Keep the coordinates, shifted targets and force tolerance fixed when
+testing this choice. Compare gradients at held-out points and the
+result of the search. A useful energy offset need not improve the
+force test.
 
 Check the algebra
 
@@ -1505,8 +1510,9 @@ Production NEB
 
 Follow the cycloaddition of N2O and C2H4 on a band with two endpoints
 and ten intermediate images. The example compares standard nudged
-elastic band (NEB) with two ways to update a Gaussian process. AIE
-evaluates all intermediate images at an update. OIE selects one.
+elastic band (NEB) with two ways to update a Gaussian process:
+all-images evaluation (AIE) evaluates every intermediate image at an
+update, whereas one-image evaluation (OIE) selects one.
 
 Read the force trace
 
@@ -1515,7 +1521,7 @@ Download the band trace (JSON Lines)
 The archived run uses a climbing image force threshold of
 0.5 eV/Angstrom. Compare the final ci_force for each method with
 conv_tol in the summary. The separate max_force field reports the
-largest force across the band. Both columns below are in eV/Angstrom.
+largest force across the band. Both force columns are in eV/Angstrom.
 
 Method | Calls | Climbing image | Maximum | Peak above reactant (eV)
 NEB | 102 | 0.445 | 2.151 | 0.936
@@ -1533,9 +1539,10 @@ exceed it. Check the remaining images before using this band as a
 relaxed path. AIE needed two fewer calls than OIE here. The number of
 outer iterations also matters when comparing acquisition strategies.
 
-Reproduce each peak by grouping the path_energy records by method,
-sorting by image and subtracting the first energy from the maximum.
-To redraw both panels from the repository root without a server, run
+To compare each acquisition strategy’s peak energy, group the
+path_energy records by method, sort by image and subtract the
+first energy from the maximum. To redraw both panels from the
+repository root without a server, run
 
 ```
 pixi run -e rpc python scripts/plot_rpc_results.py --archive --only neb
@@ -1554,13 +1561,15 @@ pixi run -e rpc python scripts/plot_rpc_results.py --only neb
 
 The program reads reactant_minimized.con and product_minimized.con
 under data/system100/, then refines the endpoints at 0.05 eV/Angstrom.
-SIDPP initializes the path from interatomic distances. The band uses
-energy-weighted springs and a climbing image.
+Sequential image-dependent pair potential (SIDPP) initializes the path
+from interatomic distances. The band uses energy-weighted springs and a
+climbing image.
 
-The all comparison runs neb, aie and oie-enhanced. The enhanced
-variant defaults to --acquisition ucb. Use --method oie separately
-for the variance-based baseline. Save the existing outputs before each
-run. The baseline and enhanced calculations use the same output suffix.
+To compare climbing image strategies on this band, the all option
+runs neb, aie and oie-enhanced. The enhanced variant defaults to
+--acquisition ucb. Use --method oie separately for the
+variance-based baseline. Save the existing outputs before each run.
+The baseline and enhanced calculations use the same output suffix.
 
 Inspect the path
 
@@ -1572,15 +1581,16 @@ system100_neb_path_aie.con contains the ordered geometries.
 
 system100_neb_aie.dat gives the path profile.
 
-system100_neb_sp_aie.con holds the highest-energy image.
+system100_neb_sp_aie.con stores the highest-energy image.
 
 Inspect the path for atom crossings and discontinuous changes in
 bond lengths. If the force criterion passes but the geometry looks
 wrong, check atom ordering and endpoint relaxation first. Keep the
 potential and the number of images fixed while diagnosing the issue.
 
-For a saddle search, take an interior peak and use its two neighbours
-to estimate a tangent. The single peak file contains no direction.
+From the relaxed images of that geometry, take an interior peak and
+use its two neighbours to estimate a tangent for a
+saddle search. The single peak file contains no direction.
 
 # [Following a calculation through the crate](https://chemgp.rgoswami.me/reference/architecture.html)
 
@@ -1687,10 +1697,11 @@ k(x,y)=\sigma^2\exp\left[-\sum_i\theta_{p(i)}^2
        \big(f_i(x)-f_i(y)\big)^2\right].
 \]
 
-The feature index i maps to a parameter index p(i). In this
-convention the exponent has no factor of one half. At equal inputs the
-covariance is \sigma^2. A displacement of 1/\theta in just one
-feature reduces the covariance by a factor of e.
+In that squared exponential term, the feature index i maps to a
+parameter index p(i). In this convention the exponent has no factor
+of one half. At equal inputs the covariance is \sigma^2. A
+displacement of 1/\theta in just one feature reduces the covariance
+by a factor of e.
 
 Choose coordinates and parameters
 
@@ -1701,7 +1712,7 @@ the Muller-Brown plane has a meaning in the chosen coordinate frame.
 Kernel::MolInvDist wraps MolInvDistSE. It uses reciprocal distances
 between moving atoms and between moving and frozen atoms. With m
 moving atoms and q frozen atoms there are m(m-1)/2+mq features.
-There are no frozen-frozen terms. Moving a molecule relative to a
+Frozen-frozen pairs are omitted. Moving a molecule relative to a
 frozen surface changes the moving-frozen distances.
 
 MolInvDistSE::isotropic uses one scale for every pair.
@@ -1770,7 +1781,8 @@ during fitting when the pair scheme uses multiple parameters.
 kernel_blocks_and_hypergrads returns the blocks and their derivatives
 in the order \log\sigma^2,\log\theta_1,\ldots. A derivative with
 respect to \log\theta is \theta times the derivative with respect
-to \theta. The LEPS parameter grid uses the same ordering.
+to \theta. The London-Eyring-Polanyi-Sato (LEPS) parameter grid
+uses the same ordering.
 
 Verify a change
 

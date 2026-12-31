@@ -5,8 +5,9 @@ Production NEB
 
 Follow the cycloaddition of N2O and C2H4 on a band with two endpoints
 and ten intermediate images. The example compares standard nudged
-elastic band (NEB) with two ways to update a Gaussian process. AIE
-evaluates all intermediate images at an update. OIE selects one.
+elastic band (NEB) with two ways to update a Gaussian process:
+all-images evaluation (AIE) evaluates every intermediate image at an
+update, whereas one-image evaluation (OIE) selects one.
 
 Read the force trace
 ~~~~~~~~~~~~~~~~~~~~
@@ -16,7 +17,7 @@ Read the force trace
 The archived run uses a climbing image force threshold of
 0.5 eV/Angstrom. Compare the final ``ci_force`` for each method with
 ``conv_tol`` in the summary. The separate ``max_force`` field reports the
-largest force across the band. Both columns below are in eV/Angstrom.
+largest force across the band. Both force columns are in eV/Angstrom.
 
 .. table::
 
@@ -44,9 +45,10 @@ exceed it. Check the remaining images before using this band as a
 relaxed path. AIE needed two fewer calls than OIE here. The number of
 outer iterations also matters when comparing acquisition strategies.
 
-Reproduce each peak by grouping the ``path_energy`` records by ``method``,
-sorting by ``image`` and subtracting the first energy from the maximum.
-To redraw both panels from the repository root without a server, run
+To compare each acquisition strategy's peak energy, group the
+``path_energy`` records by ``method``, sort by ``image`` and subtract the
+first energy from the maximum. To redraw both panels from the
+repository root without a server, run
 
 .. code:: bash
 
@@ -66,13 +68,15 @@ In a second terminal at the repository root, run
 
 The program reads ``reactant_minimized.con`` and ``product_minimized.con``
 under ``data/system100/``, then refines the endpoints at 0.05 eV/Angstrom.
-SIDPP initializes the path from interatomic distances. The band uses
-energy-weighted springs and a climbing image.
+Sequential image-dependent pair potential (SIDPP) initializes the path
+from interatomic distances. The band uses energy-weighted springs and a
+climbing image.
 
-The ``all`` comparison runs ``neb``, ``aie`` and ``oie-enhanced``. The enhanced
-variant defaults to ``--acquisition ucb``. Use ``--method oie`` separately
-for the variance-based baseline. Save the existing outputs before each
-run. The baseline and enhanced calculations use the same output suffix.
+To compare climbing image strategies on this band, the ``all`` option
+runs ``neb``, ``aie`` and ``oie-enhanced``. The enhanced variant defaults to
+``--acquisition ucb``. Use ``--method oie`` separately for the
+variance-based baseline. Save the existing outputs before each run.
+The baseline and enhanced calculations use the same output suffix.
 
 Inspect the path
 ~~~~~~~~~~~~~~~~
@@ -85,12 +89,13 @@ method also writes three files. For AIE they are
 
 - ``system100_neb_aie.dat`` gives the path profile.
 
-- ``system100_neb_sp_aie.con`` holds the highest-energy image.
+- ``system100_neb_sp_aie.con`` stores the highest-energy image.
 
 Inspect the path for atom crossings and discontinuous changes in
 bond lengths. If the force criterion passes but the geometry looks
 wrong, check atom ordering and endpoint relaxation first. Keep the
 potential and the number of images fixed while diagnosing the issue.
 
-For a `saddle search <production_saddle.html>`_, take an interior peak and use its two neighbours
-to estimate a tangent. The single peak file contains no direction.
+From the relaxed images of that geometry, take an interior peak and
+use its two neighbours to estimate a tangent for a
+`saddle search <production_saddle.html>`_. The single peak file contains no direction.

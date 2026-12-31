@@ -11,7 +11,7 @@
 - [Dimer Method](https://chemgp.rgoswami.me/tutorials/dimer_method.html)
 - [Nudged Elastic Band](https://chemgp.rgoswami.me/tutorials/neb_method.html)
 - [OTGPD](https://chemgp.rgoswami.me/tutorials/otgpd.html)
-- [Constant Kernel](https://chemgp.rgoswami.me/tutorials/constant_kernel.html)
+- [Constant kernel](https://chemgp.rgoswami.me/tutorials/constant_kernel.html)
 - [Production Minimization](https://chemgp.rgoswami.me/tutorials/production_minimize.html)
 - [Production Saddle Search](https://chemgp.rgoswami.me/tutorials/production_saddle.html)
 - [Production NEB](https://chemgp.rgoswami.me/tutorials/production_neb.html)

@@ -14,10 +14,11 @@ exponential term is
     k(x,y)=\sigma^2\exp\left[-\sum_i\theta_{p(i)}^2
            \big(f_i(x)-f_i(y)\big)^2\right].
 
-The feature index :math:`i` maps to a parameter index :math:`p(i)`. In this
-convention the exponent has no factor of one half. At equal inputs the
-covariance is :math:`\sigma^2`. A displacement of :math:`1/\theta` in just one
-feature reduces the covariance by a factor of :math:`e`.
+In that squared exponential term, the feature index :math:`i` maps to a
+parameter index :math:`p(i)`. In this convention the exponent has no factor
+of one half. At equal inputs the covariance is :math:`\sigma^2`. A
+displacement of :math:`1/\theta` in just one feature reduces the covariance
+by a factor of :math:`e`.
 
 Choose coordinates and parameters
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -29,7 +30,7 @@ the `Muller-Brown plane <../tutorials/gp_basics.html>`_ has a meaning in the cho
 ``Kernel::MolInvDist`` wraps ``MolInvDistSE``. It uses reciprocal distances
 between moving atoms and between moving and frozen atoms. With :math:`m`
 moving atoms and :math:`q` frozen atoms there are :math:`m(m-1)/2+mq` features.
-There are no frozen-frozen terms. Moving a molecule relative to a
+Frozen-frozen pairs are omitted. Moving a molecule relative to a
 frozen surface changes the moving-frozen distances.
 
 - ``MolInvDistSE::isotropic`` uses one scale for every pair.
@@ -110,7 +111,8 @@ during fitting when the pair scheme uses multiple parameters.
 ``kernel_blocks_and_hypergrads`` returns the blocks and their derivatives
 in the order :math:`\log\sigma^2,\log\theta_1,\ldots`. A derivative with
 respect to :math:`\log\theta` is :math:`\theta` times the derivative with respect
-to :math:`\theta`. The `LEPS parameter grid <../tutorials/hyperparameter_training.html>`_ uses the same ordering.
+to :math:`\theta`. The `London-Eyring-Polanyi-Sato (LEPS) parameter grid <../tutorials/hyperparameter_training.html>`_
+uses the same ordering.
 
 Verify a change
 ~~~~~~~~~~~~~~~

@@ -1,6 +1,6 @@
 
 
-Constant Kernel
+Constant kernel
 ---------------
 
 A uniform change of the energy zero leaves the gradient unchanged.
@@ -28,23 +28,23 @@ For two measured energies, the offset contributes the matrix
 
     c\begin{pmatrix}1 & 1\\1 & 1\end{pmatrix}.
 
-This is a shared offset. Independent observation noise would add to
+This contribution is a shared offset. Independent observation noise would add to
 the diagonal alone. With :math:`N` energies the contribution is the rank-one
 matrix :math:`c\,\mathbf{1}\mathbf{1}^{\mathsf T}` for positive :math:`c`.
 
-All first and mixed coordinate derivatives of the added term vanish.
+All first and mixed coordinate derivatives of this rank-one term vanish.
 It adds nothing directly to the energy-gradient or gradient-gradient
 blocks. Changing the energy block can still change the fitted weights
 and thus the predicted gradient.
 
-Use random Fourier features
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Append a constant feature
+~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Append one constant component :math:`\sqrt{c}` to the feature vector. The
-dot product gains :math:`c` and the new row of the feature Jacobian is zero.
-The linear model needs one extra coefficient when this component is
-active. See `the feature comparison <scalability.html>`_ for how to test errors in both
-energy and gradient.
+Append one constant component :math:`\sqrt{c}` to the random Fourier feature
+vector. The dot product gains :math:`c` and the new row of the feature
+Jacobian is zero. The linear model needs one extra coefficient when
+this component is active. See `the feature comparison <scalability.html>`_ for how to test
+errors in both energy and gradient.
 
 Set the variance
 ~~~~~~~~~~~~~~~~
@@ -63,13 +63,15 @@ following fragment supplies a fixed variance.
     assert_eq!(config.const_sigma2, 1.0);
 
 Minimization and band prediction take the configured variance. In the
-GP dimer and OTGPD fits, a positive setting enables a data-dependent
-value. For the mean :math:`m` of the shifted training energies, these fits
-use :math:`\max(1,m^2)`. Inspect the shifted targets before comparing runs.
+GP dimer and optimal transport Gaussian process dimer (OTGPD) fits, a
+positive setting enables a data-dependent value. For the mean :math:`m` of
+the shifted training energies, these fits use :math:`\max(1,m^2)`. Inspect
+the shifted targets before comparing runs.
 
-Keep the coordinates and force tolerance fixed when testing this
-choice. Compare gradients at held-out points as well as the result
-of the search. A useful energy offset need not improve the force test.
+Keep the coordinates, shifted targets and force tolerance fixed when
+testing this choice. Compare gradients at held-out points and the
+result of the search. A useful energy offset need not improve the
+force test.
 
 Check the algebra
 ~~~~~~~~~~~~~~~~~

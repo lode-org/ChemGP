@@ -102,7 +102,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/dimer_method.html">Dimer Method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/neb_method.html">Nudged Elastic Band</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/otgpd.html">OTGPD</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/constant_kernel.html">Constant Kernel</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/constant_kernel.html">Constant kernel</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/production_minimize.html">Production Minimization</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/production_saddle.html">Production Saddle Search</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../tutorials/production_neb.html">Production NEB</a></li>
@@ -191,10 +191,11 @@ exponential term is</p>
 \[k(x,y)=\sigma^2\exp\left[-\sum_i\theta_{p(i)}^2
        \big(f_i(x)-f_i(y)\big)^2\right].\]</div>
 </div>
-<p>The feature index <span class="math notranslate nohighlight">\(i\)</span> maps to a parameter index <span class="math notranslate nohighlight">\(p(i)\)</span>. In this
-convention the exponent has no factor of one half. At equal inputs the
-covariance is <span class="math notranslate nohighlight">\(\sigma^2\)</span>. A displacement of <span class="math notranslate nohighlight">\(1/\theta\)</span> in just one
-feature reduces the covariance by a factor of <span class="math notranslate nohighlight">\(e\)</span>.</p>
+<p>In that squared exponential term, the feature index <span class="math notranslate nohighlight">\(i\)</span> maps to a
+parameter index <span class="math notranslate nohighlight">\(p(i)\)</span>. In this convention the exponent has no factor
+of one half. At equal inputs the covariance is <span class="math notranslate nohighlight">\(\sigma^2\)</span>. A
+displacement of <span class="math notranslate nohighlight">\(1/\theta\)</span> in just one feature reduces the covariance
+by a factor of <span class="math notranslate nohighlight">\(e\)</span>.</p>
 <section id="choose-coordinates-and-parameters">
 <h2>Choose coordinates and parameters<a class="headerlink" href="#choose-coordinates-and-parameters" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Kernel::Cartesian</span></code> wraps <code class="docutils literal notranslate"><span class="pre">CartesianSE</span></code>. Its features are the input
@@ -203,7 +204,7 @@ the <a class="reference external" href="../tutorials/gp_basics.html">Muller-Brow
 <p><code class="docutils literal notranslate"><span class="pre">Kernel::MolInvDist</span></code> wraps <code class="docutils literal notranslate"><span class="pre">MolInvDistSE</span></code>. It uses reciprocal distances
 between moving atoms and between moving and frozen atoms. With <span class="math notranslate nohighlight">\(m\)</span>
 moving atoms and <span class="math notranslate nohighlight">\(q\)</span> frozen atoms there are <span class="math notranslate nohighlight">\(m(m-1)/2+mq\)</span> features.
-There are no frozen-frozen terms. Moving a molecule relative to a
+Frozen-frozen pairs are omitted. Moving a molecule relative to a
 frozen surface changes the moving-frozen distances.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">MolInvDistSE::isotropic</span></code> uses one scale for every pair.</p></li>
@@ -287,7 +288,8 @@ during fitting when the pair scheme uses multiple parameters.</p>
 <p><code class="docutils literal notranslate"><span class="pre">kernel_blocks_and_hypergrads</span></code> returns the blocks and their derivatives
 in the order <span class="math notranslate nohighlight">\(\log\sigma^2,\log\theta_1,\ldots\)</span>. A derivative with
 respect to <span class="math notranslate nohighlight">\(\log\theta\)</span> is <span class="math notranslate nohighlight">\(\theta\)</span> times the derivative with respect
-to <span class="math notranslate nohighlight">\(\theta\)</span>. The <a class="reference external" href="../tutorials/hyperparameter_training.html">LEPS parameter grid</a> uses the same ordering.</p>
+to <span class="math notranslate nohighlight">\(\theta\)</span>. The <a class="reference external" href="../tutorials/hyperparameter_training.html">London-Eyring-Polanyi-Sato (LEPS) parameter grid</a>
+uses the same ordering.</p>
 </section>
 <section id="verify-a-change">
 <h2>Verify a change<a class="headerlink" href="#verify-a-change" title="Link to this heading">¶</a></h2>
