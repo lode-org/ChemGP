@@ -374,8 +374,10 @@ pub fn otgpd(
     // Initial data generation (C++ AtomicDimer::execute pattern)
     // 1. Evaluate midpoint
     let (e_r, g_r) = oracle(&r);
-    td.add_point(&r, e_r, &g_r)
-        .expect("add_point failed: invalid data");
+    crate::error::require_ok(
+        td.add_point(&r, e_r, &g_r),
+        "add_point failed: invalid data",
+    );
     oracle_calls += 1;
 
     // Optional random perturbations (off by default for molecular systems)
@@ -388,8 +390,10 @@ pub fn otgpd(
             let x_p: Vec<f64> = r.iter().zip(perturb.iter()).map(|(a, b)| a + b).collect();
             let (e_p, g_p) = oracle(&x_p);
             if e_p.is_finite() && e_p < 1e6 {
-                td.add_point(&x_p, e_p, &g_p)
-                    .expect("add_point failed: invalid data");
+                crate::error::require_ok(
+                    td.add_point(&x_p, e_p, &g_p),
+                    "add_point failed: invalid data",
+                );
                 oracle_calls += 1;
             }
         }
@@ -402,8 +406,10 @@ pub fn otgpd(
         .map(|(r, o)| r + cfg.dimer_sep * o)
         .collect();
     let (e_r1, g_r1) = oracle(&r1);
-    td.add_point(&r1, e_r1, &g_r1)
-        .expect("add_point failed: invalid data");
+    crate::error::require_ok(
+        td.add_point(&r1, e_r1, &g_r1),
+        "add_point failed: invalid data",
+    );
     oracle_calls += 1;
 
     // Cache midpoint gradient for initial rotation (midpoint position is fixed)
@@ -435,8 +441,10 @@ pub fn otgpd(
                 .collect();
             let (e1_cur, g1_cur) = oracle(&r1_cur);
             oracle_calls += 1;
-            td.add_point(&r1_cur, e1_cur, &g1_cur)
-                .expect("add_point failed: invalid data");
+            crate::error::require_ok(
+                td.add_point(&r1_cur, e1_cur, &g1_cur),
+                "add_point failed: invalid data",
+            );
             g1_cached = g1_cur;
 
             // Rotate using Kastner-Sherwood parabolic fit
@@ -467,8 +475,10 @@ pub fn otgpd(
                 .collect();
             let (e1_trial, g1_trial) = oracle(&r1_trial);
             oracle_calls += 1;
-            td.add_point(&r1_trial, e1_trial, &g1_trial)
-                .expect("add_point failed: invalid data");
+            crate::error::require_ok(
+                td.add_point(&r1_trial, e1_trial, &g1_trial),
+                "add_point failed: invalid data",
+            );
 
             let c_trial = curvature(&g0_cached, &g1_trial, &orient_trial, cfg.dimer_sep);
 
@@ -531,8 +541,10 @@ pub fn otgpd(
             .collect();
         let (e1_final, g1_final) = oracle(&r1_final);
         oracle_calls += 1;
-        td.add_point(&r1_final, e1_final, &g1_final)
-            .expect("add_point failed: invalid data");
+        crate::error::require_ok(
+            td.add_point(&r1_final, e1_final, &g1_final),
+            "add_point failed: invalid data",
+        );
         g1_cached = g1_final;
     }
 
@@ -572,12 +584,9 @@ pub fn otgpd(
 
     for outer_iter in 0..cfg.max_outer_iter {
         // Restart from latest converged state (C++ defineStartPath)
-        if let Some(ref rc) = r_latest_conv {
+        if let (Some(ref rc), Some(ref oc)) = (&r_latest_conv, &orient_latest_conv) {
             r = rc.clone();
-            orient = orient_latest_conv
-                .as_ref()
-                .expect("orient_latest_conv should be Some after convergence")
-                .clone();
+            orient = oc.clone();
         } else {
             r = r_init.clone();
             orient = orient_init.clone();
@@ -612,15 +621,17 @@ pub fn otgpd(
         let (mut y_sub, grad_sub) = cfg.prior_mean.residualize_training_data(&td_sub);
         y_sub.extend_from_slice(&grad_sub);
 
-        let mut gp_sub = GPModel::new(
-            kern,
-            &td_sub,
-            y_sub.clone(),
-            cfg.noise_e,
-            cfg.noise_g,
-            cfg.jitter,
-        )
-        .expect("GPModel::new failed: invalid training data or kernel params");
+        let mut gp_sub = crate::error::require_ok(
+            GPModel::new(
+                kern,
+                &td_sub,
+                y_sub.clone(),
+                cfg.noise_e,
+                cfg.noise_g,
+                cfg.jitter,
+            ),
+            "GPModel::new failed: invalid training data or kernel params",
+        );
         // Dynamic constSigma2 (MATLAB atomic_GP_dimer.m:453): max(1, mean_y^2)
         // Uses SHIFTED energies (y_sub[0..n]), not raw. Raw energies at -43 eV would
         // give const_sigma2 = 1849 and corrupt the covariance matrix.
@@ -853,8 +864,10 @@ pub fn otgpd(
         // Oracle evaluation
         let (e_true, g_true) = oracle(&r);
         oracle_calls += 1;
-        td.add_point(&r, e_true, &g_true)
-            .expect("add_point failed: invalid data");
+        crate::error::require_ok(
+            td.add_point(&r, e_true, &g_true),
+            "add_point failed: invalid data",
+        );
         latest_g_inf = g_true.iter().map(|x| x.abs()).fold(0.0f64, f64::max);
 
         let mut c_true = f64::NAN;
@@ -866,8 +879,10 @@ pub fn otgpd(
                 .collect();
             let (e_r1, g_r1) = oracle(&r1_cur);
             oracle_calls += 1;
-            td.add_point(&r1_cur, e_r1, &g_r1)
-                .expect("add_point failed: invalid data");
+            crate::error::require_ok(
+                td.add_point(&r1_cur, e_r1, &g_r1),
+                "add_point failed: invalid data",
+            );
             // True rotation (Kastner-Sherwood ImprovedDimer) at evaluated position.
             // GP cannot resolve curvature at dimer_sep ~ 0.01A; oracle-based
             // rotation is essential for molecular systems.
@@ -900,8 +915,10 @@ pub fn otgpd(
                     .collect();
                 let (e1_trial, g1_trial) = oracle(&r1_trial);
                 oracle_calls += 1;
-                td.add_point(&r1_trial, e1_trial, &g1_trial)
-                    .expect("add_point failed: invalid data");
+                crate::error::require_ok(
+                    td.add_point(&r1_trial, e1_trial, &g1_trial),
+                    "add_point failed: invalid data",
+                );
 
                 // Parabolic fit for optimal rotation angle
                 let f_rot_trial = rotational_force(&g_true, &g1_trial, &tau_trial, cfg.dimer_sep);

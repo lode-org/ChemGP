@@ -249,6 +249,7 @@ dependencies = [
  "readcon-core",
  "rgdesc-core",
  "rgpot-core",
+ "rgsafemath-core",
  "serde",
  "serde_json",
 ]
@@ -1530,6 +1531,11 @@ dependencies = [
  "tokio",
  "tokio-util",
 ]
+
+[[package]]
+name = "rgsafemath-core"
+version = "0.2.0"
+source = "git+https://github.com/OmniPotentRPC/rgsafemath?tag=v0.2.0#b802d5faa0fb21e4601ab55af861578a2f262695"
 
 [[package]]
 name = "rustix"

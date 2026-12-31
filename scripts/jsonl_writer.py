@@ -98,6 +98,11 @@ def main():
     parser = argparse.ArgumentParser(
         description="TCP JSONL writer for ChemGP optimizers"
     )
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Interface address to bind (default: loopback 127.0.0.1)",
+    )
     parser.add_argument("--port", type=int, default=9876)
     parser.add_argument("--output", required=True, help="JSONL output file path")
     args = parser.parse_args()
@@ -105,14 +110,16 @@ def main():
     outfile = open(args.output, "w")
     lock = threading.Lock()
 
-    srv = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    family, socktype, proto, _, sockaddr = socket.getaddrinfo(
+        args.host, args.port, type=socket.SOCK_STREAM
+    )[0]
+    srv = socket.socket(family, socktype, proto)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    srv.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)  # dual-stack
-    srv.bind(("::", args.port))
+    srv.bind(sockaddr)
     srv.listen(4)
     srv.settimeout(1.0)
 
-    print(f"JSONL writer on [::]:{args.port} -> {args.output}")
+    print(f"JSONL writer on {args.host}:{args.port} -> {args.output}")
     sys.stdout.flush()
 
     running = True
