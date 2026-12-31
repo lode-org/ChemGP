@@ -5,11 +5,13 @@
 //! - CON file reading via readcon-core
 //! - Unified `read_structure` dispatcher
 
+use crate::distances::euclidean_distance;
 use chemfiles::{Frame, Trajectory};
 use readcon_core::helpers::symbol_to_atomic_number;
 use readcon_core::iterators::ConFrameIterator;
 use readcon_core::types::ConFrameBuilder;
 use readcon_core::writer::ConFrameWriter;
+use rgsafemath_core::{blue_norm2, repro_dot, triclinic_cell_certified};
 
 /// A molecular configuration.
 #[derive(Debug, Clone)]
@@ -91,21 +93,12 @@ pub fn read_con(path: &str) -> Result<Vec<MolConfig>, String> {
             // Non-periodic default
             [[20.0, 0.0, 0.0], [0.0, 20.0, 0.0], [0.0, 0.0, 20.0]]
         } else {
-            let ar = alpha.to_radians();
-            let br = beta.to_radians();
-            let gr = gamma.to_radians();
-            let cos_g = gr.cos();
-            let sin_g = gr.sin();
-            let cos_b = br.cos();
-            let cos_a = ar.cos();
-
-            let bx = b * cos_g;
-            let by = b * sin_g;
-            let cx = c * cos_b;
-            let cy = c * (cos_a - cos_b * cos_g) / sin_g;
-            let cz = (c * c - cx * cx - cy * cy).max(0.0).sqrt();
-
-            [[a, 0.0, 0.0], [bx, by, 0.0], [cx, cy, cz]]
+            let tc = triclinic_cell_certified(a, b, c, alpha, beta, gamma);
+            [
+                [tc.h[0], tc.h[1], tc.h[2]],
+                [tc.h[3], tc.h[4], tc.h[5]],
+                [tc.h[6], tc.h[7], tc.h[8]],
+            ]
         };
 
         configs.push(MolConfig {
@@ -316,12 +309,7 @@ pub fn write_neb_dat(
     // Cumulative reaction coordinate (Cartesian distance)
     let mut rxn_coord = vec![0.0f64; n];
     for i in 1..n {
-        let d: f64 = images[i]
-            .iter()
-            .zip(images[i - 1].iter())
-            .map(|(a, b)| (a - b).powi(2))
-            .sum::<f64>()
-            .sqrt();
+        let d = euclidean_distance(&images[i], &images[i - 1]);
         rxn_coord[i] = rxn_coord[i - 1] + d;
     }
 
@@ -335,13 +323,9 @@ pub fn write_neb_dat(
                 .zip(images[i - 1].iter())
                 .map(|(a, b)| a - b)
                 .collect();
-            let tau_norm = tau.iter().map(|v| v * v).sum::<f64>().sqrt();
+            let tau_norm = blue_norm2(&tau);
             if tau_norm > 1e-12 {
-                let g_dot_tau: f64 = gradients[i]
-                    .iter()
-                    .zip(tau.iter())
-                    .map(|(g, t)| g * t)
-                    .sum::<f64>();
+                let g_dot_tau = repro_dot(&gradients[i], &tau);
                 -g_dot_tau / tau_norm
             } else {
                 0.0

@@ -24,6 +24,9 @@ use crate::types::{GPModel, TrainingData};
 use crate::StopReason;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
+use rgsafemath_core::{
+    atan_certified, blue_norm2, sin_certified, sincos_certified, tan_certified, ReproAcc,
+};
 use serde::{Deserialize, Serialize};
 
 /// OTGPD configuration.
@@ -197,7 +200,7 @@ fn limit_per_atom_step(r: &[f64], r_new: &mut [f64], n_atoms: usize, ratio_at_li
         let dx = r_new[3 * i] - r[3 * i];
         let dy = r_new[3 * i + 1] - r[3 * i + 1];
         let dz = r_new[3 * i + 2] - r[3 * i + 2];
-        atom_steps[i] = (dx * dx + dy * dy + dz * dz).sqrt();
+        atom_steps[i] = blue_norm2(&[dx, dy, dz]);
     }
 
     // Minimum interatomic distance per atom
@@ -207,7 +210,7 @@ fn limit_per_atom_step(r: &[f64], r_new: &mut [f64], n_atoms: usize, ratio_at_li
             let dx = r[3 * i] - r[3 * j];
             let dy = r[3 * i + 1] - r[3 * j + 1];
             let dz = r[3 * i + 2] - r[3 * j + 2];
-            let d = (dx * dx + dy * dy + dz * dz).sqrt();
+            let d = blue_norm2(&[dx, dy, dz]);
             min_dists[i] = min_dists[i].min(d);
             min_dists[j] = min_dists[j].min(d);
         }
@@ -279,18 +282,19 @@ fn rotate_on_gp(
         let c0 = curvature(&g0, &g1, orient, sep);
         best_c = c0;
 
-        let dtheta = 0.5 * (0.5 * f_rot_norm / (c0.abs() + 1e-10)).atan();
+        let dtheta = 0.5 * atan_certified(0.5 * f_rot_norm / (c0.abs() + 1e-10));
         if dtheta < cfg.t_angle_rot {
             break;
         }
 
         let orient_rot: Vec<f64> = f_rot.iter().map(|x| x / f_rot_norm).collect();
+        let (sin_dt, cos_dt) = sincos_certified(dtheta);
 
         // Trial rotation
         let orient_trial: Vec<f64> = orient
             .iter()
             .zip(orient_rot.iter())
-            .map(|(o, r)| dtheta.cos() * o + dtheta.sin() * r)
+            .map(|(o, r)| cos_dt * o + sin_dt * r)
             .collect();
         let orient_trial = normalize_vec(&orient_trial);
 
@@ -307,15 +311,14 @@ fn rotate_on_gp(
         let orient_rot_trial: Vec<f64> = orient
             .iter()
             .zip(orient_rot.iter())
-            .map(|(o, r)| -dtheta.sin() * o + dtheta.cos() * r)
+            .map(|(o, r)| -sin_dt * o + cos_dt * r)
             .collect();
         let orient_rot_trial = normalize_vec(&orient_rot_trial);
 
         let f_dtheta = vec_dot(&f_rot_trial, &orient_rot_trial);
         let f_0 = vec_dot(&f_rot, &orient_rot);
 
-        let sin2 = (2.0 * dtheta).sin();
-        let cos2 = (2.0 * dtheta).cos();
+        let (sin2, cos2) = sincos_certified(2.0 * dtheta);
 
         if sin2.abs() < 1e-12 {
             *orient = orient_trial;
@@ -324,15 +327,16 @@ fn rotate_on_gp(
 
         let a1 = (f_dtheta - f_0 * cos2) / (2.0 * sin2);
         let b1 = -0.5 * f_0;
-        let angle_rot = 0.5 * (b1 / (a1 + 1e-18)).atan();
+        let angle_rot = 0.5 * atan_certified(b1 / (a1 + 1e-18));
 
         // EON-style curvature improvement check
         let mut angle_final = angle_rot;
-        let mut c_est =
-            c0 + a1 * ((2.0 * angle_final).cos() - 1.0) + b1 * (2.0 * angle_final).sin();
+        let (sin2_af, cos2_af) = sincos_certified(2.0 * angle_final);
+        let mut c_est = c0 + a1 * (cos2_af - 1.0) + b1 * sin2_af;
         if c_est > c0 {
             angle_final += std::f64::consts::FRAC_PI_2;
-            c_est = c0 + a1 * ((2.0 * angle_final).cos() - 1.0) + b1 * (2.0 * angle_final).sin();
+            let (sin2_af2, cos2_af2) = sincos_certified(2.0 * angle_final);
+            c_est = c0 + a1 * (cos2_af2 - 1.0) + b1 * sin2_af2;
         }
 
         // If rotation still worsens curvature, don't rotate
@@ -340,10 +344,11 @@ fn rotate_on_gp(
             break;
         }
 
+        let (sin_af, cos_af) = sincos_certified(angle_final);
         let orient_new: Vec<f64> = orient
             .iter()
             .zip(orient_rot.iter())
-            .map(|(o, r)| angle_final.cos() * o + angle_final.sin() * r)
+            .map(|(o, r)| cos_af * o + sin_af * r)
             .collect();
         let new_orient = normalize_vec(&orient_new);
         *orient = new_orient;
@@ -427,7 +432,7 @@ pub fn otgpd(
                 let f_rot = rotational_force(&g0_cached, &g1_cached, &orient, cfg.dimer_sep);
                 let f_rot_norm = vec_norm(&f_rot);
                 let c0 = curvature(&g0_cached, &g1_cached, &orient, cfg.dimer_sep);
-                let dtheta = 0.5 * (0.5 * f_rot_norm / (c0.abs() + 1e-10)).atan();
+                let dtheta = 0.5 * atan_certified(0.5 * f_rot_norm / (c0.abs() + 1e-10));
                 if dtheta < cfg.t_angle_rot {
                     break;
                 }
@@ -456,14 +461,15 @@ pub fn otgpd(
                 break;
             }
 
-            let dtheta = 0.5 * (0.5 * f_rot_norm / (c0.abs() + 1e-10)).atan();
+            let dtheta = 0.5 * atan_certified(0.5 * f_rot_norm / (c0.abs() + 1e-10));
             let orient_rot: Vec<f64> = f_rot.iter().map(|x| x / f_rot_norm).collect();
+            let (sin_dt, cos_dt) = sincos_certified(dtheta);
 
             // Trial rotation
             let orient_trial: Vec<f64> = orient
                 .iter()
                 .zip(orient_rot.iter())
-                .map(|(o, rv)| dtheta.cos() * o + dtheta.sin() * rv)
+                .map(|(o, rv)| cos_dt * o + sin_dt * rv)
                 .collect();
             let orient_trial = normalize_vec(&orient_trial);
 
@@ -487,14 +493,13 @@ pub fn otgpd(
             let orient_rot_trial: Vec<f64> = orient
                 .iter()
                 .zip(orient_rot.iter())
-                .map(|(o, rv)| -dtheta.sin() * o + dtheta.cos() * rv)
+                .map(|(o, rv)| -sin_dt * o + cos_dt * rv)
                 .collect();
             let orient_rot_trial = normalize_vec(&orient_rot_trial);
 
             let f_dtheta = vec_dot(&f_rot_trial, &orient_rot_trial);
             let f_0 = vec_dot(&f_rot, &orient_rot);
-            let sin2 = (2.0 * dtheta).sin();
-            let cos2 = (2.0 * dtheta).cos();
+            let (sin2, cos2) = sincos_certified(2.0 * dtheta);
 
             if sin2.abs() < 1e-12 {
                 orient = orient_trial;
@@ -504,22 +509,23 @@ pub fn otgpd(
 
             let a1 = (f_dtheta - f_0 * cos2) / (2.0 * sin2);
             let b1 = -0.5 * f_0;
-            let angle_rot = 0.5 * (b1 / (a1 + 1e-18)).atan();
+            let angle_rot = 0.5 * atan_certified(b1 / (a1 + 1e-18));
 
             let mut angle_final = angle_rot;
-            let mut c_est =
-                c0 + a1 * ((2.0 * angle_final).cos() - 1.0) + b1 * (2.0 * angle_final).sin();
+            let (sin2_af, cos2_af) = sincos_certified(2.0 * angle_final);
+            let mut c_est = c0 + a1 * (cos2_af - 1.0) + b1 * sin2_af;
             if c_est > c0 {
                 angle_final += std::f64::consts::FRAC_PI_2;
-                c_est =
-                    c0 + a1 * ((2.0 * angle_final).cos() - 1.0) + b1 * (2.0 * angle_final).sin();
+                let (sin2_af2, cos2_af2) = sincos_certified(2.0 * angle_final);
+                c_est = c0 + a1 * (cos2_af2 - 1.0) + b1 * sin2_af2;
             }
 
             if c_est < c0 {
+                let (sin_af, cos_af) = sincos_certified(angle_final);
                 let orient_new: Vec<f64> = orient
                     .iter()
                     .zip(orient_rot.iter())
-                    .map(|(o, rv)| angle_final.cos() * o + angle_final.sin() * rv)
+                    .map(|(o, rv)| cos_af * o + sin_af * rv)
                     .collect();
                 orient = normalize_vec(&orient_new);
             } else if c_trial < c0 {
@@ -637,7 +643,11 @@ pub fn otgpd(
         // give const_sigma2 = 1849 and corrupt the covariance matrix.
         let const_sigma2 = if cfg.const_sigma2 > 0.0 {
             let n = td_sub.npoints() as f64;
-            let mean_y = y_sub[..td_sub.npoints()].iter().sum::<f64>() / n;
+            let mut y_acc = ReproAcc::new();
+            for &v in &y_sub[..td_sub.npoints()] {
+                y_acc.add(v);
+            }
+            let mean_y = y_acc.value() / n;
             (mean_y * mean_y).max(1.0)
         } else {
             0.0
@@ -756,7 +766,7 @@ pub fn otgpd(
             } else {
                 // Positive curvature: move uphill along dimer axis (C++ Dimer.cpp:161-180)
                 // F_eff = -(F.orient)*orient where F=-G, so F_eff = (G.orient)*orient
-                let g_dot_o: f64 = g0.iter().zip(orient.iter()).map(|(g, o)| g * o).sum();
+                let g_dot_o = vec_dot(&g0, &orient);
                 let f_along: Vec<f64> = orient.iter().map(|o| g_dot_o * o).collect();
                 let fn_val = vec_norm(&f_along);
                 trans_hist.reset();
@@ -895,16 +905,17 @@ pub fn otgpd(
                 }
 
                 let c0 = curvature(&g_true, &g1_rot, &orient, cfg.dimer_sep);
-                let dtheta = 0.5 * (0.5 * f_rot_norm / (c0.abs() + 1e-10)).atan();
+                let dtheta = 0.5 * atan_certified(0.5 * f_rot_norm / (c0.abs() + 1e-10));
                 if dtheta < cfg.t_angle_rot {
                     break;
                 }
 
                 let theta: Vec<f64> = f_rot.iter().map(|x| x / f_rot_norm).collect();
+                let (sin_dt, cos_dt) = sincos_certified(dtheta);
                 let tau_trial: Vec<f64> = orient
                     .iter()
                     .zip(theta.iter())
-                    .map(|(o, t)| dtheta.cos() * o + dtheta.sin() * t)
+                    .map(|(o, t)| cos_dt * o + sin_dt * t)
                     .collect();
                 let tau_trial = normalize_vec(&tau_trial);
 
@@ -925,13 +936,12 @@ pub fn otgpd(
                 let theta_perp: Vec<f64> = orient
                     .iter()
                     .zip(theta.iter())
-                    .map(|(o, t)| -dtheta.sin() * o + dtheta.cos() * t)
+                    .map(|(o, t)| -sin_dt * o + cos_dt * t)
                     .collect();
                 let theta_perp = normalize_vec(&theta_perp);
                 let f_dtheta = vec_dot(&f_rot_trial, &theta_perp);
                 let f_0 = vec_dot(&f_rot, &theta);
-                let sin2 = (2.0 * dtheta).sin();
-                let cos2 = (2.0 * dtheta).cos();
+                let (sin2, cos2) = sincos_certified(2.0 * dtheta);
 
                 if sin2.abs() < 1e-12 {
                     orient = tau_trial;
@@ -942,37 +952,33 @@ pub fn otgpd(
 
                 let a1 = (f_dtheta - f_0 * cos2) / (2.0 * sin2);
                 let b1 = -0.5 * f_0;
-                let mut angle_final = 0.5 * (b1 / (a1 + 1e-18)).atan();
-                let mut c_est =
-                    c0 + a1 * ((2.0 * angle_final).cos() - 1.0) + b1 * (2.0 * angle_final).sin();
+                let mut angle_final = 0.5 * atan_certified(b1 / (a1 + 1e-18));
+                let (sin2_af, cos2_af) = sincos_certified(2.0 * angle_final);
+                let mut c_est = c0 + a1 * (cos2_af - 1.0) + b1 * sin2_af;
                 if c_est > c0 {
                     angle_final += std::f64::consts::FRAC_PI_2;
-                    c_est = c0
-                        + a1 * ((2.0 * angle_final).cos() - 1.0)
-                        + b1 * (2.0 * angle_final).sin();
+                    let (sin2_af2, cos2_af2) = sincos_certified(2.0 * angle_final);
+                    c_est = c0 + a1 * (cos2_af2 - 1.0) + b1 * sin2_af2;
                 }
 
                 if c_est < c0 {
+                    let (sin_af, cos_af) = sincos_certified(angle_final);
                     let orient_new: Vec<f64> = orient
                         .iter()
                         .zip(theta.iter())
-                        .map(|(o, t)| angle_final.cos() * o + angle_final.sin() * t)
+                        .map(|(o, t)| cos_af * o + sin_af * t)
                         .collect();
                     orient = normalize_vec(&orient_new);
                     // Interpolate g1 at optimal angle (Kastner-Sherwood Eq. 8)
                     if dtheta.abs() > 1e-15 {
+                        let sr1 = sin_certified(dtheta - angle_final) / sin_dt;
+                        let sr2 = sin_af / sin_dt;
+                        let cc = 1.0 - cos_af - sin_af * tan_certified(dtheta * 0.5);
                         g1_rot = g1_rot
                             .iter()
                             .zip(g1_trial.iter())
                             .zip(g_true.iter())
-                            .map(|((g1v, g1pv), g0v)| {
-                                let sr1 = (dtheta - angle_final).sin() / dtheta.sin();
-                                let sr2 = angle_final.sin() / dtheta.sin();
-                                let cc = 1.0
-                                    - angle_final.cos()
-                                    - angle_final.sin() * (dtheta * 0.5).tan();
-                                sr1 * g1v + sr2 * g1pv + cc * g0v
-                            })
+                            .map(|((g1v, g1pv), g0v)| sr1 * g1v + sr2 * g1pv + cc * g0v)
                             .collect();
                     } else {
                         g1_rot = g1_trial;

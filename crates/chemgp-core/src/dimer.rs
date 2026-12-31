@@ -24,6 +24,9 @@ use crate::types::{GPModel, TrainingData};
 use crate::StopReason;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
+use rgsafemath_core::{
+    acos_certified, atan_certified, sin_certified, sincos_certified, tan_certified, ReproAcc,
+};
 use serde::{Deserialize, Serialize};
 
 /// Current state of the dimer.
@@ -242,18 +245,19 @@ fn rotate_dimer_newton(
     let (g0, g1, _) = predict_dimer_gradients(state, model, y_std);
     let c0 = curvature(&g0, &g1, &orient, state.dimer_sep);
 
-    let dtheta = 0.5 * (0.5 * f_rot_norm / (c0.abs() + 1e-10)).atan();
+    let dtheta = 0.5 * atan_certified(0.5 * f_rot_norm / (c0.abs() + 1e-10));
     if dtheta < config.t_angle_rot {
         return Some(c0);
     }
 
     let orient_rot: Vec<f64> = f_rot_direction.iter().map(|x| x / f_rot_norm).collect();
+    let (sin_dt, cos_dt) = sincos_certified(dtheta);
 
     // Trial rotation
     let orient_trial: Vec<f64> = orient
         .iter()
         .zip(orient_rot.iter())
-        .map(|(o, r)| dtheta.cos() * o + dtheta.sin() * r)
+        .map(|(o, r)| cos_dt * o + sin_dt * r)
         .collect();
     let orient_trial = normalize_vec(&orient_trial);
 
@@ -273,15 +277,14 @@ fn rotate_dimer_newton(
     let orient_rot_trial: Vec<f64> = orient
         .iter()
         .zip(orient_rot.iter())
-        .map(|(o, r)| -dtheta.sin() * o + dtheta.cos() * r)
+        .map(|(o, r)| -sin_dt * o + cos_dt * r)
         .collect();
     let orient_rot_trial = normalize_vec(&orient_rot_trial);
     let f_dtheta = vec_dot(&f_rot_trial, &orient_rot_trial);
     let f_0 = vec_dot(f_rot_direction, &orient_rot);
 
     // Parabolic fit
-    let sin2 = (2.0 * dtheta).sin();
-    let cos2 = (2.0 * dtheta).cos();
+    let (sin2, cos2) = sincos_certified(2.0 * dtheta);
 
     if sin2.abs() < 1e-12 {
         state.orient = orient_trial;
@@ -291,15 +294,17 @@ fn rotate_dimer_newton(
     let a1 = (f_dtheta - f_0 * cos2) / (2.0 * sin2);
     let b1 = -0.5 * f_0;
 
-    let angle_rot = 0.5 * (b1 / (a1 + 1e-18)).atan();
+    let angle_rot = 0.5 * atan_certified(b1 / (a1 + 1e-18));
 
     // Ensure minimum, not maximum (EON ImprovedDimer logic)
     let mut angle_final = angle_rot;
-    let mut c_est = c0 + a1 * ((2.0 * angle_final).cos() - 1.0) + b1 * (2.0 * angle_final).sin();
+    let (sin2_af, cos2_af) = sincos_certified(2.0 * angle_final);
+    let mut c_est = c0 + a1 * (cos2_af - 1.0) + b1 * sin2_af;
     if c_est > c0 {
         // Curvature got worse: try pi/2 shift
         angle_final += std::f64::consts::FRAC_PI_2;
-        c_est = c0 + a1 * ((2.0 * angle_final).cos() - 1.0) + b1 * (2.0 * angle_final).sin();
+        let (sin2_af2, cos2_af2) = sincos_certified(2.0 * angle_final);
+        c_est = c0 + a1 * (cos2_af2 - 1.0) + b1 * sin2_af2;
     }
 
     // If rotation still makes curvature worse, don't rotate
@@ -307,10 +312,11 @@ fn rotate_dimer_newton(
         return Some(c0);
     }
 
+    let (sin_af, cos_af) = sincos_certified(angle_final);
     let orient_new: Vec<f64> = orient
         .iter()
         .zip(orient_rot.iter())
-        .map(|(o, r)| angle_final.cos() * o + angle_final.sin() * r)
+        .map(|(o, r)| cos_af * o + sin_af * r)
         .collect();
     state.orient = normalize_vec(&orient_new);
 
@@ -337,18 +343,19 @@ fn rotate_dimer_simple(
         }
 
         let c = curvature(&g0, &g1, &state.orient, state.dimer_sep);
-        let dtheta = 0.5 * (f_rot_norm / (c.abs() + 1e-10)).atan();
+        let dtheta = 0.5 * atan_certified(f_rot_norm / (c.abs() + 1e-10));
 
         if dtheta < config.t_angle_rot {
             break;
         }
 
         let b1: Vec<f64> = f_rot.iter().map(|x| x / f_rot_norm).collect();
+        let (sin_dt, cos_dt) = sincos_certified(dtheta);
         let orient_new: Vec<f64> = state
             .orient
             .iter()
             .zip(b1.iter())
-            .map(|(o, b)| dtheta.cos() * o + dtheta.sin() * b)
+            .map(|(o, b)| cos_dt * o + sin_dt * b)
             .collect();
         state.orient = normalize_vec(&orient_new);
     }
@@ -415,7 +422,7 @@ fn rotate_dimer_lbfgs(
         let c_est = rotate_dimer_newton(state, model, &f_rot_oriented, config, y_std);
 
         if let Some(_c) = c_est {
-            let dtheta = vec_dot(&orient_prev, &state.orient).clamp(-1.0, 1.0).acos();
+            let dtheta = acos_certified(vec_dot(&orient_prev, &state.orient).clamp(-1.0, 1.0));
             if dtheta < config.t_angle_rot {
                 break;
             }
@@ -479,7 +486,7 @@ fn translate_dimer_lbfgs(
         (r_new, f_trans, c)
     } else {
         let f_along: Vec<f64> = {
-            let dot: f64 = g0.iter().zip(state.orient.iter()).map(|(g, o)| g * o).sum();
+            let dot = vec_dot(g0, &state.orient);
             state.orient.iter().map(|o| dot * o).collect()
         };
         let fn_val = vec_norm(&f_along);
@@ -650,7 +657,11 @@ pub fn gp_dimer(
         // Uses SHIFTED energies (y_sub[0..n]), not raw.
         let const_sigma2 = if cfg.const_sigma2 > 0.0 {
             let n = td_sub.npoints() as f64;
-            let mean_y = y_sub[..td_sub.npoints()].iter().sum::<f64>() / n;
+            let mut y_acc = ReproAcc::new();
+            for &v in &y_sub[..td_sub.npoints()] {
+                y_acc.add(v);
+            }
+            let mean_y = y_acc.value() / n;
             (mean_y * mean_y).max(1.0)
         } else {
             0.0
@@ -982,25 +993,23 @@ pub fn standard_dimer(
             };
 
             // Curvature derivative for trial angle estimate
-            let d_c_d_phi = 2.0
-                * g1_cur
-                    .iter()
-                    .zip(g0.iter())
-                    .zip(theta.iter())
-                    .map(|((g1v, g0v), tv)| (g1v - g0v) * tv)
-                    .sum::<f64>()
-                / dimer_sep;
-            let phi_prime = -0.5 * (d_c_d_phi / (2.0 * c_cur.abs() + 1e-10)).atan();
+            let mut d_c_acc = ReproAcc::new();
+            for ((&g1v, &g0v), &tv) in g1_cur.iter().zip(g0.iter()).zip(theta.iter()) {
+                d_c_acc.add_prod(g1v - g0v, tv);
+            }
+            let d_c_d_phi = 2.0 * d_c_acc.value() / dimer_sep;
+            let phi_prime = -0.5 * atan_certified(d_c_d_phi / (2.0 * c_cur.abs() + 1e-10));
 
             if phi_prime.abs() < phi_tol_rad {
                 break;
             }
 
             // Evaluate at trial rotation
+            let (sin_pp, cos_pp) = sincos_certified(phi_prime);
             let tau_prime: Vec<f64> = orient
                 .iter()
                 .zip(theta.iter())
-                .map(|(o, t)| phi_prime.cos() * o + phi_prime.sin() * t)
+                .map(|(o, t)| cos_pp * o + sin_pp * t)
                 .collect();
             let tau_prime = normalize_vec(&tau_prime);
             let r1_trial: Vec<f64> = r
@@ -1015,17 +1024,19 @@ pub fn standard_dimer(
 
             // Parabolic fit for optimal angle (Kastner-Sherwood Eq. 4-6)
             let b1 = 0.5 * d_c_d_phi;
-            let a1 =
-                (c_cur - c_trial + b1 * (2.0 * phi_prime).sin()) / (1.0 - (2.0 * phi_prime).cos());
-            let phi_min = 0.5 * (b1 / a1).atan();
+            let (sin_2pp, cos_2pp) = sincos_certified(2.0 * phi_prime);
+            let a1 = (c_cur - c_trial + b1 * sin_2pp) / (1.0 - cos_2pp);
+            let phi_min = 0.5 * atan_certified(b1 / a1);
 
             let a0 = 2.0 * (c_cur - a1);
-            let mut c_min = 0.5 * a0 + a1 * (2.0 * phi_min).cos() + b1 * (2.0 * phi_min).sin();
+            let (sin_2pm, cos_2pm) = sincos_certified(2.0 * phi_min);
+            let mut c_min = 0.5 * a0 + a1 * cos_2pm + b1 * sin_2pm;
             let mut phi_final = phi_min;
 
             if c_min > c_cur {
                 phi_final += std::f64::consts::FRAC_PI_2;
-                c_min = 0.5 * a0 + a1 * (2.0 * phi_final).cos() + b1 * (2.0 * phi_final).sin();
+                let (sin_2pf, cos_2pf) = sincos_certified(2.0 * phi_final);
+                c_min = 0.5 * a0 + a1 * cos_2pf + b1 * sin_2pf;
             }
 
             // Wrap angle for L-BFGS accuracy (eOn: if phi_min > pi/2, subtract pi)
@@ -1041,26 +1052,25 @@ pub fn standard_dimer(
             f_rot_prev = f_rot;
             orient_prev = orient.clone();
 
+            let (sin_pf, cos_pf) = sincos_certified(phi_final);
             orient = orient
                 .iter()
                 .zip(theta.iter())
-                .map(|(o, t)| phi_final.cos() * o + phi_final.sin() * t)
+                .map(|(o, t)| cos_pf * o + sin_pf * t)
                 .collect();
             orient = normalize_vec(&orient);
             orient = normalize_vec(&orient);
 
             // Interpolate g1 at optimal angle (Kastner-Sherwood Eq. 8)
             if phi_prime.abs() > 1e-15 {
+                let sr1 = sin_certified(phi_prime - phi_final) / sin_pp;
+                let sr2 = sin_pf / sin_pp;
+                let cc = 1.0 - cos_pf - sin_pf * tan_certified(phi_prime * 0.5);
                 g1_cur = g1_cur
                     .iter()
                     .zip(g1_trial.iter())
                     .zip(g0.iter())
-                    .map(|((g1v, g1pv), g0v)| {
-                        let sr1 = (phi_prime - phi_final).sin() / phi_prime.sin();
-                        let sr2 = phi_final.sin() / phi_prime.sin();
-                        let cc = 1.0 - phi_final.cos() - phi_final.sin() * (phi_prime * 0.5).tan();
-                        sr1 * g1v + sr2 * g1pv + cc * g0v
-                    })
+                    .map(|((g1v, g1pv), g0v)| sr1 * g1v + sr2 * g1pv + cc * g0v)
                     .collect();
             } else {
                 g1_cur = g1_trial;
@@ -1102,8 +1112,8 @@ pub fn standard_dimer(
                         .zip(f_trans_proj.iter())
                         .map(|(fp, fc)| fp - fc)
                         .collect();
-                    let dr_dot_df: f64 = dr.iter().zip(df.iter()).map(|(a, b)| a * b).sum();
-                    let df_dot_df: f64 = df.iter().map(|x| x * x).sum();
+                    let dr_dot_df = vec_dot(&dr, &df);
+                    let df_dot_df = vec_dot(&df, &df);
 
                     if dr_dot_df > 1e-18 {
                         let curv = df_dot_df / dr_dot_df;
@@ -1152,13 +1162,8 @@ pub fn standard_dimer(
                 let d_norm = vec_norm(&d_vec);
                 let f_norm_local = vec_norm(&f_trans_proj);
                 if d_norm > 1e-18 && f_norm_local > 1e-18 {
-                    let cos_angle: f64 = d_vec
-                        .iter()
-                        .zip(f_trans_proj.iter())
-                        .map(|(a, b)| a * b)
-                        .sum::<f64>()
-                        / (d_norm * f_norm_local);
-                    if cos_angle.clamp(-1.0, 1.0).acos() > std::f64::consts::FRAC_PI_2 {
+                    let cos_angle = vec_dot(&d_vec, &f_trans_proj) / (d_norm * f_norm_local);
+                    if acos_certified(cos_angle.clamp(-1.0, 1.0)) > std::f64::consts::FRAC_PI_2 {
                         trans_hist.reset();
                         let fallback: Vec<f64> = f_trans_proj.iter().map(|x| h0 * x).collect();
                         let step = max_atom_motion_applied(&fallback, max_step, n_atoms);
@@ -1186,7 +1191,7 @@ pub fn standard_dimer(
             }
         } else {
             // Convex region: move uphill along dimer axis (C++ Dimer.cpp:161-180)
-            let g_par: f64 = g0.iter().zip(orient.iter()).map(|(g, o)| g * o).sum();
+            let g_par = vec_dot(&g0, &orient);
             let f_along: Vec<f64> = orient.iter().map(|o| g_par * o).collect();
             let fn_val = vec_norm(&f_along);
             trans_hist.reset();

@@ -4,6 +4,7 @@
 //!
 //! Reference: Goswami et al., J. Chem. Theory Comput. (2025).
 
+use crate::distances::euclidean_distance;
 use crate::hod::{HodConfig, HodState};
 use crate::idpp::{idpp_interpolation, sidpp_interpolation, IdppConfig};
 use crate::kernel::Kernel;
@@ -327,16 +328,11 @@ pub fn gp_neb_aie(
     };
 
     // Path scale for early stopping displacement check
-    let path_scale: f64 = (0..n - 1)
-        .map(|i| {
-            images[i]
-                .iter()
-                .zip(images[i + 1].iter())
-                .map(|(a, b)| (a - b).powi(2))
-                .sum::<f64>()
-                .sqrt()
-        })
-        .sum();
+    let mut path_scale_acc = rgsafemath_core::ReproAcc::new();
+    for i in 0..n - 1 {
+        path_scale_acc.add(euclidean_distance(&images[i], &images[i + 1]));
+    }
+    let path_scale = path_scale_acc.value();
 
     let mut history = NEBHistory::default();
     let mut ci_on = false;
@@ -659,7 +655,7 @@ fn gp_inner_relax(ctx: &InnerRelaxCtx, cfg: &NEBConfig, ci_on: bool) -> (Vec<Vec
                 .zip(start_images[img_idx + 1].iter())
                 .map(|(a, b)| a - b)
                 .collect();
-            let dn: f64 = disp_vec.iter().map(|x| x * x).sum::<f64>().sqrt();
+            let dn = rgsafemath_core::blue_norm2(&disp_vec);
             if dn > cfg.trust_radius {
                 gp_images[img_idx + 1] = start_images[img_idx + 1]
                     .iter()

@@ -3,7 +3,9 @@
 //! Ports `neb_path.jl`: improved tangent (Henkelman & Jonsson 2000),
 //! energy-weighted springs, climbing image force.
 
+use crate::distances::euclidean_distance;
 use crate::prior_mean::PriorMeanConfig;
+use rgsafemath_core::{blue_norm2, repro_dot};
 use serde::{Deserialize, Serialize};
 
 /// Mutable NEB path state.
@@ -81,29 +83,19 @@ pub fn path_tangent(images: &[Vec<f64>], energies: &[f64], i: usize) -> Vec<f64>
         }
     };
 
-    let tn: f64 = tau.iter().map(|x| x * x).sum::<f64>().sqrt();
+    let tn = blue_norm2(&tau);
     if tn > 1e-18 {
         tau.iter().map(|x| x / tn).collect()
     } else {
-        let tp_norm: f64 = tau_plus.iter().map(|x| x * x).sum::<f64>().sqrt() + 1e-18;
+        let tp_norm = blue_norm2(&tau_plus) + 1e-18;
         tau_plus.iter().map(|x| x / tp_norm).collect()
     }
 }
 
 /// Spring force parallel to tangent.
 pub fn spring_force(images: &[Vec<f64>], i: usize, k_spring: f64, tangent: &[f64]) -> Vec<f64> {
-    let d_next: f64 = images[i + 1]
-        .iter()
-        .zip(images[i].iter())
-        .map(|(a, b)| (a - b).powi(2))
-        .sum::<f64>()
-        .sqrt();
-    let d_prev: f64 = images[i]
-        .iter()
-        .zip(images[i - 1].iter())
-        .map(|(a, b)| (a - b).powi(2))
-        .sum::<f64>()
-        .sqrt();
+    let d_next = euclidean_distance(&images[i + 1], &images[i]);
+    let d_prev = euclidean_distance(&images[i], &images[i - 1]);
     tangent
         .iter()
         .map(|&t| k_spring * (d_next - d_prev) * t)
@@ -142,11 +134,7 @@ pub fn neb_force(
 ) -> Vec<f64> {
     if climbing && is_highest {
         // CI: F = -G + 2*(G.tau)*tau
-        let g_dot_t: f64 = gradient
-            .iter()
-            .zip(tangent.iter())
-            .map(|(g, t)| g * t)
-            .sum();
+        let g_dot_t = repro_dot(gradient, tangent);
         gradient
             .iter()
             .zip(tangent.iter())
@@ -154,11 +142,7 @@ pub fn neb_force(
             .collect()
     } else {
         // Standard: F = -G_perp + F_spring
-        let g_dot_t: f64 = gradient
-            .iter()
-            .zip(tangent.iter())
-            .map(|(g, t)| g * t)
-            .sum();
+        let g_dot_t = repro_dot(gradient, tangent);
         gradient
             .iter()
             .zip(tangent.iter())
@@ -189,10 +173,7 @@ pub fn max_atom_force(force: &[f64], n_atoms: usize, n_coords: usize) -> f64 {
     let mut max_f = 0.0f64;
     for a in 0..n_atoms {
         let off = a * n_coords;
-        let f: f64 = (0..n_coords)
-            .map(|d| force[off + d].powi(2))
-            .sum::<f64>()
-            .sqrt();
+        let f = blue_norm2(&force[off..off + n_coords]);
         max_f = max_f.max(f);
     }
     max_f
@@ -405,18 +386,8 @@ pub fn compute_all_neb_forces(path: &NEBPath, cfg: &NEBConfig, ci_on: bool) -> N
         let f_spring = if cfg.energy_weighted {
             let k_prev = energy_weighted_k(&path.energies, i - 1, i, cfg.ew_k_min, cfg.ew_k_max);
             let k_next = energy_weighted_k(&path.energies, i, i + 1, cfg.ew_k_min, cfg.ew_k_max);
-            let d_next: f64 = path.images[i + 1]
-                .iter()
-                .zip(path.images[i].iter())
-                .map(|(a, b)| (a - b).powi(2))
-                .sum::<f64>()
-                .sqrt();
-            let d_prev: f64 = path.images[i]
-                .iter()
-                .zip(path.images[i - 1].iter())
-                .map(|(a, b)| (a - b).powi(2))
-                .sum::<f64>()
-                .sqrt();
+            let d_next = euclidean_distance(&path.images[i + 1], &path.images[i]);
+            let d_prev = euclidean_distance(&path.images[i], &path.images[i - 1]);
             tau.iter()
                 .map(|&t| (k_next * d_next - k_prev * d_prev) * t)
                 .collect()
@@ -438,7 +409,7 @@ pub fn compute_all_neb_forces(path: &NEBPath, cfg: &NEBConfig, ci_on: bool) -> N
         let fn_val = if n_atoms >= 1 && d == 3 * n_atoms {
             max_atom_force(&f, n_atoms, 3)
         } else {
-            f.iter().map(|x| x * x).sum::<f64>().sqrt()
+            blue_norm2(&f)
         };
 
         max_f_norm = max_f_norm.max(fn_val);

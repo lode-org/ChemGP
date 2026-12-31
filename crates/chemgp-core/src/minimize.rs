@@ -17,6 +17,7 @@ use crate::types::{init_kernel, GPModel, TrainingData};
 use crate::StopReason;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
+use rgsafemath_core::{blue_norm2, welford_stats, ReproAcc};
 use serde::{Deserialize, Serialize};
 
 /// Configuration for GP-guided minimization.
@@ -374,11 +375,15 @@ pub fn gp_minimize(
                 g_pred
             };
 
-            let g_norm: f64 = grad.iter().map(|x| x * x).sum::<f64>().sqrt();
+            let g_norm = blue_norm2(&grad);
             // LCB-augmented convergence: total gradient sigma (no orient for minimize)
             let g_eff = if cfg.lcb_kappa > 0.0 {
                 let (_, var) = pred_model.predict_with_variance(&x_opt);
-                let sigma_g = var[1..].iter().map(|v| v.max(0.0)).sum::<f64>().sqrt();
+                let mut var_acc = ReproAcc::new();
+                for &v in &var[1..] {
+                    var_acc.add(v.max(0.0));
+                }
+                let sigma_g = var_acc.value().max(0.0).sqrt();
                 g_norm + cfg.lcb_kappa * sigma_g
             } else {
                 g_norm
@@ -390,7 +395,7 @@ pub fn gp_minimize(
             if let Some(ref internal) = internal_system {
                 let grad_q =
                     internal.cartesian_to_internal_gradient(&x_opt, &grad, cfg.internal_damping);
-                let q_norm: f64 = grad_q.iter().map(|x| x * x).sum::<f64>().sqrt();
+                let q_norm = blue_norm2(&grad_q);
                 if q_norm < 1e-12 {
                     break;
                 }
@@ -426,7 +431,7 @@ pub fn gp_minimize(
                 // alpha=1.0 by default, clamp displacement to trust_radius.
                 // For steepest descent (no pairs), use trust_radius / (2 * |dir|).
                 // Trust radius provides the upper bound; no additional cap needed.
-                let dir_norm: f64 = dir.iter().map(|x| x * x).sum::<f64>().sqrt();
+                let dir_norm = blue_norm2(&dir);
                 let step_size = if lbfgs.count > 0 {
                     // L-BFGS: trust the direction, clip by trust radius
                     (1.0f64).min(cfg.trust_radius / (dir_norm + 1e-30))
@@ -497,11 +502,11 @@ pub fn gp_minimize(
             (0..n_atoms)
                 .map(|a| {
                     let off = 3 * a;
-                    (g_true[off].powi(2) + g_true[off + 1].powi(2) + g_true[off + 2].powi(2)).sqrt()
+                    blue_norm2(&g_true[off..off + 3])
                 })
                 .fold(0.0f64, f64::max)
         } else {
-            g_true.iter().map(|x| x * x).sum::<f64>().sqrt()
+            blue_norm2(&g_true)
         };
 
         // Stagnation check
@@ -548,14 +553,8 @@ pub fn gp_minimize(
         let regress_tol = if cfg.energy_regression_tol > 0.0 {
             cfg.energy_regression_tol
         } else if td.npoints() >= 3 {
-            let mean_e: f64 = td.energies.iter().sum::<f64>() / td.npoints() as f64;
-            let var_e: f64 = td
-                .energies
-                .iter()
-                .map(|e| (e - mean_e).powi(2))
-                .sum::<f64>()
-                / (td.npoints() as f64 - 1.0);
-            (var_e.sqrt() * 3.0).max(1.0)
+            let stats = welford_stats(&td.energies);
+            (stats.variance_sample().sqrt() * 3.0).max(1.0)
         } else {
             f64::INFINITY
         };

@@ -72,8 +72,8 @@ fn main() {
         Kernel::MolInvDist(k) => (k.signal_variance, k.inv_lengthscales[0]),
         Kernel::Cartesian(k) => (k.signal_variance, k.inv_lengthscale),
     };
-    let opt_ls2 = sv.ln(); // log(sigma^2)
-    let opt_lt = ils.ln(); // log(theta) (isotropic: all same)
+    let opt_ls2 = rgsafemath_core::ln_certified(sv); // log(sigma^2)
+    let opt_lt = rgsafemath_core::ln_certified(ils); // log(theta) (isotropic: all same)
     eprintln!(
         "SCG MAP optimum: log_sigma2 = {:.3}, log_theta = {:.3}",
         opt_ls2, opt_lt

@@ -4,6 +4,7 @@
 
 use crate::distances::{euclidean_distance, max_1d_log_distance};
 use crate::emd::emd_distance;
+use rgsafemath_core::{blue_norm2, exp_certified, ln_certified, repro_dot, ReproAcc};
 
 /// Distance metric type for trust region.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -72,8 +73,8 @@ pub fn adaptive_trust_threshold(
     if !use_adaptive {
         return trust_radius;
     }
-    let k = 2.0_f64.ln() / params.n_half.max(1) as f64;
-    let earned = params.t_min + params.delta_t * (1.0 - (-k * n_data as f64).exp());
+    let k = ln_certified(2.0) / params.n_half.max(1) as f64;
+    let earned = params.t_min + params.delta_t * (1.0 - exp_certified(-k * n_data as f64));
     let physical = params.floor.max(params.a / (n_atoms.max(1) as f64).sqrt());
     earned.min(physical)
 }
@@ -103,7 +104,7 @@ pub fn check_interatomic_ratio(
     if x_new.len() < 6 {
         return true;
     }
-    let threshold = ratio_limit.ln().abs();
+    let threshold = ln_certified(ratio_limit).abs();
     for k in 0..n {
         let xk = &x_train[k * dim..(k + 1) * dim];
         let d = max_1d_log_distance(x_new, xk);
@@ -262,15 +263,17 @@ pub fn remove_rigid_body_modes(step: &mut [f64], x: &[f64], n_atoms: usize) -> f
     assert_eq!(x.len(), d);
 
     // Center of mass
-    let mut com = [0.0f64; 3];
+    let mut com_acc = [ReproAcc::new(), ReproAcc::new(), ReproAcc::new()];
     for i in 0..n_atoms {
         for k in 0..3 {
-            com[k] += x[3 * i + k];
+            com_acc[k].add(x[3 * i + k]);
         }
     }
-    for c in &mut com {
-        *c /= n_atoms as f64;
-    }
+    let com = [
+        com_acc[0].value() / n_atoms as f64,
+        com_acc[1].value() / n_atoms as f64,
+        com_acc[2].value() / n_atoms as f64,
+    ];
 
     // Build 6 basis vectors
     let mut basis: Vec<Vec<f64>> = Vec::with_capacity(6);
@@ -317,12 +320,12 @@ pub fn remove_rigid_body_modes(step: &mut [f64], x: &[f64], n_atoms: usize) -> f
     for v in &basis {
         let mut u = v.clone();
         for ou in &ortho {
-            let proj: f64 = v.iter().zip(ou.iter()).map(|(a, b)| a * b).sum();
+            let proj = repro_dot(v, ou);
             for (u_j, &ou_j) in u.iter_mut().zip(ou.iter()) {
                 *u_j -= proj * ou_j;
             }
         }
-        let un: f64 = u.iter().map(|x| x * x).sum::<f64>().sqrt();
+        let un = blue_norm2(&u);
         if un > 1e-9 {
             for u_j in u.iter_mut() {
                 *u_j /= un;
@@ -334,7 +337,7 @@ pub fn remove_rigid_body_modes(step: &mut [f64], x: &[f64], n_atoms: usize) -> f
     // Project out
     let mut removed = vec![0.0; d];
     for u in &ortho {
-        let proj: f64 = step.iter().zip(u.iter()).map(|(a, b)| a * b).sum();
+        let proj = repro_dot(step, u);
         for j in 0..d {
             removed[j] += proj * u[j];
         }
@@ -343,5 +346,5 @@ pub fn remove_rigid_body_modes(step: &mut [f64], x: &[f64], n_atoms: usize) -> f
         step[j] -= removed[j];
     }
 
-    removed.iter().map(|x| x * x).sum::<f64>().sqrt()
+    blue_norm2(&removed)
 }

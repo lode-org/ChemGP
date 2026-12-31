@@ -2,8 +2,10 @@
 //!
 //! Ports `types.jl`.
 
+use crate::distances::euclidean_distance;
 use crate::error::{validate, GpError, GpResult};
 use crate::kernel::Kernel;
+use rgsafemath_core::welford_stats;
 
 /// GP noise parameters (energy noise, gradient noise, jitter).
 #[derive(Debug, Clone, Copy)]
@@ -87,13 +89,9 @@ impl TrainingData {
             return (Vec::new(), 0.0, 1.0);
         }
 
-        let y_mean: f64 = self.energies.iter().sum::<f64>() / n as f64;
-        let variance: f64 = self
-            .energies
-            .iter()
-            .map(|e| (e - y_mean).powi(2))
-            .sum::<f64>()
-            / (n as f64 - 1.0).max(1.0);
+        let stats = welford_stats(&self.energies);
+        let y_mean = stats.mean;
+        let variance = if n < 2 { 0.0 } else { stats.variance_sample() };
         let y_std = variance.sqrt().max(1e-10);
 
         let mut y_full = Vec::with_capacity(n + self.gradients.len());
@@ -253,12 +251,7 @@ pub fn init_mol_invdist_se(
     let mut max_feat_dist = 0.0f64;
     for i in 0..n {
         for j in (i + 1)..n {
-            let d: f64 = features[i]
-                .iter()
-                .zip(features[j].iter())
-                .map(|(a, b)| (a - b).powi(2))
-                .sum::<f64>()
-                .sqrt();
+            let d = euclidean_distance(&features[i], &features[j]);
             max_feat_dist = max_feat_dist.max(d);
         }
     }
@@ -296,13 +289,7 @@ pub fn init_cartesian_se(
     let mut max_dist = 0.0f64;
     for i in 0..n {
         for j in (i + 1)..n {
-            let d: f64 = td
-                .col(i)
-                .iter()
-                .zip(td.col(j).iter())
-                .map(|(a, b)| (a - b).powi(2))
-                .sum::<f64>()
-                .sqrt();
+            let d = euclidean_distance(td.col(i), td.col(j));
             max_dist = max_dist.max(d);
         }
     }

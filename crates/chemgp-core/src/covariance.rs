@@ -6,6 +6,7 @@ use crate::kernel::Kernel;
 use crate::types::GPNoiseParams;
 use faer::linalg::solvers::Llt;
 use faer::{Mat, Side};
+use rgsafemath_core::{spd_solve_refine, SpdFactor, StorageOrder};
 
 /// Assemble the full N*(1+D) x N*(1+D) covariance matrix.
 ///
@@ -87,6 +88,72 @@ pub fn build_full_covariance(
     }
 
     k_mat
+}
+
+/// Convert a symmetric `faer::Mat<f64>` into a row-major flat buffer.
+pub fn mat_to_sym_row_major(k: &Mat<f64>) -> Vec<f64> {
+    let n = k.nrows();
+    debug_assert_eq!(n, k.ncols());
+    let mut out = vec![0.0; n * n];
+    for i in 0..n {
+        out[i * n + i] = k[(i, i)];
+        for j in (i + 1)..n {
+            let v = 0.5 * (k[(i, j)] + k[(j, i)]);
+            out[i * n + j] = v;
+            out[j * n + i] = v;
+        }
+    }
+    out
+}
+
+/// Robust compensated Cholesky factorization with adaptive diagonal jitter.
+///
+/// Uses 106-bit compensated `SpdFactor` pivots to stay positive definite at
+/// condition numbers up to `1e15`. Returns the factor together with the
+/// shifted symmetric row-major matrix `K + shift * I`.
+pub fn robust_spd_factor(k: &Mat<f64>, max_attempts: usize) -> Option<(SpdFactor, Vec<f64>)> {
+    let n = k.nrows();
+    if n != k.ncols() {
+        return None;
+    }
+    let mut k_row = mat_to_sym_row_major(k);
+    let mut max_diag = 0.0_f64;
+    for i in 0..n {
+        max_diag = max_diag.max(k_row[i * n + i]);
+    }
+    let scale = max_diag.max(1.0);
+    let attempts = max_attempts.max(1);
+    let mut shifts = Vec::with_capacity(attempts);
+    shifts.push(0.0);
+    let mut jitter = scale * 1e-8;
+    for _ in 1..attempts {
+        shifts.push(jitter);
+        jitter *= 10.0;
+    }
+    let factor = SpdFactor::factor_with_shifts(&k_row, n, StorageOrder::RowMajor, &shifts).ok()?;
+    let shift = factor.shift();
+    if shift != 0.0 {
+        for i in 0..n {
+            k_row[i * n + i] += shift;
+        }
+    }
+    Some((factor, k_row))
+}
+
+/// Solve `(K + shift I) X = B` (row-major `n x nrhs`) using the compensated
+/// Cholesky factor followed by exact-residual iterative refinement.
+pub fn spd_factor_solve_refined(
+    factor: &SpdFactor,
+    a_row: &[f64],
+    b: &[f64],
+    n: usize,
+    nrhs: usize,
+) -> Vec<f64> {
+    let mut x = b.to_vec();
+    if factor.solve(&mut x, nrhs, StorageOrder::RowMajor).is_ok() {
+        let _ = spd_solve_refine(a_row, b, &mut x, n, nrhs, 4, 1e-13);
+    }
+    x
 }
 
 /// Robust Cholesky with adaptive jitter.

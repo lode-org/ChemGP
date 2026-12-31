@@ -6,6 +6,7 @@ use crate::kernel::Kernel;
 use crate::nll::{nll_and_grad, NllData, NllNoise, NllPrior};
 use crate::scg::{scg_optimize, ScgConfig};
 use crate::types::GPModel;
+use rgsafemath_core::{exp_certified, ln_certified};
 
 /// Adaptive GP training iteration count.
 ///
@@ -42,9 +43,9 @@ pub fn training_prior(kernel: &Kernel) -> (Vec<f64>, Vec<f64>) {
     // Pack to log-space
     let inv_ls = kernel.inv_lengthscales();
     let mut w0 = Vec::with_capacity(1 + n_ls);
-    w0.push(kernel.signal_variance().max(1e-30).ln());
+    w0.push(ln_certified(kernel.signal_variance().max(1e-30)));
     for &l in &inv_ls {
-        w0.push(l.max(1e-30).ln());
+        w0.push(ln_certified(l.max(1e-30)));
     }
 
     // Each log inverse length scale gets a variance based on its feature count.
@@ -120,8 +121,11 @@ pub fn train_model(model: &mut GPModel, iterations: usize, verbose: bool) {
     let result = scg_optimize(&mut fg, &w0, &config);
 
     if result.converged || result.f_best < f64::INFINITY {
-        let sigma2_opt = result.w_best[0].exp();
-        let inv_ls_opt: Vec<f64> = result.w_best[1..].iter().map(|v| v.exp()).collect();
+        let sigma2_opt = exp_certified(result.w_best[0]);
+        let inv_ls_opt: Vec<f64> = result.w_best[1..]
+            .iter()
+            .map(|&v| exp_certified(v))
+            .collect();
         model.kernel = model.kernel.with_params(sigma2_opt, inv_ls_opt);
         if verbose {
             eprintln!("SCG Training Complete. Final MAP NLL: {:.4}", result.f_best);
@@ -140,7 +144,7 @@ mod tests {
     fn isotropic_prior_uses_the_initial_kernel_and_one_length_scale() {
         let kernel = Kernel::MolInvDist(MolInvDistSE::isotropic(0.25, 3.0, vec![]));
         let (center, variance) = training_prior(&kernel);
-        assert_eq!(center, vec![0.25_f64.ln(), 3.0_f64.ln()]);
+        assert_eq!(center, vec![ln_certified(0.25), ln_certified(3.0)]);
         assert_eq!(variance, vec![1.0, 1.0 / 6.0]);
     }
 }

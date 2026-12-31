@@ -5,6 +5,7 @@
 //! Ported from gpr_optim GaussianProcessRegression.cpp.
 
 use crate::types::GPModel;
+use rgsafemath_core::ln_certified;
 
 /// HOD configuration.
 #[derive(Debug, Clone)]
@@ -46,12 +47,12 @@ impl HodState {
 
     /// Extract log-space hyperparameters from a trained GP model.
     pub fn extract_hyperparams(model: &GPModel) -> Vec<f64> {
-        let mut hp = vec![model.kernel.signal_variance().ln()];
+        let mut hp = vec![ln_certified(model.kernel.signal_variance())];
         for ls in model.kernel.inv_lengthscales() {
-            hp.push(ls.ln());
+            hp.push(ln_certified(ls));
         }
-        hp.push(model.noise_var.ln());
-        hp.push(model.grad_noise_var.ln());
+        hp.push(ln_certified(model.noise_var));
+        hp.push(ln_certified(model.grad_noise_var));
         hp
     }
 

@@ -5,8 +5,10 @@
 //!
 //! Reference: Smidstrup et al., J. Chem. Phys. 140, 214106 (2014).
 
+use crate::distances::euclidean_distance;
 use crate::neb_path::linear_interpolation;
 use crate::optim_step::OptimState;
+use rgsafemath_core::{blue_norm2, repro_dot, ReproAcc};
 
 /// Configuration for IDPP/S-IDPP path interpolation.
 #[derive(Clone, Copy)]
@@ -213,7 +215,7 @@ fn collective_idpp_forces(
             .zip(path[i - 1].iter())
             .map(|(a, b)| a - b)
             .collect();
-        let tn: f64 = tau_raw.iter().map(|x| x * x).sum::<f64>().sqrt();
+        let tn = blue_norm2(&tau_raw);
         let tau: Vec<f64> = if tn > 1e-18 {
             tau_raw.iter().map(|x| x / tn).collect()
         } else {
@@ -221,19 +223,9 @@ fn collective_idpp_forces(
         };
 
         // Perpendicular IDPP + parallel spring
-        let f_dot_t: f64 = f_idpp.iter().zip(tau.iter()).map(|(f, t)| f * t).sum();
-        let d_next: f64 = path[i + 1]
-            .iter()
-            .zip(path[i].iter())
-            .map(|(a, b)| (a - b).powi(2))
-            .sum::<f64>()
-            .sqrt();
-        let d_prev: f64 = path[i]
-            .iter()
-            .zip(path[i - 1].iter())
-            .map(|(a, b)| (a - b).powi(2))
-            .sum::<f64>()
-            .sqrt();
+        let f_dot_t = repro_dot(&f_idpp, &tau);
+        let d_next = euclidean_distance(&path[i + 1], &path[i]);
+        let d_prev = euclidean_distance(&path[i], &path[i - 1]);
 
         for j in 0..d {
             let f_perp = f_idpp[j] - f_dot_t * tau[j];
@@ -248,12 +240,13 @@ fn collective_idpp_forces(
 /// Pairwise distances as a flat upper-triangular vector.
 pub fn pairwise_distances(x: &[f64], n_atoms: usize, n_coords: usize) -> Vec<f64> {
     let mut d = vec![0.0; n_atoms * n_atoms];
+    let mut dr = vec![0.0; n_coords];
     for i in 0..n_atoms {
         for j in i + 1..n_atoms {
-            let r: f64 = (0..n_coords)
-                .map(|k| (x[i * n_coords + k] - x[j * n_coords + k]).powi(2))
-                .sum::<f64>()
-                .sqrt();
+            for k in 0..n_coords {
+                dr[k] = x[i * n_coords + k] - x[j * n_coords + k];
+            }
+            let r = blue_norm2(&dr);
             d[i * n_atoms + j] = r;
             d[j * n_atoms + i] = r;
         }
@@ -268,20 +261,21 @@ fn idpp_energy_force(
     n_atoms: usize,
     n_coords: usize,
 ) -> (f64, Vec<f64>) {
-    let mut energy = 0.0;
+    let mut energy = ReproAcc::new();
     let mut force = vec![0.0; x.len()];
+    let mut dr = vec![0.0; n_coords];
 
     for i in 0..n_atoms {
         for j in i + 1..n_atoms {
-            let dr: Vec<f64> = (0..n_coords)
-                .map(|k| x[i * n_coords + k] - x[j * n_coords + k])
-                .collect();
-            let r: f64 = dr.iter().map(|d| d * d).sum::<f64>().sqrt().max(1e-4);
+            for k in 0..n_coords {
+                dr[k] = x[i * n_coords + k] - x[j * n_coords + k];
+            }
+            let r = blue_norm2(&dr).max(1e-4);
 
             let diff = r - d_target[i * n_atoms + j];
             let r4 = r.powi(4);
 
-            energy += 0.5 * diff * diff / r4;
+            energy.add(0.5 * diff * diff / r4);
 
             let de_dr = diff * (1.0 - 2.0 * diff / r) / r4;
             for k in 0..n_coords {
@@ -292,7 +286,7 @@ fn idpp_energy_force(
         }
     }
 
-    (energy, force)
+    (energy.value(), force)
 }
 
 /// Max per-atom force norm.
@@ -300,10 +294,7 @@ fn max_atom_force(force: &[f64], n_atoms: usize, n_coords: usize) -> f64 {
     let mut max_f = 0.0f64;
     for a in 0..n_atoms {
         let off = a * n_coords;
-        let f: f64 = (0..n_coords)
-            .map(|d| force[off + d].powi(2))
-            .sum::<f64>()
-            .sqrt();
+        let f = blue_norm2(&force[off..off + n_coords]);
         max_f = max_f.max(f);
     }
     max_f
