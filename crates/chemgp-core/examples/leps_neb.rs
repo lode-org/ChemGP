@@ -219,8 +219,8 @@ fn main() {
         if n > 2 {
             let mut best_e = f64::NEG_INFINITY;
             let mut best_idx = 1;
-            for i in 1..n - 1 {
-                let (e, _) = leps_energy_gradient(&images[i]);
+            for (i, image) in images.iter().enumerate().take(n - 1).skip(1) {
+                let (e, _) = leps_energy_gradient(image);
                 if e > best_e {
                     best_e = e;
                     best_idx = i;
