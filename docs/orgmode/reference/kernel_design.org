@@ -13,10 +13,11 @@ k(x,y)=\sigma^2\exp\left[-\sum_i\theta_{p(i)}^2
        \big(f_i(x)-f_i(y)\big)^2\right].
 \]
 
-The feature index $i$ maps to a parameter index $p(i)$. In this
-convention the exponent has no factor of one half. At equal inputs the
-covariance is $\sigma^2$. A displacement of $1/\theta$ in just one
-feature reduces the covariance by a factor of $e$.
+In that squared exponential term, the feature index $i$ maps to a
+parameter index $p(i)$. In this convention the exponent has no factor
+of one half. At equal inputs the covariance is $\sigma^2$. A
+displacement of $1/\theta$ in just one feature reduces the covariance
+by a factor of $e$.
 
 ** Choose coordinates and parameters
 
@@ -27,7 +28,7 @@ the [[file:../tutorials/gp_basics.org][Muller-Brown plane]] has a meaning in the
 =Kernel::MolInvDist= wraps =MolInvDistSE=. It uses reciprocal distances
 between moving atoms and between moving and frozen atoms. With $m$
 moving atoms and $q$ frozen atoms there are $m(m-1)/2+mq$ features.
-There are no frozen-frozen terms. Moving a molecule relative to a
+Frozen-frozen pairs are omitted. Moving a molecule relative to a
 frozen surface changes the moving-frozen distances.
 
 - =MolInvDistSE::isotropic= uses one scale for every pair.
@@ -95,7 +96,8 @@ during fitting when the pair scheme uses multiple parameters.
 =kernel_blocks_and_hypergrads= returns the blocks and their derivatives
 in the order $\log\sigma^2,\log\theta_1,\ldots$. A derivative with
 respect to $\log\theta$ is $\theta$ times the derivative with respect
-to $\theta$. The [[file:../tutorials/hyperparameter_training.org][LEPS parameter grid]] uses the same ordering.
+to $\theta$. The [[file:../tutorials/hyperparameter_training.org][London-Eyring-Polanyi-Sato (LEPS) parameter grid]]
+uses the same ordering.
 
 ** Verify a change
 
