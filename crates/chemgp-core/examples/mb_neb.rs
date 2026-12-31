@@ -17,13 +17,15 @@ fn main() {
     let x_start = MULLER_BROWN_MINIMA[0].to_vec();
     let x_end = MULLER_BROWN_MINIMA[1].to_vec();
 
-    let mut cfg = NEBConfig::default();
-    cfg.images = 11;
-    cfg.max_iter = 500;
-    cfg.conv_tol = 0.1;
-    cfg.spring_constant = 10.0;
-    cfg.climbing_image = true;
-    cfg.verbose = false;
+    let cfg = NEBConfig {
+        images: 11,
+        max_iter: 500,
+        conv_tol: 0.1,
+        spring_constant: 10.0,
+        climbing_image: true,
+        verbose: false,
+        ..NEBConfig::default()
+    };
 
     eprintln!("Running standard NEB on Muller-Brown (A -> B, 11 images, CI)...");
     let result = neb_optimize(&oracle, &x_start, &x_end, &cfg);

@@ -240,11 +240,13 @@ pub fn main() {
 
     // --- Standard Dimer ---
     if run_std {
-        let mut cfg = DimerConfig::default();
-        cfg.t_force_true = conv_threshold;
-        cfg.max_oracle_calls = max_calls;
-        cfg.max_outer_iter = max_calls;
-        cfg.verbose = true;
+        let cfg = DimerConfig {
+            t_force_true: conv_threshold,
+            max_oracle_calls: max_calls,
+            max_outer_iter: max_calls,
+            verbose: true,
+            ..DimerConfig::default()
+        };
 
         eprintln!("\n=== Standard Dimer ===");
         let result = standard_dimer(&oracle, &x_start, &orient, &cfg, dimer_sep);
@@ -282,16 +284,18 @@ pub fn main() {
 
     // --- GP-Dimer ---
     if run_dimer {
-        let mut cfg = DimerConfig::default();
-        cfg.t_force_true = conv_threshold;
-        cfg.t_force_gp = conv_threshold / 10.0;
-        cfg.trust_radius = 0.05;
-        cfg.max_outer_iter = max_calls;
-        cfg.max_oracle_calls = max_calls;
-        cfg.max_rot_iter = 0;
-        cfg.gp_train_iter = 400;
-        cfg.atom_types = atomic_numbers.clone();
-        cfg.const_sigma2 = 1.0;
+        let mut cfg = DimerConfig {
+            t_force_true: conv_threshold,
+            t_force_gp: conv_threshold / 10.0,
+            trust_radius: 0.05,
+            max_outer_iter: max_calls,
+            max_oracle_calls: max_calls,
+            max_rot_iter: 0,
+            gp_train_iter: 400,
+            atom_types: atomic_numbers.clone(),
+            const_sigma2: 1.0,
+            ..DimerConfig::default()
+        };
 
         let mut gp_training_data = None;
         if variant.uses_prior() {
@@ -408,21 +412,23 @@ pub fn main() {
 
     // --- OTGPD ---
     if run_otgpd {
-        let mut cfg = OTGPDConfig::default();
-        cfg.t_dimer = conv_threshold;
-        cfg.trust_radius = 0.05;
-        cfg.max_outer_iter = max_calls;
-        cfg.dimer_sep = dimer_sep;
-        cfg.max_rot_iter = 0;
-        cfg.max_initial_rot = 0;
-        cfg.gp_train_iter = 400;
-        cfg.fps_latest_points = 3;
-        cfg.atom_types = atomic_numbers.clone();
-        cfg.const_sigma2 = 1.0;
-        cfg.hod_max_history = 60;
-        cfg.use_adaptive_threshold = true;
-        cfg.divisor_t_dimer_gp = 3.0;
-        cfg.rff_features = 500;
+        let mut cfg = OTGPDConfig {
+            t_dimer: conv_threshold,
+            trust_radius: 0.05,
+            max_outer_iter: max_calls,
+            dimer_sep,
+            max_rot_iter: 0,
+            max_initial_rot: 0,
+            gp_train_iter: 400,
+            fps_latest_points: 3,
+            atom_types: atomic_numbers.clone(),
+            const_sigma2: 1.0,
+            hod_max_history: 60,
+            use_adaptive_threshold: true,
+            divisor_t_dimer_gp: 3.0,
+            rff_features: 500,
+            ..OTGPDConfig::default()
+        };
         if variant.uses_prior() {
             let (td_seed, observations) = seed_training_data(
                 &oracle,

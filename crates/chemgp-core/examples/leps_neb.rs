@@ -39,12 +39,14 @@ fn main() {
     };
 
     // Standard NEB
-    let mut neb_cfg = NEBConfig::default();
-    neb_cfg.images = 7;
-    neb_cfg.max_iter = 120;
-    neb_cfg.conv_tol = 0.15;
-    neb_cfg.climbing_image = false;
-    neb_cfg.verbose = false;
+    let neb_cfg = NEBConfig {
+        images: 7,
+        max_iter: 120,
+        conv_tol: 0.15,
+        climbing_image: false,
+        verbose: false,
+        ..NEBConfig::default()
+    };
 
     eprintln!("Running standard NEB...");
     let neb_result = neb_optimize(&oracle, &x_start, &x_end, &neb_cfg);
@@ -56,16 +58,18 @@ fn main() {
     );
 
     // GP-NEB AIE (per-bead subset + RFF for fast inner relax)
-    let mut aie_cfg = NEBConfig::default();
-    aie_cfg.images = 7;
-    aie_cfg.max_outer_iter = 12;
-    aie_cfg.max_iter = 40;
-    aie_cfg.conv_tol = 0.15;
-    aie_cfg.climbing_image = false;
-    aie_cfg.gp_train_iter = 50;
-    aie_cfg.max_gp_points = 25;
-    aie_cfg.rff_features = 200;
-    aie_cfg.verbose = false;
+    let mut aie_cfg = NEBConfig {
+        images: 7,
+        max_outer_iter: 12,
+        max_iter: 40,
+        conv_tol: 0.15,
+        climbing_image: false,
+        gp_train_iter: 50,
+        max_gp_points: 25,
+        rff_features: 200,
+        verbose: false,
+        ..NEBConfig::default()
+    };
     if let Some(prior) = neb_prior.clone() {
         aie_cfg.prior_mean = prior;
     }
@@ -80,16 +84,18 @@ fn main() {
     );
 
     // GP-NEB OIE (one oracle call per outer iteration + RFF)
-    let mut oie_cfg = NEBConfig::default();
-    oie_cfg.images = 7;
-    oie_cfg.max_outer_iter = 20;
-    oie_cfg.max_iter = 40;
-    oie_cfg.conv_tol = 0.15;
-    oie_cfg.climbing_image = false;
-    oie_cfg.gp_train_iter = 50;
-    oie_cfg.max_gp_points = 25;
-    oie_cfg.rff_features = 400;
-    oie_cfg.verbose = false;
+    let mut oie_cfg = NEBConfig {
+        images: 7,
+        max_outer_iter: 20,
+        max_iter: 40,
+        conv_tol: 0.15,
+        climbing_image: false,
+        gp_train_iter: 50,
+        max_gp_points: 25,
+        rff_features: 400,
+        verbose: false,
+        ..NEBConfig::default()
+    };
     if let Some(prior) = neb_prior {
         oie_cfg.prior_mean = prior;
     }

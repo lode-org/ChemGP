@@ -45,11 +45,13 @@ fn main() {
     let t_conv = 0.1; // force convergence: 0.1 eV/A
 
     // Standard Dimer (direct oracle, no GP)
-    let mut std_cfg = DimerConfig::default();
-    std_cfg.t_force_true = t_conv;
-    std_cfg.max_oracle_calls = 200;
-    std_cfg.step_convex = 0.5;
-    std_cfg.verbose = false;
+    let std_cfg = DimerConfig {
+        t_force_true: t_conv,
+        max_oracle_calls: 200,
+        step_convex: 0.5,
+        verbose: false,
+        ..DimerConfig::default()
+    };
 
     eprintln!("Running Standard Dimer...");
     let std_result = standard_dimer(&oracle, &x_init, &orient_init, &std_cfg, dimer_sep);
@@ -69,20 +71,22 @@ fn main() {
     }
 
     // GP-Dimer (with FPS subset)
-    let mut dimer_cfg = DimerConfig::default();
-    dimer_cfg.max_outer_iter = 50;
-    dimer_cfg.max_inner_iter = 5; // few GP steps, then oracle (user guidance: don't wander)
-    dimer_cfg.t_force_true = t_conv;
-    dimer_cfg.t_force_gp = 0.01;
-    dimer_cfg.gp_train_iter = 50;
-    dimer_cfg.fps_history = 15;
-    dimer_cfg.n_initial_perturb = 4;
-    dimer_cfg.perturb_scale = 0.02;
-    dimer_cfg.max_step = 0.01;
-    dimer_cfg.step_convex = 0.001; // minimal convex step: near saddle, trust the neg-curv branch
-    dimer_cfg.trust_radius = 0.03;
-    dimer_cfg.max_rot_iter = 0; // skip GP rotation: orient from NEB tangent is reliable
-    dimer_cfg.verbose = false;
+    let mut dimer_cfg = DimerConfig {
+        max_outer_iter: 50,
+        max_inner_iter: 5, // few GP steps, then oracle (user guidance: don't wander)
+        t_force_true: t_conv,
+        t_force_gp: 0.01,
+        gp_train_iter: 50,
+        fps_history: 15,
+        n_initial_perturb: 4,
+        perturb_scale: 0.02,
+        max_step: 0.01,
+        step_convex: 0.001, // minimal convex step: near saddle, trust the neg-curv branch
+        trust_radius: 0.03,
+        max_rot_iter: 0, // skip GP rotation: orient from NEB tangent is reliable
+        verbose: false,
+        ..DimerConfig::default()
+    };
 
     let variant = BenchmarkVariant::from_env();
     let mut gp_training_data = None;
@@ -172,22 +176,24 @@ fn main() {
     );
 
     // OTGPD (adaptive threshold GP dimer)
-    let mut otgpd_cfg = OTGPDConfig::default();
-    otgpd_cfg.max_outer_iter = 30;
-    otgpd_cfg.max_inner_iter = 5;
-    otgpd_cfg.t_dimer = t_conv;
-    otgpd_cfg.dimer_sep = dimer_sep;
-    otgpd_cfg.initial_rotation = false;
-    otgpd_cfg.max_rot_iter = 0; // skip GP rotation (orient from eigenmode is reliable)
-    otgpd_cfg.eval_image1 = true;
-    otgpd_cfg.gp_train_iter = 50;
-    otgpd_cfg.n_initial_perturb = 4;
-    otgpd_cfg.perturb_scale = 0.02;
-    otgpd_cfg.max_step = 0.01;
-    otgpd_cfg.step_convex = 0.001;
-    otgpd_cfg.trust_radius = 0.03;
-    otgpd_cfg.fps_history = 30; // don't FPS-subset until we have enough data
-    otgpd_cfg.verbose = false;
+    let otgpd_cfg = OTGPDConfig {
+        max_outer_iter: 30,
+        max_inner_iter: 5,
+        t_dimer: t_conv,
+        dimer_sep,
+        initial_rotation: false,
+        max_rot_iter: 0, // skip GP rotation (orient from eigenmode is reliable)
+        eval_image1: true,
+        gp_train_iter: 50,
+        n_initial_perturb: 4,
+        perturb_scale: 0.02,
+        max_step: 0.01,
+        step_convex: 0.001,
+        trust_radius: 0.03,
+        fps_history: 30, // don't FPS-subset until we have enough data
+        verbose: false,
+        ..OTGPDConfig::default()
+    };
 
     eprintln!("Running OTGPD...");
     let otgpd_result = otgpd(&oracle, &x_init, &orient_init, &kernel, &otgpd_cfg, None);
