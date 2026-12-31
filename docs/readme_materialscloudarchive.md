@@ -32,9 +32,11 @@ cd chemgp-data/scripts/figures/tutorial/output
 ls *.pdf
 ```
 
-There are 18 PDFs and 18 HDF5 files in this directory. It also holds copies of the 17 JSON Lines files in the archive root. The original PNG files are in `docs/source/_static/figures/` relative to that root. The coordinate files use the eOn CON format. The accompanying DAT files record the path through the images.
+This directory contains 18 PDFs and 18 HDF5 files. It also stores copies of the 17 JSON Lines files in the archive root. The original `.png` files are in `docs/source/_static/figures/` relative to that root. The coordinate files use the eOn `.con` format. The accompanying `.dat` files record the path through the images.
 
 ## Figure inventory
+
+The table below lists each figure against its surface, including the remote procedure call (RPC) dimer surface and the London-Eyring-Polanyi-Sato (LEPS) surface.
 
 | Figure | PDF                               | Surface    |
 |--------|-----------------------------------|------------|
@@ -59,4 +61,4 @@ The additional PDFs are `mb_gp_progression_scattered.pdf` and `petmad_rff_qualit
 
 ## Citation and license
 
-Cite both the [article](https://doi.org/10.1021/acsphyschemau.6c00038) and the [dataset](https://doi.org/10.24435/materialscloud:6e-xs) when reporting results from the archive. The [citation file](../CITATION.cff) records their titles and identifiers. The dataset is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). ChemGP source code uses the [MIT license](../LICENSE).
+Cite both the [article](https://doi.org/10.1021/acsphyschemau.6c00038) and the [dataset](https://doi.org/10.24435/materialscloud:6e-xs) when reporting results from the archive. The [citation file](../CITATION.cff) records their titles and identifiers. The dataset is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). ChemGP source code uses the [Massachusetts Institute of Technology (MIT) license](../LICENSE).

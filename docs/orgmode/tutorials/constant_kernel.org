@@ -1,8 +1,8 @@
-#+TITLE: Constant Kernel
+#+TITLE: Constant kernel
 #+OPTIONS: toc:nil todo:nil num:nil author:nil title:nil
 #+STARTUP: content
 
-* Constant Kernel
+* Constant kernel
 
 A uniform change of the energy zero leaves the gradient unchanged.
 A constant kernel models a shared uncertain offset across all
@@ -24,22 +24,22 @@ For two measured energies, the offset contributes the matrix
 c\begin{pmatrix}1 & 1\\1 & 1\end{pmatrix}.
 \]
 
-This is a shared offset. Independent observation noise would add to
+This contribution is a shared offset. Independent observation noise would add to
 the diagonal alone. With $N$ energies the contribution is the rank-one
 matrix $c\,\mathbf{1}\mathbf{1}^{\mathsf T}$ for positive $c$.
 
-All first and mixed coordinate derivatives of the added term vanish.
+All first and mixed coordinate derivatives of this rank-one term vanish.
 It adds nothing directly to the energy-gradient or gradient-gradient
 blocks. Changing the energy block can still change the fitted weights
 and thus the predicted gradient.
 
-** Use random Fourier features
+** Append a constant feature
 
-Append one constant component $\sqrt{c}$ to the feature vector. The
-dot product gains $c$ and the new row of the feature Jacobian is zero.
-The linear model needs one extra coefficient when this component is
-active. See [[file:scalability.org][the feature comparison]] for how to test errors in both
-energy and gradient.
+Append one constant component $\sqrt{c}$ to the random Fourier feature
+vector. The dot product gains $c$ and the new row of the feature
+Jacobian is zero. The linear model needs one extra coefficient when
+this component is active. See [[file:scalability.org][the feature comparison]] for how to test
+errors in both energy and gradient.
 
 ** Set the variance
 
@@ -57,13 +57,15 @@ assert_eq!(config.const_sigma2, 1.0);
 #+end_src
 
 Minimization and band prediction take the configured variance. In the
-GP dimer and OTGPD fits, a positive setting enables a data-dependent
-value. For the mean $m$ of the shifted training energies, these fits
-use $\max(1,m^2)$. Inspect the shifted targets before comparing runs.
+GP dimer and optimal transport Gaussian process dimer (OTGPD) fits, a
+positive setting enables a data-dependent value. For the mean $m$ of
+the shifted training energies, these fits use $\max(1,m^2)$. Inspect
+the shifted targets before comparing runs.
 
-Keep the coordinates and force tolerance fixed when testing this
-choice. Compare gradients at held-out points as well as the result
-of the search. A useful energy offset need not improve the force test.
+Keep the coordinates, shifted targets and force tolerance fixed when
+testing this choice. Compare gradients at held-out points and the
+result of the search. A useful energy offset need not improve the
+force test.
 
 ** Check the algebra
 
