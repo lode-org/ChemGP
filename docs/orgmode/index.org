@@ -11,14 +11,15 @@
 #+end_export
 
 ChemGP fits a Gaussian process (GP) to energies and gradients. The
-optimizer can take several steps on this model between calls to the
+optimizer takes successive steps on this model between calls to the
 potential. The potential still decides whether the proposed structure
 meets the force tolerance.
 
-Start with the [[file:quickstart.org][two-dimensional example]]. It runs without a server and
-shows how a calculation can finish before it converges. See
-[[file:installation.org][Installation]] for build requirements and optional features. The
-[[file:api/index.org][Rust API]] links each method to its signature and source.
+To try the optimizer first, start with the [[file:quickstart.org][two-dimensional example]].
+It runs without a potential server and shows how a calculation can
+finish before it converges. See [[file:installation.org][Installation]] for build requirements
+and optional features. The [[file:api/index.org][Rust API]] links each method to its
+signature and source.
 
 * Choose a calculation
 
@@ -26,7 +27,7 @@ shows how a calculation can finish before it converges. See
   a plane or the largest force on any atom in a molecule.
 - *One structure and a direction.* Look for a [[file:tutorials/dimer_method.org][saddle point]] with the
   dimer method. Compare the rotation and translation steps with
-  [[file:tutorials/otgpd.org][Optimal Transport GP Dimer]]. Check the curvature as well as the force.
+  [[file:tutorials/otgpd.org][Optimal Transport GP Dimer]]. Check both the curvature and the force.
 - *Two minima.* Construct a [[file:tutorials/neb_method.org][nudged elastic band]] between them. Check the
   largest force on the band before comparing the cost of evaluating one
   image or all images.
@@ -40,14 +41,15 @@ when comparing methods. Measure elapsed time too.
 
 Start with [[file:tutorials/gp_basics.org][regression on a plane]]. Each energy and gradient supplies
 one value and one derivative per coordinate. For molecules, the
-[[file:tutorials/molecular_kernels.org][inverse-distance kernel]] represents a translated or rotated structure
-with the same set of distances. The [[file:tutorials/constant_kernel.org][constant kernel]] gives the model
+[[file:tutorials/molecular_kernels.org][inverse-distance kernel]] maps a translated or rotated structure
+to the same set of distances. The [[file:tutorials/constant_kernel.org][constant kernel]] gives the model
 a way to represent an energy offset.
 
-Read about [[file:tutorials/hyperparameter_training.org][fitting length scales]] and [[file:reference/trust_regions.org][limiting extrapolation]] before
-changing the optimizer. The [[file:tutorials/scalability.org][scalability tutorial]] compares selecting a
-subset of observations with approximating the kernel. The
-[[file:reference/architecture.org][architecture]] and [[file:reference/kernel_design.org][kernel design]] chapters describe the code behind both.
+Before changing the GP kernel model or fitting energy gradients with a
+different optimizer, read about [[file:tutorials/hyperparameter_training.org][fitting length scales]] and [[file:reference/trust_regions.org][limiting extrapolation]]. The
+[[file:tutorials/scalability.org][scalability tutorial]] compares selecting a subset of observations with
+approximating the kernel. The [[file:reference/architecture.org][architecture]] and [[file:reference/kernel_design.org][kernel design]] chapters
+describe the code behind both.
 
 * Work with molecular data
 
@@ -57,16 +59,16 @@ inspect those results without starting a potential server.
 
 * Citation
 
-Rohit Goswami, [[https://doi.org/10.1021/acsphyschemau.6c00038][A Tutorial Review of Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches]], /ACS Physical Chemistry Au/
+Rohit Goswami, [[https://doi.org/10.1021/acsphyschemau.6c00038][A Tutorial Review of Bayesian Optimization with Gaussian Processes to Accelerate Stationary Point Searches]], /American Chemical Society (ACS) Physical Chemistry Au/
 6 (4), 633-664 (2026).
 
-The [[https://doi.org/10.24435/materialscloud:6e-xs][Materials Cloud dataset]] contains the traces and plots used for
-the article. The [[https://github.com/lode-org/ChemGP/blob/main/docs/readme_materialscloudarchive.org][archive guide]] lists the file names and explains how to
-inspect them separately from a current calculation. Cite the dataset
-when you reuse those results.
+The [[https://doi.org/10.24435/materialscloud:6e-xs][Materials Cloud dataset]] for that tutorial review contains the
+traces and plots used for the article. The [[https://github.com/lode-org/ChemGP/blob/main/docs/readme_materialscloudarchive.org][archive guide]] lists the
+file names and explains how to inspect them separately from a current
+calculation. Cite the dataset when you reuse those results.
 
-ChemGP is available under the [[https://github.com/lode-org/ChemGP/blob/main/LICENSE][MIT license]]. The dataset uses
-[[https://creativecommons.org/licenses/by/4.0/][Creative Commons Attribution 4.0]].
+ChemGP is available under the [[https://github.com/lode-org/ChemGP/blob/main/LICENSE][Massachusetts Institute of Technology (MIT) license]].
+The dataset uses [[https://creativecommons.org/licenses/by/4.0/][Creative Commons Attribution 4.0]].
 
 ** References
 
