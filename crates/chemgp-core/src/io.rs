@@ -124,7 +124,7 @@ pub fn read_extxyz(path: &str) -> Result<Vec<MolConfig>, String> {
     let mut traj = Trajectory::open_with_format(path, 'r', "XYZ")
         .map_err(|e| format!("Failed to open {}: {}", path, e))?;
     let nsteps = traj.nsteps();
-    let mut configs = Vec::with_capacity(nsteps as usize);
+    let mut configs = Vec::with_capacity(nsteps);
     let mut frame = Frame::new();
 
     for step in 0..nsteps {
@@ -219,8 +219,8 @@ pub fn write_extxyz(path: &str, configs: &[MolConfig]) -> Result<(), String> {
             ];
         }
 
-        for i in 0..natoms {
-            let sym = element_symbol(cfg.atomic_numbers[i]);
+        for (i, &z) in cfg.atomic_numbers.iter().enumerate() {
+            let sym = element_symbol(z);
             frame.atom_mut(i).set_name(sym);
         }
 

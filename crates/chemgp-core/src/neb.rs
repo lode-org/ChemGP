@@ -736,12 +736,14 @@ mod tests {
         let x_start = vec![-0.558, 1.442];
         let x_end = vec![0.623, 0.028];
 
-        let mut cfg = NEBConfig::default();
-        cfg.images = 5;
-        cfg.max_iter = 200;
-        cfg.conv_tol = 0.5;
-        cfg.climbing_image = false;
-        cfg.verbose = false;
+        let cfg = NEBConfig {
+            images: 5,
+            max_iter: 200,
+            conv_tol: 0.5,
+            climbing_image: false,
+            verbose: false,
+            ..NEBConfig::default()
+        };
 
         let result = neb_optimize(&oracle, &x_start, &x_end, &cfg);
         assert_eq!(result.path.images.len(), 7);

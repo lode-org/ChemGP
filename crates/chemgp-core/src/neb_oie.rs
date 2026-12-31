@@ -1336,13 +1336,15 @@ mod tests {
         let x_start = LEPS_REACTANT.to_vec();
         let x_end = LEPS_PRODUCT.to_vec();
 
-        let mut cfg = NEBConfig::default();
-        cfg.images = 3;
-        cfg.max_outer_iter = 10;
-        cfg.max_iter = 50;
-        cfg.conv_tol = 1.0;
-        cfg.climbing_image = false;
-        cfg.verbose = false;
+        let cfg = NEBConfig {
+            images: 3,
+            max_outer_iter: 10,
+            max_iter: 50,
+            conv_tol: 1.0,
+            climbing_image: false,
+            verbose: false,
+            ..NEBConfig::default()
+        };
 
         let kernel = Kernel::MolInvDist(crate::kernel::MolInvDistSE::isotropic(1.0, 1.0, vec![]));
 

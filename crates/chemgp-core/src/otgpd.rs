@@ -1048,13 +1048,15 @@ mod tests {
         orient_init[3] = 1.0; // orient along AB bond direction
         let orient_init = normalize_vec(&orient_init);
 
-        let mut cfg = OTGPDConfig::default();
-        cfg.max_outer_iter = 10;
-        cfg.max_inner_iter = 50;
-        cfg.t_dimer = 1.0;
-        cfg.initial_rotation = false;
-        cfg.eval_image1 = false;
-        cfg.verbose = false;
+        let cfg = OTGPDConfig {
+            max_outer_iter: 10,
+            max_inner_iter: 50,
+            t_dimer: 1.0,
+            initial_rotation: false,
+            eval_image1: false,
+            verbose: false,
+            ..OTGPDConfig::default()
+        };
 
         let kernel = Kernel::MolInvDist(crate::kernel::MolInvDistSE::isotropic(1.0, 1.0, vec![]));
 

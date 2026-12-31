@@ -175,7 +175,7 @@ pub fn build_rff(cfg: &RffConfig) -> RffModel {
     let n_obs = n * (1 + dim);
 
     let dummy_spd = crate::error::require_ok(
-        SpdFactor::factor(&[1.0], 1, StorageOrder::RowMajor),
+        SpdFactor::factor([1.0], 1, StorageOrder::RowMajor),
         "dummy SPD init",
     );
     let model = RffModel {

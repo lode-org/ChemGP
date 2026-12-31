@@ -110,6 +110,7 @@ pub(crate) fn require_ok<T, E: fmt::Display>(result: Result<T, E>, context: &str
 }
 
 /// Extract a `Some` value at legacy non-`Result` API boundaries, aborting with context on `None`.
+#[allow(dead_code)]
 pub(crate) fn require_some<T>(option: Option<T>, context: &str) -> T {
     match option {
         Some(value) => value,

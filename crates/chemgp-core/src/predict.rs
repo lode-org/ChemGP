@@ -539,6 +539,26 @@ fn cached_predict_with_variance(
     (mu, variance)
 }
 
+/// Compute GP posterior mean at test points (uncached, used by train/test code).
+///
+/// Returns predictions in interleaved layout: [E1, G1_1..G1_D, E2, ...].
+pub fn predict(model: &GPModel, x_test: &[f64], n_test: usize) -> Vec<f64> {
+    let cached = CachedGpModel::from_gp(model);
+    cached_predict(&cached, x_test, n_test)
+}
+
+/// GP prediction with Bayesian variance (uncached, used by train/test code).
+///
+/// Returns (mean, variance) in interleaved layout.
+pub fn predict_with_variance(
+    model: &GPModel,
+    x_test: &[f64],
+    n_test: usize,
+) -> (Vec<f64>, Vec<f64>) {
+    let cached = CachedGpModel::from_gp(model);
+    cached_predict_with_variance(&cached, x_test, n_test)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{build_pred_model_with_prior, CachedGpModel};
@@ -601,24 +621,4 @@ mod tests {
             assert!(var[q] <= cert.var_hi[q] + 1e-12);
         }
     }
-}
-
-/// Compute GP posterior mean at test points (uncached, used by train/test code).
-///
-/// Returns predictions in interleaved layout: [E1, G1_1..G1_D, E2, ...].
-pub fn predict(model: &GPModel, x_test: &[f64], n_test: usize) -> Vec<f64> {
-    let cached = CachedGpModel::from_gp(model);
-    cached_predict(&cached, x_test, n_test)
-}
-
-/// GP prediction with Bayesian variance (uncached, used by train/test code).
-///
-/// Returns (mean, variance) in interleaved layout.
-pub fn predict_with_variance(
-    model: &GPModel,
-    x_test: &[f64],
-    n_test: usize,
-) -> (Vec<f64>, Vec<f64>) {
-    let cached = CachedGpModel::from_gp(model);
-    cached_predict_with_variance(&cached, x_test, n_test)
 }
