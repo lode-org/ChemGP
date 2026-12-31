@@ -381,14 +381,14 @@ fn jt_h_j(j1: &Mat<f64>, h: &Mat<f64>, j2: &Mat<f64>) -> Mat<f64> {
                 j2_flat[k * d + j] = j2[(k, j)];
             }
         }
-        let tmp_flat = ozaki2_gemm(&h_flat, &j2_flat, nf, nf, d, OzakiMode::Standard).value;
+        let tmp_flat = ozaki2_gemm(&h_flat, &j2_flat, nf, nf, d, OzakiMode::Accurate).value;
         let mut j1t_flat = vec![0.0; d * nf];
         for i in 0..d {
             for k in 0..nf {
                 j1t_flat[i * nf + k] = j1[(k, i)];
             }
         }
-        let res_flat = ozaki2_gemm(&j1t_flat, &tmp_flat, d, nf, d, OzakiMode::Standard).value;
+        let res_flat = ozaki2_gemm(&j1t_flat, &tmp_flat, d, nf, d, OzakiMode::Accurate).value;
         let mut result = Mat::<f64>::zeros(d, d);
         for i in 0..d {
             for j in 0..d {

@@ -661,7 +661,7 @@ pub fn gp_dimer(
             for &v in &y_sub[..td_sub.npoints()] {
                 y_acc.add(v);
             }
-            let mean_y = y_acc.value() / n;
+            let mean_y = y_acc.finalize() / n;
             (mean_y * mean_y).max(1.0)
         } else {
             0.0
@@ -997,7 +997,7 @@ pub fn standard_dimer(
             for ((&g1v, &g0v), &tv) in g1_cur.iter().zip(g0.iter()).zip(theta.iter()) {
                 d_c_acc.add_prod(g1v - g0v, tv);
             }
-            let d_c_d_phi = 2.0 * d_c_acc.value() / dimer_sep;
+            let d_c_d_phi = 2.0 * d_c_acc.finalize() / dimer_sep;
             let phi_prime = -0.5 * atan_certified(d_c_d_phi / (2.0 * c_cur.abs() + 1e-10));
 
             if phi_prime.abs() < phi_tol_rad {

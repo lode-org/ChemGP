@@ -383,7 +383,7 @@ pub fn gp_minimize(
                 for &v in &var[1..] {
                     var_acc.add(v.max(0.0));
                 }
-                let sigma_g = var_acc.value().max(0.0).sqrt();
+                let sigma_g = var_acc.finalize().max(0.0).sqrt();
                 g_norm + cfg.lcb_kappa * sigma_g
             } else {
                 g_norm

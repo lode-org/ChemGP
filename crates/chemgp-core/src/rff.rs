@@ -227,7 +227,7 @@ pub fn build_rff(cfg: &RffConfig) -> RffModel {
     }
 
     // A = Z^T diag(prec) Z + I  (d_eff x d_eff) via Ozaki-II GEMM
-    let mut a_row = ozaki2_gemm(&ztp_row, &z_row, d_eff, n_obs, d_eff, OzakiMode::Standard).value;
+    let mut a_row = ozaki2_gemm(&ztp_row, &z_row, d_eff, n_obs, d_eff, OzakiMode::Accurate).value;
     for i in 0..d_eff {
         a_row[i * d_eff + i] += 1.0;
         for j in (i + 1)..d_eff {

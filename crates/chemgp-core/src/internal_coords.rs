@@ -204,7 +204,7 @@ fn build_btb(b: &[f64], m: usize, d: usize, damping: f64) -> Vec<f64> {
                 bt[i * m + row] = b[row * d + i];
             }
         }
-        let mut out = ozaki2_gemm(&bt, b, d, m, d, OzakiMode::Standard).value;
+        let mut out = ozaki2_gemm(&bt, b, d, m, d, OzakiMode::Accurate).value;
         for i in 0..d {
             out[i * d + i] += damping;
             for j in (i + 1)..d {

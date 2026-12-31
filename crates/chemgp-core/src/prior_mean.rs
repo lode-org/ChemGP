@@ -64,7 +64,7 @@ impl PriorCandidate {
             e.add_prod(0.5 * self.curvature[i], dx * dx);
             g[i] += self.curvature[i] * dx;
         }
-        (e.value(), g)
+        (e.finalize(), g)
     }
 
     pub fn distance2(&self, x: &[f64]) -> f64 {
@@ -78,7 +78,7 @@ impl PriorCandidate {
             let dx = a - b;
             acc.add_prod(dx, dx);
         }
-        acc.value()
+        acc.finalize()
     }
 }
 
@@ -142,7 +142,7 @@ impl PriorMeanConfig {
                     e.add_prod(0.5 * curvature[i], dx * dx);
                     g[i] = curvature[i] * dx;
                 }
-                (e.value(), g)
+                (e.finalize(), g)
             }
             Self::TaylorDiagonal {
                 center,
@@ -220,7 +220,7 @@ pub fn candidate_residual_score(td: &TrainingData, candidate: &PriorCandidate) -
             score.add_prod(g_res, g_res);
         }
     }
-    score.value()
+    score.finalize()
 }
 
 pub fn candidate_gradient_match_score(
@@ -238,7 +238,7 @@ pub fn candidate_gradient_match_score(
     }
     // The adaptive-prior paper chooses by local gradient agreement.
     // Keep a tiny energy tie-breaker so exactly equal gradients remain stable.
-    g_res2.value() + 1e-12 * e_res * e_res
+    g_res2.finalize() + 1e-12 * e_res * e_res
 }
 
 pub fn select_best_candidate(td: &TrainingData, candidates: &[PriorCandidate]) -> usize {

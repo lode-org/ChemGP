@@ -286,7 +286,7 @@ fn idpp_energy_force(
         }
     }
 
-    (energy.value(), force)
+    (energy.finalize(), force)
 }
 
 /// Max per-atom force norm.

@@ -33,7 +33,7 @@ pub fn lj_energy_gradient(x: &[f64], epsilon: f64, sigma: f64) -> (f64, Vec<f64>
         }
     }
 
-    (e.value(), g)
+    (e.finalize(), g)
 }
 
 // --- Muller-Brown ---

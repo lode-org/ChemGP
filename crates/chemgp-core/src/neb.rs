@@ -332,7 +332,7 @@ pub fn gp_neb_aie(
     for i in 0..n - 1 {
         path_scale_acc.add(euclidean_distance(&images[i], &images[i + 1]));
     }
-    let path_scale = path_scale_acc.value();
+    let path_scale = path_scale_acc.finalize();
 
     let mut history = NEBHistory::default();
     let mut ci_on = false;

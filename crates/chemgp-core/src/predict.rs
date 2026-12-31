@@ -461,7 +461,7 @@ fn build_k_star_row_flat(
 /// rank-invariant exact `repro_dot` or Ozaki-II GEMM on larger batches.
 fn k_star_matvec(k_star_row: &[f64], alpha: &[f64], n_out: usize, train_len: usize) -> Vec<f64> {
     if n_out >= 8 && train_len >= 16 {
-        ozaki2_gemm(k_star_row, alpha, n_out, train_len, 1, OzakiMode::Standard).value
+        ozaki2_gemm(k_star_row, alpha, n_out, train_len, 1, OzakiMode::Accurate).value
     } else {
         let mut out = vec![0.0; n_out];
         for i in 0..n_out {

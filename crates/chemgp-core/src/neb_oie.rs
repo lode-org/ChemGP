@@ -95,7 +95,7 @@ fn oie_path_scale(images: &[Vec<f64>]) -> f64 {
     for i in 1..images.len() {
         total.add(euclidean_distance(&images[i], &images[i - 1]));
     }
-    total.value()
+    total.finalize()
 }
 
 /// Check if any intermediate image has violated bond stretch or displacement limits.
@@ -436,7 +436,7 @@ fn oie_inner_relax(
         for &u in &unc_scales {
             sum.add(u);
         }
-        (sum.value() / unc_scales.len() as f64).max(1e-10)
+        (sum.finalize() / unc_scales.len() as f64).max(1e-10)
     };
 
     for inner in 0..cfg.max_iter {

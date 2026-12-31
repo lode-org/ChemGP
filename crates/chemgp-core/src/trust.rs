@@ -270,9 +270,9 @@ pub fn remove_rigid_body_modes(step: &mut [f64], x: &[f64], n_atoms: usize) -> f
         }
     }
     let com = [
-        com_acc[0].value() / n_atoms as f64,
-        com_acc[1].value() / n_atoms as f64,
-        com_acc[2].value() / n_atoms as f64,
+        com_acc[0].finalize() / n_atoms as f64,
+        com_acc[1].finalize() / n_atoms as f64,
+        com_acc[2].finalize() / n_atoms as f64,
     ];
 
     // Build 6 basis vectors

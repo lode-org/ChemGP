@@ -49,7 +49,7 @@ pub fn rmsd_distance(x1: &[f64], x2: &[f64]) -> f64 {
         let d = a - b;
         acc.add_prod(d, d);
     }
-    (acc.value().max(0.0) / n as f64).sqrt()
+    (acc.finalize().max(0.0) / n as f64).sqrt()
 }
 
 /// Euclidean norm of the difference, using Blue's overflow-safe norm over differences.

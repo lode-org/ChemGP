@@ -85,7 +85,7 @@ fn bruteforce_assignment(cost: &[Vec<f64>]) -> f64 {
         for i in 0..n {
             acc.add(cost[i][p[i]]);
         }
-        best = best.min(acc.value());
+        best = best.min(acc.finalize());
     }
     best
 }
@@ -108,7 +108,7 @@ fn greedy_assignment(cost: &[Vec<f64>]) -> f64 {
         total.add(best_c);
     }
 
-    total.value()
+    total.finalize()
 }
 
 fn permutations(n: usize) -> Vec<Vec<usize>> {

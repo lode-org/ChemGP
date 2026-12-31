@@ -647,7 +647,7 @@ pub fn otgpd(
             for &v in &y_sub[..td_sub.npoints()] {
                 y_acc.add(v);
             }
-            let mean_y = y_acc.value() / n;
+            let mean_y = y_acc.finalize() / n;
             (mean_y * mean_y).max(1.0)
         } else {
             0.0
