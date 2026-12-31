@@ -374,671 +374,688 @@
 <a href=#374 id=374 data-nosnippet>374</a>    <span class="comment">// Initial data generation (C++ AtomicDimer::execute pattern)
 <a href=#375 id=375 data-nosnippet>375</a>    // 1. Evaluate midpoint
 <a href=#376 id=376 data-nosnippet>376</a>    </span><span class="kw">let </span>(e_r, g_r) = oracle(<span class="kw-2">&amp;</span>r);
-<a href=#377 id=377 data-nosnippet>377</a>    td.add_point(<span class="kw-2">&amp;</span>r, e_r, <span class="kw-2">&amp;</span>g_r)
-<a href=#378 id=378 data-nosnippet>378</a>        .expect(<span class="string">"add_point failed: invalid data"</span>);
-<a href=#379 id=379 data-nosnippet>379</a>    oracle_calls += <span class="number">1</span>;
-<a href=#380 id=380 data-nosnippet>380</a>
-<a href=#381 id=381 data-nosnippet>381</a>    <span class="comment">// Optional random perturbations (off by default for molecular systems)
-<a href=#382 id=382 data-nosnippet>382</a>    </span><span class="kw">if </span>cfg.n_initial_perturb &gt; <span class="number">0 </span>{
-<a href=#383 id=383 data-nosnippet>383</a>        <span class="kw">let </span><span class="kw-2">mut </span>rng = StdRng::seed_from_u64(cfg.seed);
-<a href=#384 id=384 data-nosnippet>384</a>        <span class="kw">for _ in </span><span class="number">0</span>..cfg.n_initial_perturb {
-<a href=#385 id=385 data-nosnippet>385</a>            <span class="kw">let </span>perturb: Vec&lt;f64&gt; = (<span class="number">0</span>..d)
-<a href=#386 id=386 data-nosnippet>386</a>                .map(|<span class="kw">_</span>| (rng.random::&lt;f64&gt;() - <span class="number">0.5</span>) * cfg.perturb_scale)
-<a href=#387 id=387 data-nosnippet>387</a>                .collect();
-<a href=#388 id=388 data-nosnippet>388</a>            <span class="kw">let </span>x_p: Vec&lt;f64&gt; = r.iter().zip(perturb.iter()).map(|(a, b)| a + b).collect();
-<a href=#389 id=389 data-nosnippet>389</a>            <span class="kw">let </span>(e_p, g_p) = oracle(<span class="kw-2">&amp;</span>x_p);
-<a href=#390 id=390 data-nosnippet>390</a>            <span class="kw">if </span>e_p.is_finite() &amp;&amp; e_p &lt; <span class="number">1e6 </span>{
-<a href=#391 id=391 data-nosnippet>391</a>                td.add_point(<span class="kw-2">&amp;</span>x_p, e_p, <span class="kw-2">&amp;</span>g_p)
-<a href=#392 id=392 data-nosnippet>392</a>                    .expect(<span class="string">"add_point failed: invalid data"</span>);
-<a href=#393 id=393 data-nosnippet>393</a>                oracle_calls += <span class="number">1</span>;
-<a href=#394 id=394 data-nosnippet>394</a>            }
-<a href=#395 id=395 data-nosnippet>395</a>        }
-<a href=#396 id=396 data-nosnippet>396</a>    }
-<a href=#397 id=397 data-nosnippet>397</a>
-<a href=#398 id=398 data-nosnippet>398</a>    <span class="comment">// 2. Evaluate image1
-<a href=#399 id=399 data-nosnippet>399</a>    </span><span class="kw">let </span>r1: Vec&lt;f64&gt; = r
-<a href=#400 id=400 data-nosnippet>400</a>        .iter()
-<a href=#401 id=401 data-nosnippet>401</a>        .zip(orient.iter())
-<a href=#402 id=402 data-nosnippet>402</a>        .map(|(r, o)| r + cfg.dimer_sep * o)
-<a href=#403 id=403 data-nosnippet>403</a>        .collect();
-<a href=#404 id=404 data-nosnippet>404</a>    <span class="kw">let </span>(e_r1, g_r1) = oracle(<span class="kw-2">&amp;</span>r1);
-<a href=#405 id=405 data-nosnippet>405</a>    td.add_point(<span class="kw-2">&amp;</span>r1, e_r1, <span class="kw-2">&amp;</span>g_r1)
-<a href=#406 id=406 data-nosnippet>406</a>        .expect(<span class="string">"add_point failed: invalid data"</span>);
-<a href=#407 id=407 data-nosnippet>407</a>    oracle_calls += <span class="number">1</span>;
-<a href=#408 id=408 data-nosnippet>408</a>
-<a href=#409 id=409 data-nosnippet>409</a>    <span class="comment">// Cache midpoint gradient for initial rotation (midpoint position is fixed)
-<a href=#410 id=410 data-nosnippet>410</a>    </span><span class="kw">let </span>g0_cached = g_r.clone();
-<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">let </span><span class="kw-2">mut </span>g1_cached = g_r1.clone();
-<a href=#412 id=412 data-nosnippet>412</a>
-<a href=#413 id=413 data-nosnippet>413</a>    <span class="kw">let </span><span class="kw-2">mut </span>history = OTGPDHistory::default();
+<a href=#377 id=377 data-nosnippet>377</a>    <span class="kw">crate</span>::error::require_ok(
+<a href=#378 id=378 data-nosnippet>378</a>        td.add_point(<span class="kw-2">&amp;</span>r, e_r, <span class="kw-2">&amp;</span>g_r),
+<a href=#379 id=379 data-nosnippet>379</a>        <span class="string">"add_point failed: invalid data"</span>,
+<a href=#380 id=380 data-nosnippet>380</a>    );
+<a href=#381 id=381 data-nosnippet>381</a>    oracle_calls += <span class="number">1</span>;
+<a href=#382 id=382 data-nosnippet>382</a>
+<a href=#383 id=383 data-nosnippet>383</a>    <span class="comment">// Optional random perturbations (off by default for molecular systems)
+<a href=#384 id=384 data-nosnippet>384</a>    </span><span class="kw">if </span>cfg.n_initial_perturb &gt; <span class="number">0 </span>{
+<a href=#385 id=385 data-nosnippet>385</a>        <span class="kw">let </span><span class="kw-2">mut </span>rng = StdRng::seed_from_u64(cfg.seed);
+<a href=#386 id=386 data-nosnippet>386</a>        <span class="kw">for _ in </span><span class="number">0</span>..cfg.n_initial_perturb {
+<a href=#387 id=387 data-nosnippet>387</a>            <span class="kw">let </span>perturb: Vec&lt;f64&gt; = (<span class="number">0</span>..d)
+<a href=#388 id=388 data-nosnippet>388</a>                .map(|<span class="kw">_</span>| (rng.random::&lt;f64&gt;() - <span class="number">0.5</span>) * cfg.perturb_scale)
+<a href=#389 id=389 data-nosnippet>389</a>                .collect();
+<a href=#390 id=390 data-nosnippet>390</a>            <span class="kw">let </span>x_p: Vec&lt;f64&gt; = r.iter().zip(perturb.iter()).map(|(a, b)| a + b).collect();
+<a href=#391 id=391 data-nosnippet>391</a>            <span class="kw">let </span>(e_p, g_p) = oracle(<span class="kw-2">&amp;</span>x_p);
+<a href=#392 id=392 data-nosnippet>392</a>            <span class="kw">if </span>e_p.is_finite() &amp;&amp; e_p &lt; <span class="number">1e6 </span>{
+<a href=#393 id=393 data-nosnippet>393</a>                <span class="kw">crate</span>::error::require_ok(
+<a href=#394 id=394 data-nosnippet>394</a>                    td.add_point(<span class="kw-2">&amp;</span>x_p, e_p, <span class="kw-2">&amp;</span>g_p),
+<a href=#395 id=395 data-nosnippet>395</a>                    <span class="string">"add_point failed: invalid data"</span>,
+<a href=#396 id=396 data-nosnippet>396</a>                );
+<a href=#397 id=397 data-nosnippet>397</a>                oracle_calls += <span class="number">1</span>;
+<a href=#398 id=398 data-nosnippet>398</a>            }
+<a href=#399 id=399 data-nosnippet>399</a>        }
+<a href=#400 id=400 data-nosnippet>400</a>    }
+<a href=#401 id=401 data-nosnippet>401</a>
+<a href=#402 id=402 data-nosnippet>402</a>    <span class="comment">// 2. Evaluate image1
+<a href=#403 id=403 data-nosnippet>403</a>    </span><span class="kw">let </span>r1: Vec&lt;f64&gt; = r
+<a href=#404 id=404 data-nosnippet>404</a>        .iter()
+<a href=#405 id=405 data-nosnippet>405</a>        .zip(orient.iter())
+<a href=#406 id=406 data-nosnippet>406</a>        .map(|(r, o)| r + cfg.dimer_sep * o)
+<a href=#407 id=407 data-nosnippet>407</a>        .collect();
+<a href=#408 id=408 data-nosnippet>408</a>    <span class="kw">let </span>(e_r1, g_r1) = oracle(<span class="kw-2">&amp;</span>r1);
+<a href=#409 id=409 data-nosnippet>409</a>    <span class="kw">crate</span>::error::require_ok(
+<a href=#410 id=410 data-nosnippet>410</a>        td.add_point(<span class="kw-2">&amp;</span>r1, e_r1, <span class="kw-2">&amp;</span>g_r1),
+<a href=#411 id=411 data-nosnippet>411</a>        <span class="string">"add_point failed: invalid data"</span>,
+<a href=#412 id=412 data-nosnippet>412</a>    );
+<a href=#413 id=413 data-nosnippet>413</a>    oracle_calls += <span class="number">1</span>;
 <a href=#414 id=414 data-nosnippet>414</a>
-<a href=#415 id=415 data-nosnippet>415</a>    <span class="comment">// Phase 1: Initial rotation on true potential
-<a href=#416 id=416 data-nosnippet>416</a>    // C++ pattern: evaluate image1 at START of each rotation, use for next
-<a href=#417 id=417 data-nosnippet>417</a>    </span><span class="kw">if </span>cfg.initial_rotation &amp;&amp; cfg.max_initial_rot &gt; <span class="number">0 </span>{
-<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">for </span>rot_iter <span class="kw">in </span><span class="number">0</span>..cfg.max_initial_rot {
-<a href=#419 id=419 data-nosnippet>419</a>            <span class="comment">// Check convergence (C++: skip on first iteration)
-<a href=#420 id=420 data-nosnippet>420</a>            </span><span class="kw">if </span>rot_iter &gt; <span class="number">0 </span>{
-<a href=#421 id=421 data-nosnippet>421</a>                <span class="kw">let </span>f_rot = rotational_force(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
-<a href=#422 id=422 data-nosnippet>422</a>                <span class="kw">let </span>f_rot_norm = vec_norm(<span class="kw-2">&amp;</span>f_rot);
-<a href=#423 id=423 data-nosnippet>423</a>                <span class="kw">let </span>c0 = curvature(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
-<a href=#424 id=424 data-nosnippet>424</a>                <span class="kw">let </span>dtheta = <span class="number">0.5 </span>* (<span class="number">0.5 </span>* f_rot_norm / (c0.abs() + <span class="number">1e-10</span>)).atan();
-<a href=#425 id=425 data-nosnippet>425</a>                <span class="kw">if </span>dtheta &lt; cfg.t_angle_rot {
-<a href=#426 id=426 data-nosnippet>426</a>                    <span class="kw">break</span>;
-<a href=#427 id=427 data-nosnippet>427</a>                }
-<a href=#428 id=428 data-nosnippet>428</a>            }
-<a href=#429 id=429 data-nosnippet>429</a>
-<a href=#430 id=430 data-nosnippet>430</a>            <span class="comment">// Evaluate image1 at current orientation (1 oracle call per iteration)
-<a href=#431 id=431 data-nosnippet>431</a>            </span><span class="kw">let </span>r1_cur: Vec&lt;f64&gt; = r
-<a href=#432 id=432 data-nosnippet>432</a>                .iter()
-<a href=#433 id=433 data-nosnippet>433</a>                .zip(orient.iter())
-<a href=#434 id=434 data-nosnippet>434</a>                .map(|(rv, o)| rv + cfg.dimer_sep * o)
-<a href=#435 id=435 data-nosnippet>435</a>                .collect();
-<a href=#436 id=436 data-nosnippet>436</a>            <span class="kw">let </span>(e1_cur, g1_cur) = oracle(<span class="kw-2">&amp;</span>r1_cur);
-<a href=#437 id=437 data-nosnippet>437</a>            oracle_calls += <span class="number">1</span>;
-<a href=#438 id=438 data-nosnippet>438</a>            td.add_point(<span class="kw-2">&amp;</span>r1_cur, e1_cur, <span class="kw-2">&amp;</span>g1_cur)
-<a href=#439 id=439 data-nosnippet>439</a>                .expect(<span class="string">"add_point failed: invalid data"</span>);
-<a href=#440 id=440 data-nosnippet>440</a>            g1_cached = g1_cur;
-<a href=#441 id=441 data-nosnippet>441</a>
-<a href=#442 id=442 data-nosnippet>442</a>            <span class="comment">// Rotate using Kastner-Sherwood parabolic fit
-<a href=#443 id=443 data-nosnippet>443</a>            </span><span class="kw">let </span>f_rot = rotational_force(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
-<a href=#444 id=444 data-nosnippet>444</a>            <span class="kw">let </span>f_rot_norm = vec_norm(<span class="kw-2">&amp;</span>f_rot);
-<a href=#445 id=445 data-nosnippet>445</a>            <span class="kw">let </span>c0 = curvature(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
-<a href=#446 id=446 data-nosnippet>446</a>
-<a href=#447 id=447 data-nosnippet>447</a>            <span class="kw">if </span>f_rot_norm &lt; <span class="number">1e-10 </span>{
-<a href=#448 id=448 data-nosnippet>448</a>                <span class="kw">break</span>;
-<a href=#449 id=449 data-nosnippet>449</a>            }
-<a href=#450 id=450 data-nosnippet>450</a>
-<a href=#451 id=451 data-nosnippet>451</a>            <span class="kw">let </span>dtheta = <span class="number">0.5 </span>* (<span class="number">0.5 </span>* f_rot_norm / (c0.abs() + <span class="number">1e-10</span>)).atan();
-<a href=#452 id=452 data-nosnippet>452</a>            <span class="kw">let </span>orient_rot: Vec&lt;f64&gt; = f_rot.iter().map(|x| x / f_rot_norm).collect();
-<a href=#453 id=453 data-nosnippet>453</a>
-<a href=#454 id=454 data-nosnippet>454</a>            <span class="comment">// Trial rotation
-<a href=#455 id=455 data-nosnippet>455</a>            </span><span class="kw">let </span>orient_trial: Vec&lt;f64&gt; = orient
-<a href=#456 id=456 data-nosnippet>456</a>                .iter()
-<a href=#457 id=457 data-nosnippet>457</a>                .zip(orient_rot.iter())
-<a href=#458 id=458 data-nosnippet>458</a>                .map(|(o, rv)| dtheta.cos() * o + dtheta.sin() * rv)
-<a href=#459 id=459 data-nosnippet>459</a>                .collect();
-<a href=#460 id=460 data-nosnippet>460</a>            <span class="kw">let </span>orient_trial = normalize_vec(<span class="kw-2">&amp;</span>orient_trial);
+<a href=#415 id=415 data-nosnippet>415</a>    <span class="comment">// Cache midpoint gradient for initial rotation (midpoint position is fixed)
+<a href=#416 id=416 data-nosnippet>416</a>    </span><span class="kw">let </span>g0_cached = g_r.clone();
+<a href=#417 id=417 data-nosnippet>417</a>    <span class="kw">let </span><span class="kw-2">mut </span>g1_cached = g_r1.clone();
+<a href=#418 id=418 data-nosnippet>418</a>
+<a href=#419 id=419 data-nosnippet>419</a>    <span class="kw">let </span><span class="kw-2">mut </span>history = OTGPDHistory::default();
+<a href=#420 id=420 data-nosnippet>420</a>
+<a href=#421 id=421 data-nosnippet>421</a>    <span class="comment">// Phase 1: Initial rotation on true potential
+<a href=#422 id=422 data-nosnippet>422</a>    // C++ pattern: evaluate image1 at START of each rotation, use for next
+<a href=#423 id=423 data-nosnippet>423</a>    </span><span class="kw">if </span>cfg.initial_rotation &amp;&amp; cfg.max_initial_rot &gt; <span class="number">0 </span>{
+<a href=#424 id=424 data-nosnippet>424</a>        <span class="kw">for </span>rot_iter <span class="kw">in </span><span class="number">0</span>..cfg.max_initial_rot {
+<a href=#425 id=425 data-nosnippet>425</a>            <span class="comment">// Check convergence (C++: skip on first iteration)
+<a href=#426 id=426 data-nosnippet>426</a>            </span><span class="kw">if </span>rot_iter &gt; <span class="number">0 </span>{
+<a href=#427 id=427 data-nosnippet>427</a>                <span class="kw">let </span>f_rot = rotational_force(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
+<a href=#428 id=428 data-nosnippet>428</a>                <span class="kw">let </span>f_rot_norm = vec_norm(<span class="kw-2">&amp;</span>f_rot);
+<a href=#429 id=429 data-nosnippet>429</a>                <span class="kw">let </span>c0 = curvature(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
+<a href=#430 id=430 data-nosnippet>430</a>                <span class="kw">let </span>dtheta = <span class="number">0.5 </span>* (<span class="number">0.5 </span>* f_rot_norm / (c0.abs() + <span class="number">1e-10</span>)).atan();
+<a href=#431 id=431 data-nosnippet>431</a>                <span class="kw">if </span>dtheta &lt; cfg.t_angle_rot {
+<a href=#432 id=432 data-nosnippet>432</a>                    <span class="kw">break</span>;
+<a href=#433 id=433 data-nosnippet>433</a>                }
+<a href=#434 id=434 data-nosnippet>434</a>            }
+<a href=#435 id=435 data-nosnippet>435</a>
+<a href=#436 id=436 data-nosnippet>436</a>            <span class="comment">// Evaluate image1 at current orientation (1 oracle call per iteration)
+<a href=#437 id=437 data-nosnippet>437</a>            </span><span class="kw">let </span>r1_cur: Vec&lt;f64&gt; = r
+<a href=#438 id=438 data-nosnippet>438</a>                .iter()
+<a href=#439 id=439 data-nosnippet>439</a>                .zip(orient.iter())
+<a href=#440 id=440 data-nosnippet>440</a>                .map(|(rv, o)| rv + cfg.dimer_sep * o)
+<a href=#441 id=441 data-nosnippet>441</a>                .collect();
+<a href=#442 id=442 data-nosnippet>442</a>            <span class="kw">let </span>(e1_cur, g1_cur) = oracle(<span class="kw-2">&amp;</span>r1_cur);
+<a href=#443 id=443 data-nosnippet>443</a>            oracle_calls += <span class="number">1</span>;
+<a href=#444 id=444 data-nosnippet>444</a>            <span class="kw">crate</span>::error::require_ok(
+<a href=#445 id=445 data-nosnippet>445</a>                td.add_point(<span class="kw-2">&amp;</span>r1_cur, e1_cur, <span class="kw-2">&amp;</span>g1_cur),
+<a href=#446 id=446 data-nosnippet>446</a>                <span class="string">"add_point failed: invalid data"</span>,
+<a href=#447 id=447 data-nosnippet>447</a>            );
+<a href=#448 id=448 data-nosnippet>448</a>            g1_cached = g1_cur;
+<a href=#449 id=449 data-nosnippet>449</a>
+<a href=#450 id=450 data-nosnippet>450</a>            <span class="comment">// Rotate using Kastner-Sherwood parabolic fit
+<a href=#451 id=451 data-nosnippet>451</a>            </span><span class="kw">let </span>f_rot = rotational_force(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
+<a href=#452 id=452 data-nosnippet>452</a>            <span class="kw">let </span>f_rot_norm = vec_norm(<span class="kw-2">&amp;</span>f_rot);
+<a href=#453 id=453 data-nosnippet>453</a>            <span class="kw">let </span>c0 = curvature(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
+<a href=#454 id=454 data-nosnippet>454</a>
+<a href=#455 id=455 data-nosnippet>455</a>            <span class="kw">if </span>f_rot_norm &lt; <span class="number">1e-10 </span>{
+<a href=#456 id=456 data-nosnippet>456</a>                <span class="kw">break</span>;
+<a href=#457 id=457 data-nosnippet>457</a>            }
+<a href=#458 id=458 data-nosnippet>458</a>
+<a href=#459 id=459 data-nosnippet>459</a>            <span class="kw">let </span>dtheta = <span class="number">0.5 </span>* (<span class="number">0.5 </span>* f_rot_norm / (c0.abs() + <span class="number">1e-10</span>)).atan();
+<a href=#460 id=460 data-nosnippet>460</a>            <span class="kw">let </span>orient_rot: Vec&lt;f64&gt; = f_rot.iter().map(|x| x / f_rot_norm).collect();
 <a href=#461 id=461 data-nosnippet>461</a>
-<a href=#462 id=462 data-nosnippet>462</a>            <span class="comment">// Evaluate image1 at trial angle (1 oracle call)
-<a href=#463 id=463 data-nosnippet>463</a>            </span><span class="kw">let </span>r1_trial: Vec&lt;f64&gt; = r
+<a href=#462 id=462 data-nosnippet>462</a>            <span class="comment">// Trial rotation
+<a href=#463 id=463 data-nosnippet>463</a>            </span><span class="kw">let </span>orient_trial: Vec&lt;f64&gt; = orient
 <a href=#464 id=464 data-nosnippet>464</a>                .iter()
-<a href=#465 id=465 data-nosnippet>465</a>                .zip(orient_trial.iter())
-<a href=#466 id=466 data-nosnippet>466</a>                .map(|(rv, o)| rv + cfg.dimer_sep * o)
+<a href=#465 id=465 data-nosnippet>465</a>                .zip(orient_rot.iter())
+<a href=#466 id=466 data-nosnippet>466</a>                .map(|(o, rv)| dtheta.cos() * o + dtheta.sin() * rv)
 <a href=#467 id=467 data-nosnippet>467</a>                .collect();
-<a href=#468 id=468 data-nosnippet>468</a>            <span class="kw">let </span>(e1_trial, g1_trial) = oracle(<span class="kw-2">&amp;</span>r1_trial);
-<a href=#469 id=469 data-nosnippet>469</a>            oracle_calls += <span class="number">1</span>;
-<a href=#470 id=470 data-nosnippet>470</a>            td.add_point(<span class="kw-2">&amp;</span>r1_trial, e1_trial, <span class="kw-2">&amp;</span>g1_trial)
-<a href=#471 id=471 data-nosnippet>471</a>                .expect(<span class="string">"add_point failed: invalid data"</span>);
-<a href=#472 id=472 data-nosnippet>472</a>
-<a href=#473 id=473 data-nosnippet>473</a>            <span class="kw">let </span>c_trial = curvature(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_trial, <span class="kw-2">&amp;</span>orient_trial, cfg.dimer_sep);
-<a href=#474 id=474 data-nosnippet>474</a>
-<a href=#475 id=475 data-nosnippet>475</a>            <span class="comment">// Parabolic fit for optimal angle
-<a href=#476 id=476 data-nosnippet>476</a>            </span><span class="kw">let </span>f_rot_trial = rotational_force(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_trial, <span class="kw-2">&amp;</span>orient_trial, cfg.dimer_sep);
-<a href=#477 id=477 data-nosnippet>477</a>            <span class="kw">let </span>orient_rot_trial: Vec&lt;f64&gt; = orient
-<a href=#478 id=478 data-nosnippet>478</a>                .iter()
-<a href=#479 id=479 data-nosnippet>479</a>                .zip(orient_rot.iter())
-<a href=#480 id=480 data-nosnippet>480</a>                .map(|(o, rv)| -dtheta.sin() * o + dtheta.cos() * rv)
-<a href=#481 id=481 data-nosnippet>481</a>                .collect();
-<a href=#482 id=482 data-nosnippet>482</a>            <span class="kw">let </span>orient_rot_trial = normalize_vec(<span class="kw-2">&amp;</span>orient_rot_trial);
-<a href=#483 id=483 data-nosnippet>483</a>
-<a href=#484 id=484 data-nosnippet>484</a>            <span class="kw">let </span>f_dtheta = vec_dot(<span class="kw-2">&amp;</span>f_rot_trial, <span class="kw-2">&amp;</span>orient_rot_trial);
-<a href=#485 id=485 data-nosnippet>485</a>            <span class="kw">let </span>f_0 = vec_dot(<span class="kw-2">&amp;</span>f_rot, <span class="kw-2">&amp;</span>orient_rot);
-<a href=#486 id=486 data-nosnippet>486</a>            <span class="kw">let </span>sin2 = (<span class="number">2.0 </span>* dtheta).sin();
-<a href=#487 id=487 data-nosnippet>487</a>            <span class="kw">let </span>cos2 = (<span class="number">2.0 </span>* dtheta).cos();
-<a href=#488 id=488 data-nosnippet>488</a>
-<a href=#489 id=489 data-nosnippet>489</a>            <span class="kw">if </span>sin2.abs() &lt; <span class="number">1e-12 </span>{
-<a href=#490 id=490 data-nosnippet>490</a>                orient = orient_trial;
-<a href=#491 id=491 data-nosnippet>491</a>                orient = normalize_vec(<span class="kw-2">&amp;</span>orient);
-<a href=#492 id=492 data-nosnippet>492</a>                <span class="kw">continue</span>;
-<a href=#493 id=493 data-nosnippet>493</a>            }
-<a href=#494 id=494 data-nosnippet>494</a>
-<a href=#495 id=495 data-nosnippet>495</a>            <span class="kw">let </span>a1 = (f_dtheta - f_0 * cos2) / (<span class="number">2.0 </span>* sin2);
-<a href=#496 id=496 data-nosnippet>496</a>            <span class="kw">let </span>b1 = -<span class="number">0.5 </span>* f_0;
-<a href=#497 id=497 data-nosnippet>497</a>            <span class="kw">let </span>angle_rot = <span class="number">0.5 </span>* (b1 / (a1 + <span class="number">1e-18</span>)).atan();
+<a href=#468 id=468 data-nosnippet>468</a>            <span class="kw">let </span>orient_trial = normalize_vec(<span class="kw-2">&amp;</span>orient_trial);
+<a href=#469 id=469 data-nosnippet>469</a>
+<a href=#470 id=470 data-nosnippet>470</a>            <span class="comment">// Evaluate image1 at trial angle (1 oracle call)
+<a href=#471 id=471 data-nosnippet>471</a>            </span><span class="kw">let </span>r1_trial: Vec&lt;f64&gt; = r
+<a href=#472 id=472 data-nosnippet>472</a>                .iter()
+<a href=#473 id=473 data-nosnippet>473</a>                .zip(orient_trial.iter())
+<a href=#474 id=474 data-nosnippet>474</a>                .map(|(rv, o)| rv + cfg.dimer_sep * o)
+<a href=#475 id=475 data-nosnippet>475</a>                .collect();
+<a href=#476 id=476 data-nosnippet>476</a>            <span class="kw">let </span>(e1_trial, g1_trial) = oracle(<span class="kw-2">&amp;</span>r1_trial);
+<a href=#477 id=477 data-nosnippet>477</a>            oracle_calls += <span class="number">1</span>;
+<a href=#478 id=478 data-nosnippet>478</a>            <span class="kw">crate</span>::error::require_ok(
+<a href=#479 id=479 data-nosnippet>479</a>                td.add_point(<span class="kw-2">&amp;</span>r1_trial, e1_trial, <span class="kw-2">&amp;</span>g1_trial),
+<a href=#480 id=480 data-nosnippet>480</a>                <span class="string">"add_point failed: invalid data"</span>,
+<a href=#481 id=481 data-nosnippet>481</a>            );
+<a href=#482 id=482 data-nosnippet>482</a>
+<a href=#483 id=483 data-nosnippet>483</a>            <span class="kw">let </span>c_trial = curvature(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_trial, <span class="kw-2">&amp;</span>orient_trial, cfg.dimer_sep);
+<a href=#484 id=484 data-nosnippet>484</a>
+<a href=#485 id=485 data-nosnippet>485</a>            <span class="comment">// Parabolic fit for optimal angle
+<a href=#486 id=486 data-nosnippet>486</a>            </span><span class="kw">let </span>f_rot_trial = rotational_force(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_trial, <span class="kw-2">&amp;</span>orient_trial, cfg.dimer_sep);
+<a href=#487 id=487 data-nosnippet>487</a>            <span class="kw">let </span>orient_rot_trial: Vec&lt;f64&gt; = orient
+<a href=#488 id=488 data-nosnippet>488</a>                .iter()
+<a href=#489 id=489 data-nosnippet>489</a>                .zip(orient_rot.iter())
+<a href=#490 id=490 data-nosnippet>490</a>                .map(|(o, rv)| -dtheta.sin() * o + dtheta.cos() * rv)
+<a href=#491 id=491 data-nosnippet>491</a>                .collect();
+<a href=#492 id=492 data-nosnippet>492</a>            <span class="kw">let </span>orient_rot_trial = normalize_vec(<span class="kw-2">&amp;</span>orient_rot_trial);
+<a href=#493 id=493 data-nosnippet>493</a>
+<a href=#494 id=494 data-nosnippet>494</a>            <span class="kw">let </span>f_dtheta = vec_dot(<span class="kw-2">&amp;</span>f_rot_trial, <span class="kw-2">&amp;</span>orient_rot_trial);
+<a href=#495 id=495 data-nosnippet>495</a>            <span class="kw">let </span>f_0 = vec_dot(<span class="kw-2">&amp;</span>f_rot, <span class="kw-2">&amp;</span>orient_rot);
+<a href=#496 id=496 data-nosnippet>496</a>            <span class="kw">let </span>sin2 = (<span class="number">2.0 </span>* dtheta).sin();
+<a href=#497 id=497 data-nosnippet>497</a>            <span class="kw">let </span>cos2 = (<span class="number">2.0 </span>* dtheta).cos();
 <a href=#498 id=498 data-nosnippet>498</a>
-<a href=#499 id=499 data-nosnippet>499</a>            <span class="kw">let </span><span class="kw-2">mut </span>angle_final = angle_rot;
-<a href=#500 id=500 data-nosnippet>500</a>            <span class="kw">let </span><span class="kw-2">mut </span>c_est =
-<a href=#501 id=501 data-nosnippet>501</a>                c0 + a1 * ((<span class="number">2.0 </span>* angle_final).cos() - <span class="number">1.0</span>) + b1 * (<span class="number">2.0 </span>* angle_final).sin();
-<a href=#502 id=502 data-nosnippet>502</a>            <span class="kw">if </span>c_est &gt; c0 {
-<a href=#503 id=503 data-nosnippet>503</a>                angle_final += std::f64::consts::FRAC_PI_2;
-<a href=#504 id=504 data-nosnippet>504</a>                c_est =
-<a href=#505 id=505 data-nosnippet>505</a>                    c0 + a1 * ((<span class="number">2.0 </span>* angle_final).cos() - <span class="number">1.0</span>) + b1 * (<span class="number">2.0 </span>* angle_final).sin();
-<a href=#506 id=506 data-nosnippet>506</a>            }
-<a href=#507 id=507 data-nosnippet>507</a>
-<a href=#508 id=508 data-nosnippet>508</a>            <span class="kw">if </span>c_est &lt; c0 {
-<a href=#509 id=509 data-nosnippet>509</a>                <span class="kw">let </span>orient_new: Vec&lt;f64&gt; = orient
-<a href=#510 id=510 data-nosnippet>510</a>                    .iter()
-<a href=#511 id=511 data-nosnippet>511</a>                    .zip(orient_rot.iter())
-<a href=#512 id=512 data-nosnippet>512</a>                    .map(|(o, rv)| angle_final.cos() * o + angle_final.sin() * rv)
-<a href=#513 id=513 data-nosnippet>513</a>                    .collect();
-<a href=#514 id=514 data-nosnippet>514</a>                orient = normalize_vec(<span class="kw-2">&amp;</span>orient_new);
-<a href=#515 id=515 data-nosnippet>515</a>            } <span class="kw">else if </span>c_trial &lt; c0 {
-<a href=#516 id=516 data-nosnippet>516</a>                orient = orient_trial;
-<a href=#517 id=517 data-nosnippet>517</a>            }
-<a href=#518 id=518 data-nosnippet>518</a>            orient = normalize_vec(<span class="kw-2">&amp;</span>orient);
-<a href=#519 id=519 data-nosnippet>519</a>        }
-<a href=#520 id=520 data-nosnippet>520</a>    }
-<a href=#521 id=521 data-nosnippet>521</a>
-<a href=#522 id=522 data-nosnippet>522</a>    <span class="comment">// After Phase 1 rotation, g1_cached may be stale (evaluated at a previous
-<a href=#523 id=523 data-nosnippet>523</a>    // orient, not the final parabolic-fit orient). Re-evaluate image1 at the
-<a href=#524 id=524 data-nosnippet>524</a>    // final orient to get correct curvature. Without this, c_true_cached can
-<a href=#525 id=525 data-nosnippet>525</a>    // be +58 when the actual curvature is -8 (bug: stale g1/orient mismatch).
-<a href=#526 id=526 data-nosnippet>526</a>    </span><span class="kw">if </span>cfg.initial_rotation &amp;&amp; cfg.max_initial_rot &gt; <span class="number">0 </span>{
-<a href=#527 id=527 data-nosnippet>527</a>        <span class="kw">let </span>r1_final: Vec&lt;f64&gt; = r
-<a href=#528 id=528 data-nosnippet>528</a>            .iter()
-<a href=#529 id=529 data-nosnippet>529</a>            .zip(orient.iter())
-<a href=#530 id=530 data-nosnippet>530</a>            .map(|(rv, o)| rv + cfg.dimer_sep * o)
-<a href=#531 id=531 data-nosnippet>531</a>            .collect();
-<a href=#532 id=532 data-nosnippet>532</a>        <span class="kw">let </span>(e1_final, g1_final) = oracle(<span class="kw-2">&amp;</span>r1_final);
-<a href=#533 id=533 data-nosnippet>533</a>        oracle_calls += <span class="number">1</span>;
-<a href=#534 id=534 data-nosnippet>534</a>        td.add_point(<span class="kw-2">&amp;</span>r1_final, e1_final, <span class="kw-2">&amp;</span>g1_final)
-<a href=#535 id=535 data-nosnippet>535</a>            .expect(<span class="string">"add_point failed: invalid data"</span>);
-<a href=#536 id=536 data-nosnippet>536</a>        g1_cached = g1_final;
-<a href=#537 id=537 data-nosnippet>537</a>    }
-<a href=#538 id=538 data-nosnippet>538</a>
-<a href=#539 id=539 data-nosnippet>539</a>    <span class="comment">// Record initial state in history (before GP loop)
-<a href=#540 id=540 data-nosnippet>540</a>    </span>{
-<a href=#541 id=541 data-nosnippet>541</a>        <span class="kw">let </span>g_inf_init = g0_cached.iter().map(|x| x.abs()).fold(<span class="number">0.0f64</span>, f64::max);
-<a href=#542 id=542 data-nosnippet>542</a>        <span class="kw">let </span>c_init = curvature(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
-<a href=#543 id=543 data-nosnippet>543</a>        history.e_true.push(e_r);
-<a href=#544 id=544 data-nosnippet>544</a>        history.f_true.push(g_inf_init);
-<a href=#545 id=545 data-nosnippet>545</a>        history.curv_true.push(c_init);
-<a href=#546 id=546 data-nosnippet>546</a>        history.oracle_calls.push(oracle_calls);
-<a href=#547 id=547 data-nosnippet>547</a>        history.t_gp.push(f64::NAN);
-<a href=#548 id=548 data-nosnippet>548</a>        history.sigma_perp.push(<span class="number">0.0</span>);
-<a href=#549 id=549 data-nosnippet>549</a>        <span class="kw">if </span>cfg.verbose {
-<a href=#550 id=550 data-nosnippet>550</a>            <span class="macro">eprintln!</span>(
-<a href=#551 id=551 data-nosnippet>551</a>                <span class="string">"OTGPD init: E={:.6} |G|_inf={:.5} C_true={:.4} calls={}"</span>,
-<a href=#552 id=552 data-nosnippet>552</a>                e_r, g_inf_init, c_init, oracle_calls
-<a href=#553 id=553 data-nosnippet>553</a>            );
-<a href=#554 id=554 data-nosnippet>554</a>        }
-<a href=#555 id=555 data-nosnippet>555</a>    }
-<a href=#556 id=556 data-nosnippet>556</a>
-<a href=#557 id=557 data-nosnippet>557</a>    <span class="comment">// Cache true curvature from initial rotation for inner loop.
-<a href=#558 id=558 data-nosnippet>558</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>c_true_cached = curvature(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
-<a href=#559 id=559 data-nosnippet>559</a>
-<a href=#560 id=560 data-nosnippet>560</a>    <span class="comment">// Phase 2: GP-accelerated loop
-<a href=#561 id=561 data-nosnippet>561</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>prev_kern: <span class="prelude-ty">Option</span>&lt;Kernel&gt; = <span class="prelude-val">None</span>;
-<a href=#562 id=562 data-nosnippet>562</a>    <span class="kw">let </span><span class="kw-2">mut </span>stop_reason = StopReason::MaxIterations;
-<a href=#563 id=563 data-nosnippet>563</a>    <span class="kw">let </span><span class="kw-2">mut </span>hod_state = HodState::new(cfg.fps_history);
-<a href=#564 id=564 data-nosnippet>564</a>    <span class="kw">let </span>n_atoms = d / <span class="number">3</span>;
-<a href=#565 id=565 data-nosnippet>565</a>    <span class="comment">// Track latest true gradient Linf for C++ threshold formula
-<a href=#566 id=566 data-nosnippet>566</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>latest_g_inf: f64 = g0_cached.iter().map(|x| x.abs()).fold(<span class="number">0.0f64</span>, f64::max);
-<a href=#567 id=567 data-nosnippet>567</a>    <span class="comment">// Restart logic (C++ AtomicDimer.cpp:496-522): track latest converged state
-<a href=#568 id=568 data-nosnippet>568</a>    </span><span class="kw">let </span>r_init = r.clone();
-<a href=#569 id=569 data-nosnippet>569</a>    <span class="kw">let </span>orient_init = orient.clone();
-<a href=#570 id=570 data-nosnippet>570</a>    <span class="kw">let </span><span class="kw-2">mut </span>r_latest_conv: <span class="prelude-ty">Option</span>&lt;Vec&lt;f64&gt;&gt; = <span class="prelude-val">None</span>;
-<a href=#571 id=571 data-nosnippet>571</a>    <span class="kw">let </span><span class="kw-2">mut </span>orient_latest_conv: <span class="prelude-ty">Option</span>&lt;Vec&lt;f64&gt;&gt; = <span class="prelude-val">None</span>;
-<a href=#572 id=572 data-nosnippet>572</a>
-<a href=#573 id=573 data-nosnippet>573</a>    <span class="kw">for </span>outer_iter <span class="kw">in </span><span class="number">0</span>..cfg.max_outer_iter {
-<a href=#574 id=574 data-nosnippet>574</a>        <span class="comment">// Restart from latest converged state (C++ defineStartPath)
-<a href=#575 id=575 data-nosnippet>575</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(<span class="kw-2">ref </span>rc) = r_latest_conv {
-<a href=#576 id=576 data-nosnippet>576</a>            r = rc.clone();
-<a href=#577 id=577 data-nosnippet>577</a>            orient = orient_latest_conv
-<a href=#578 id=578 data-nosnippet>578</a>                .as_ref()
-<a href=#579 id=579 data-nosnippet>579</a>                .expect(<span class="string">"orient_latest_conv should be Some after convergence"</span>)
-<a href=#580 id=580 data-nosnippet>580</a>                .clone();
-<a href=#581 id=581 data-nosnippet>581</a>        } <span class="kw">else </span>{
-<a href=#582 id=582 data-nosnippet>582</a>            r = r_init.clone();
-<a href=#583 id=583 data-nosnippet>583</a>            orient = orient_init.clone();
-<a href=#584 id=584 data-nosnippet>584</a>        }
-<a href=#585 id=585 data-nosnippet>585</a>        <span class="comment">// Pruning
-<a href=#586 id=586 data-nosnippet>586</a>        </span><span class="kw">if </span>cfg.max_training_points &gt; <span class="number">0 </span>&amp;&amp; td.npoints() &gt; cfg.max_training_points {
-<a href=#587 id=587 data-nosnippet>587</a>            <span class="kw">let </span>dist_fn = |a: <span class="kw-2">&amp;</span>[f64], b: <span class="kw-2">&amp;</span>[f64]| <span class="kw">crate</span>::distances::euclidean_distance(a, b);
-<a href=#588 id=588 data-nosnippet>588</a>            prune_training_data(<span class="kw-2">&amp;mut </span>td, <span class="kw-2">&amp;</span>r, cfg.max_training_points, <span class="kw-2">&amp;</span>dist_fn);
-<a href=#589 id=589 data-nosnippet>589</a>        }
-<a href=#590 id=590 data-nosnippet>590</a>
-<a href=#591 id=591 data-nosnippet>591</a>        <span class="comment">// FPS subset selection (with HOD-adjusted size)
-<a href=#592 id=592 data-nosnippet>592</a>        </span><span class="kw">let </span>fps_size = hod_state.current_fps_history;
-<a href=#593 id=593 data-nosnippet>593</a>        <span class="kw">let </span>td_sub = <span class="kw">if </span>fps_size &gt; <span class="number">0 </span>&amp;&amp; td.npoints() &gt; fps_size {
-<a href=#594 id=594 data-nosnippet>594</a>            <span class="kw">let </span>dist_fn = |a: <span class="kw-2">&amp;</span>[f64], b: <span class="kw-2">&amp;</span>[f64]| -&gt; f64 {
-<a href=#595 id=595 data-nosnippet>595</a>                trust_distance(cfg.trust_metric, <span class="kw-2">&amp;</span>cfg.atom_types, a, b)
-<a href=#596 id=596 data-nosnippet>596</a>            };
-<a href=#597 id=597 data-nosnippet>597</a>            <span class="kw">let </span>sub_idx = select_optim_subset(<span class="kw-2">&amp;</span>td, <span class="kw-2">&amp;</span>r, fps_size, cfg.fps_latest_points, <span class="kw-2">&amp;</span>dist_fn);
-<a href=#598 id=598 data-nosnippet>598</a>            td.extract_subset(<span class="kw-2">&amp;</span>sub_idx)
-<a href=#599 id=599 data-nosnippet>599</a>        } <span class="kw">else </span>{
-<a href=#600 id=600 data-nosnippet>600</a>            td.clone()
-<a href=#601 id=601 data-nosnippet>601</a>        };
-<a href=#602 id=602 data-nosnippet>602</a>
-<a href=#603 id=603 data-nosnippet>603</a>        <span class="kw">let </span>train_iters = adaptive_train_iters(cfg.gp_train_iter, prev_kern.is_none());
-<a href=#604 id=604 data-nosnippet>604</a>
-<a href=#605 id=605 data-nosnippet>605</a>        <span class="comment">// Use config-provided kernel for first iteration; SCG optimizes from there.
-<a href=#606 id=606 data-nosnippet>606</a>        // Data-dependent init is pathological for clustered dimer data (0.01A sep).
-<a href=#607 id=607 data-nosnippet>607</a>        </span><span class="kw">let </span>kern = <span class="kw">match </span><span class="kw-2">&amp;</span>prev_kern {
-<a href=#608 id=608 data-nosnippet>608</a>            <span class="prelude-val">None </span>=&gt; kernel.clone(),
-<a href=#609 id=609 data-nosnippet>609</a>            <span class="prelude-val">Some</span>(k) =&gt; k.clone(),
+<a href=#499 id=499 data-nosnippet>499</a>            <span class="kw">if </span>sin2.abs() &lt; <span class="number">1e-12 </span>{
+<a href=#500 id=500 data-nosnippet>500</a>                orient = orient_trial;
+<a href=#501 id=501 data-nosnippet>501</a>                orient = normalize_vec(<span class="kw-2">&amp;</span>orient);
+<a href=#502 id=502 data-nosnippet>502</a>                <span class="kw">continue</span>;
+<a href=#503 id=503 data-nosnippet>503</a>            }
+<a href=#504 id=504 data-nosnippet>504</a>
+<a href=#505 id=505 data-nosnippet>505</a>            <span class="kw">let </span>a1 = (f_dtheta - f_0 * cos2) / (<span class="number">2.0 </span>* sin2);
+<a href=#506 id=506 data-nosnippet>506</a>            <span class="kw">let </span>b1 = -<span class="number">0.5 </span>* f_0;
+<a href=#507 id=507 data-nosnippet>507</a>            <span class="kw">let </span>angle_rot = <span class="number">0.5 </span>* (b1 / (a1 + <span class="number">1e-18</span>)).atan();
+<a href=#508 id=508 data-nosnippet>508</a>
+<a href=#509 id=509 data-nosnippet>509</a>            <span class="kw">let </span><span class="kw-2">mut </span>angle_final = angle_rot;
+<a href=#510 id=510 data-nosnippet>510</a>            <span class="kw">let </span><span class="kw-2">mut </span>c_est =
+<a href=#511 id=511 data-nosnippet>511</a>                c0 + a1 * ((<span class="number">2.0 </span>* angle_final).cos() - <span class="number">1.0</span>) + b1 * (<span class="number">2.0 </span>* angle_final).sin();
+<a href=#512 id=512 data-nosnippet>512</a>            <span class="kw">if </span>c_est &gt; c0 {
+<a href=#513 id=513 data-nosnippet>513</a>                angle_final += std::f64::consts::FRAC_PI_2;
+<a href=#514 id=514 data-nosnippet>514</a>                c_est =
+<a href=#515 id=515 data-nosnippet>515</a>                    c0 + a1 * ((<span class="number">2.0 </span>* angle_final).cos() - <span class="number">1.0</span>) + b1 * (<span class="number">2.0 </span>* angle_final).sin();
+<a href=#516 id=516 data-nosnippet>516</a>            }
+<a href=#517 id=517 data-nosnippet>517</a>
+<a href=#518 id=518 data-nosnippet>518</a>            <span class="kw">if </span>c_est &lt; c0 {
+<a href=#519 id=519 data-nosnippet>519</a>                <span class="kw">let </span>orient_new: Vec&lt;f64&gt; = orient
+<a href=#520 id=520 data-nosnippet>520</a>                    .iter()
+<a href=#521 id=521 data-nosnippet>521</a>                    .zip(orient_rot.iter())
+<a href=#522 id=522 data-nosnippet>522</a>                    .map(|(o, rv)| angle_final.cos() * o + angle_final.sin() * rv)
+<a href=#523 id=523 data-nosnippet>523</a>                    .collect();
+<a href=#524 id=524 data-nosnippet>524</a>                orient = normalize_vec(<span class="kw-2">&amp;</span>orient_new);
+<a href=#525 id=525 data-nosnippet>525</a>            } <span class="kw">else if </span>c_trial &lt; c0 {
+<a href=#526 id=526 data-nosnippet>526</a>                orient = orient_trial;
+<a href=#527 id=527 data-nosnippet>527</a>            }
+<a href=#528 id=528 data-nosnippet>528</a>            orient = normalize_vec(<span class="kw-2">&amp;</span>orient);
+<a href=#529 id=529 data-nosnippet>529</a>        }
+<a href=#530 id=530 data-nosnippet>530</a>    }
+<a href=#531 id=531 data-nosnippet>531</a>
+<a href=#532 id=532 data-nosnippet>532</a>    <span class="comment">// After Phase 1 rotation, g1_cached may be stale (evaluated at a previous
+<a href=#533 id=533 data-nosnippet>533</a>    // orient, not the final parabolic-fit orient). Re-evaluate image1 at the
+<a href=#534 id=534 data-nosnippet>534</a>    // final orient to get correct curvature. Without this, c_true_cached can
+<a href=#535 id=535 data-nosnippet>535</a>    // be +58 when the actual curvature is -8 (bug: stale g1/orient mismatch).
+<a href=#536 id=536 data-nosnippet>536</a>    </span><span class="kw">if </span>cfg.initial_rotation &amp;&amp; cfg.max_initial_rot &gt; <span class="number">0 </span>{
+<a href=#537 id=537 data-nosnippet>537</a>        <span class="kw">let </span>r1_final: Vec&lt;f64&gt; = r
+<a href=#538 id=538 data-nosnippet>538</a>            .iter()
+<a href=#539 id=539 data-nosnippet>539</a>            .zip(orient.iter())
+<a href=#540 id=540 data-nosnippet>540</a>            .map(|(rv, o)| rv + cfg.dimer_sep * o)
+<a href=#541 id=541 data-nosnippet>541</a>            .collect();
+<a href=#542 id=542 data-nosnippet>542</a>        <span class="kw">let </span>(e1_final, g1_final) = oracle(<span class="kw-2">&amp;</span>r1_final);
+<a href=#543 id=543 data-nosnippet>543</a>        oracle_calls += <span class="number">1</span>;
+<a href=#544 id=544 data-nosnippet>544</a>        <span class="kw">crate</span>::error::require_ok(
+<a href=#545 id=545 data-nosnippet>545</a>            td.add_point(<span class="kw-2">&amp;</span>r1_final, e1_final, <span class="kw-2">&amp;</span>g1_final),
+<a href=#546 id=546 data-nosnippet>546</a>            <span class="string">"add_point failed: invalid data"</span>,
+<a href=#547 id=547 data-nosnippet>547</a>        );
+<a href=#548 id=548 data-nosnippet>548</a>        g1_cached = g1_final;
+<a href=#549 id=549 data-nosnippet>549</a>    }
+<a href=#550 id=550 data-nosnippet>550</a>
+<a href=#551 id=551 data-nosnippet>551</a>    <span class="comment">// Record initial state in history (before GP loop)
+<a href=#552 id=552 data-nosnippet>552</a>    </span>{
+<a href=#553 id=553 data-nosnippet>553</a>        <span class="kw">let </span>g_inf_init = g0_cached.iter().map(|x| x.abs()).fold(<span class="number">0.0f64</span>, f64::max);
+<a href=#554 id=554 data-nosnippet>554</a>        <span class="kw">let </span>c_init = curvature(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
+<a href=#555 id=555 data-nosnippet>555</a>        history.e_true.push(e_r);
+<a href=#556 id=556 data-nosnippet>556</a>        history.f_true.push(g_inf_init);
+<a href=#557 id=557 data-nosnippet>557</a>        history.curv_true.push(c_init);
+<a href=#558 id=558 data-nosnippet>558</a>        history.oracle_calls.push(oracle_calls);
+<a href=#559 id=559 data-nosnippet>559</a>        history.t_gp.push(f64::NAN);
+<a href=#560 id=560 data-nosnippet>560</a>        history.sigma_perp.push(<span class="number">0.0</span>);
+<a href=#561 id=561 data-nosnippet>561</a>        <span class="kw">if </span>cfg.verbose {
+<a href=#562 id=562 data-nosnippet>562</a>            <span class="macro">eprintln!</span>(
+<a href=#563 id=563 data-nosnippet>563</a>                <span class="string">"OTGPD init: E={:.6} |G|_inf={:.5} C_true={:.4} calls={}"</span>,
+<a href=#564 id=564 data-nosnippet>564</a>                e_r, g_inf_init, c_init, oracle_calls
+<a href=#565 id=565 data-nosnippet>565</a>            );
+<a href=#566 id=566 data-nosnippet>566</a>        }
+<a href=#567 id=567 data-nosnippet>567</a>    }
+<a href=#568 id=568 data-nosnippet>568</a>
+<a href=#569 id=569 data-nosnippet>569</a>    <span class="comment">// Cache true curvature from initial rotation for inner loop.
+<a href=#570 id=570 data-nosnippet>570</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>c_true_cached = curvature(<span class="kw-2">&amp;</span>g0_cached, <span class="kw-2">&amp;</span>g1_cached, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
+<a href=#571 id=571 data-nosnippet>571</a>
+<a href=#572 id=572 data-nosnippet>572</a>    <span class="comment">// Phase 2: GP-accelerated loop
+<a href=#573 id=573 data-nosnippet>573</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>prev_kern: <span class="prelude-ty">Option</span>&lt;Kernel&gt; = <span class="prelude-val">None</span>;
+<a href=#574 id=574 data-nosnippet>574</a>    <span class="kw">let </span><span class="kw-2">mut </span>stop_reason = StopReason::MaxIterations;
+<a href=#575 id=575 data-nosnippet>575</a>    <span class="kw">let </span><span class="kw-2">mut </span>hod_state = HodState::new(cfg.fps_history);
+<a href=#576 id=576 data-nosnippet>576</a>    <span class="kw">let </span>n_atoms = d / <span class="number">3</span>;
+<a href=#577 id=577 data-nosnippet>577</a>    <span class="comment">// Track latest true gradient Linf for C++ threshold formula
+<a href=#578 id=578 data-nosnippet>578</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>latest_g_inf: f64 = g0_cached.iter().map(|x| x.abs()).fold(<span class="number">0.0f64</span>, f64::max);
+<a href=#579 id=579 data-nosnippet>579</a>    <span class="comment">// Restart logic (C++ AtomicDimer.cpp:496-522): track latest converged state
+<a href=#580 id=580 data-nosnippet>580</a>    </span><span class="kw">let </span>r_init = r.clone();
+<a href=#581 id=581 data-nosnippet>581</a>    <span class="kw">let </span>orient_init = orient.clone();
+<a href=#582 id=582 data-nosnippet>582</a>    <span class="kw">let </span><span class="kw-2">mut </span>r_latest_conv: <span class="prelude-ty">Option</span>&lt;Vec&lt;f64&gt;&gt; = <span class="prelude-val">None</span>;
+<a href=#583 id=583 data-nosnippet>583</a>    <span class="kw">let </span><span class="kw-2">mut </span>orient_latest_conv: <span class="prelude-ty">Option</span>&lt;Vec&lt;f64&gt;&gt; = <span class="prelude-val">None</span>;
+<a href=#584 id=584 data-nosnippet>584</a>
+<a href=#585 id=585 data-nosnippet>585</a>    <span class="kw">for </span>outer_iter <span class="kw">in </span><span class="number">0</span>..cfg.max_outer_iter {
+<a href=#586 id=586 data-nosnippet>586</a>        <span class="comment">// Restart from latest converged state (C++ defineStartPath)
+<a href=#587 id=587 data-nosnippet>587</a>        </span><span class="kw">if let </span>(<span class="prelude-val">Some</span>(<span class="kw-2">ref </span>rc), <span class="prelude-val">Some</span>(<span class="kw-2">ref </span>oc)) = (<span class="kw-2">&amp;</span>r_latest_conv, <span class="kw-2">&amp;</span>orient_latest_conv) {
+<a href=#588 id=588 data-nosnippet>588</a>            r = rc.clone();
+<a href=#589 id=589 data-nosnippet>589</a>            orient = oc.clone();
+<a href=#590 id=590 data-nosnippet>590</a>        } <span class="kw">else </span>{
+<a href=#591 id=591 data-nosnippet>591</a>            r = r_init.clone();
+<a href=#592 id=592 data-nosnippet>592</a>            orient = orient_init.clone();
+<a href=#593 id=593 data-nosnippet>593</a>        }
+<a href=#594 id=594 data-nosnippet>594</a>        <span class="comment">// Pruning
+<a href=#595 id=595 data-nosnippet>595</a>        </span><span class="kw">if </span>cfg.max_training_points &gt; <span class="number">0 </span>&amp;&amp; td.npoints() &gt; cfg.max_training_points {
+<a href=#596 id=596 data-nosnippet>596</a>            <span class="kw">let </span>dist_fn = |a: <span class="kw-2">&amp;</span>[f64], b: <span class="kw-2">&amp;</span>[f64]| <span class="kw">crate</span>::distances::euclidean_distance(a, b);
+<a href=#597 id=597 data-nosnippet>597</a>            prune_training_data(<span class="kw-2">&amp;mut </span>td, <span class="kw-2">&amp;</span>r, cfg.max_training_points, <span class="kw-2">&amp;</span>dist_fn);
+<a href=#598 id=598 data-nosnippet>598</a>        }
+<a href=#599 id=599 data-nosnippet>599</a>
+<a href=#600 id=600 data-nosnippet>600</a>        <span class="comment">// FPS subset selection (with HOD-adjusted size)
+<a href=#601 id=601 data-nosnippet>601</a>        </span><span class="kw">let </span>fps_size = hod_state.current_fps_history;
+<a href=#602 id=602 data-nosnippet>602</a>        <span class="kw">let </span>td_sub = <span class="kw">if </span>fps_size &gt; <span class="number">0 </span>&amp;&amp; td.npoints() &gt; fps_size {
+<a href=#603 id=603 data-nosnippet>603</a>            <span class="kw">let </span>dist_fn = |a: <span class="kw-2">&amp;</span>[f64], b: <span class="kw-2">&amp;</span>[f64]| -&gt; f64 {
+<a href=#604 id=604 data-nosnippet>604</a>                trust_distance(cfg.trust_metric, <span class="kw-2">&amp;</span>cfg.atom_types, a, b)
+<a href=#605 id=605 data-nosnippet>605</a>            };
+<a href=#606 id=606 data-nosnippet>606</a>            <span class="kw">let </span>sub_idx = select_optim_subset(<span class="kw-2">&amp;</span>td, <span class="kw-2">&amp;</span>r, fps_size, cfg.fps_latest_points, <span class="kw-2">&amp;</span>dist_fn);
+<a href=#607 id=607 data-nosnippet>607</a>            td.extract_subset(<span class="kw-2">&amp;</span>sub_idx)
+<a href=#608 id=608 data-nosnippet>608</a>        } <span class="kw">else </span>{
+<a href=#609 id=609 data-nosnippet>609</a>            td.clone()
 <a href=#610 id=610 data-nosnippet>610</a>        };
 <a href=#611 id=611 data-nosnippet>611</a>
-<a href=#612 id=612 data-nosnippet>612</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>y_sub, grad_sub) = cfg.prior_mean.residualize_training_data(<span class="kw-2">&amp;</span>td_sub);
-<a href=#613 id=613 data-nosnippet>613</a>        y_sub.extend_from_slice(<span class="kw-2">&amp;</span>grad_sub);
-<a href=#614 id=614 data-nosnippet>614</a>
-<a href=#615 id=615 data-nosnippet>615</a>        <span class="kw">let </span><span class="kw-2">mut </span>gp_sub = GPModel::new(
-<a href=#616 id=616 data-nosnippet>616</a>            kern,
-<a href=#617 id=617 data-nosnippet>617</a>            <span class="kw-2">&amp;</span>td_sub,
-<a href=#618 id=618 data-nosnippet>618</a>            y_sub.clone(),
-<a href=#619 id=619 data-nosnippet>619</a>            cfg.noise_e,
-<a href=#620 id=620 data-nosnippet>620</a>            cfg.noise_g,
-<a href=#621 id=621 data-nosnippet>621</a>            cfg.jitter,
-<a href=#622 id=622 data-nosnippet>622</a>        )
-<a href=#623 id=623 data-nosnippet>623</a>        .expect(<span class="string">"GPModel::new failed: invalid training data or kernel params"</span>);
-<a href=#624 id=624 data-nosnippet>624</a>        <span class="comment">// Dynamic constSigma2 (MATLAB atomic_GP_dimer.m:453): max(1, mean_y^2)
-<a href=#625 id=625 data-nosnippet>625</a>        // Uses SHIFTED energies (y_sub[0..n]), not raw. Raw energies at -43 eV would
-<a href=#626 id=626 data-nosnippet>626</a>        // give const_sigma2 = 1849 and corrupt the covariance matrix.
-<a href=#627 id=627 data-nosnippet>627</a>        </span><span class="kw">let </span>const_sigma2 = <span class="kw">if </span>cfg.const_sigma2 &gt; <span class="number">0.0 </span>{
-<a href=#628 id=628 data-nosnippet>628</a>            <span class="kw">let </span>n = td_sub.npoints() <span class="kw">as </span>f64;
-<a href=#629 id=629 data-nosnippet>629</a>            <span class="kw">let </span>mean_y = y_sub[..td_sub.npoints()].iter().sum::&lt;f64&gt;() / n;
-<a href=#630 id=630 data-nosnippet>630</a>            (mean_y * mean_y).max(<span class="number">1.0</span>)
-<a href=#631 id=631 data-nosnippet>631</a>        } <span class="kw">else </span>{
-<a href=#632 id=632 data-nosnippet>632</a>            <span class="number">0.0
-<a href=#633 id=633 data-nosnippet>633</a>        </span>};
-<a href=#634 id=634 data-nosnippet>634</a>        gp_sub.const_sigma2 = const_sigma2;
-<a href=#635 id=635 data-nosnippet>635</a>        gp_sub.scg_lambda_init = cfg.scg_lambda_init;
-<a href=#636 id=636 data-nosnippet>636</a>        gp_sub.prior_dof = cfg.prior_dof;
-<a href=#637 id=637 data-nosnippet>637</a>        gp_sub.prior_s2 = cfg.prior_s2;
-<a href=#638 id=638 data-nosnippet>638</a>        gp_sub.prior_mu = cfg.prior_mu;
-<a href=#639 id=639 data-nosnippet>639</a>        train_model(<span class="kw-2">&amp;mut </span>gp_sub, train_iters, cfg.verbose);
-<a href=#640 id=640 data-nosnippet>640</a>        <span class="kw">if </span>cfg.verbose {
-<a href=#641 id=641 data-nosnippet>641</a>            <span class="macro">eprintln!</span>(
-<a href=#642 id=642 data-nosnippet>642</a>                <span class="string">"  sigma2={:.6e} inv_ls[0..3]={:?}"</span>,
-<a href=#643 id=643 data-nosnippet>643</a>                gp_sub.kernel.signal_variance(),
-<a href=#644 id=644 data-nosnippet>644</a>                <span class="kw-2">&amp;</span>gp_sub.kernel.inv_lengthscales()[..gp_sub.kernel.inv_lengthscales().len().min(<span class="number">3</span>)]
-<a href=#645 id=645 data-nosnippet>645</a>            );
-<a href=#646 id=646 data-nosnippet>646</a>        }
-<a href=#647 id=647 data-nosnippet>647</a>        prev_kern = <span class="prelude-val">Some</span>(gp_sub.kernel.clone());
-<a href=#648 id=648 data-nosnippet>648</a>
-<a href=#649 id=649 data-nosnippet>649</a>        <span class="comment">// HOD check
-<a href=#650 id=650 data-nosnippet>650</a>        </span><span class="kw">if </span>cfg.use_hod {
-<a href=#651 id=651 data-nosnippet>651</a>            <span class="kw">let </span>hod_cfg = HodConfig {
-<a href=#652 id=652 data-nosnippet>652</a>                monitoring_window: cfg.hod_monitoring_window,
-<a href=#653 id=653 data-nosnippet>653</a>                flip_threshold: cfg.hod_flip_threshold,
-<a href=#654 id=654 data-nosnippet>654</a>                history_increment: cfg.hod_history_increment,
-<a href=#655 id=655 data-nosnippet>655</a>                max_history: cfg.hod_max_history,
-<a href=#656 id=656 data-nosnippet>656</a>            };
-<a href=#657 id=657 data-nosnippet>657</a>            hod_state.check(<span class="kw-2">&amp;</span>gp_sub, <span class="kw-2">&amp;</span>hod_cfg);
-<a href=#658 id=658 data-nosnippet>658</a>        }
+<a href=#612 id=612 data-nosnippet>612</a>        <span class="kw">let </span>train_iters = adaptive_train_iters(cfg.gp_train_iter, prev_kern.is_none());
+<a href=#613 id=613 data-nosnippet>613</a>
+<a href=#614 id=614 data-nosnippet>614</a>        <span class="comment">// Use config-provided kernel for first iteration; SCG optimizes from there.
+<a href=#615 id=615 data-nosnippet>615</a>        // Data-dependent init is pathological for clustered dimer data (0.01A sep).
+<a href=#616 id=616 data-nosnippet>616</a>        </span><span class="kw">let </span>kern = <span class="kw">match </span><span class="kw-2">&amp;</span>prev_kern {
+<a href=#617 id=617 data-nosnippet>617</a>            <span class="prelude-val">None </span>=&gt; kernel.clone(),
+<a href=#618 id=618 data-nosnippet>618</a>            <span class="prelude-val">Some</span>(k) =&gt; k.clone(),
+<a href=#619 id=619 data-nosnippet>619</a>        };
+<a href=#620 id=620 data-nosnippet>620</a>
+<a href=#621 id=621 data-nosnippet>621</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>y_sub, grad_sub) = cfg.prior_mean.residualize_training_data(<span class="kw-2">&amp;</span>td_sub);
+<a href=#622 id=622 data-nosnippet>622</a>        y_sub.extend_from_slice(<span class="kw-2">&amp;</span>grad_sub);
+<a href=#623 id=623 data-nosnippet>623</a>
+<a href=#624 id=624 data-nosnippet>624</a>        <span class="kw">let </span><span class="kw-2">mut </span>gp_sub = <span class="kw">crate</span>::error::require_ok(
+<a href=#625 id=625 data-nosnippet>625</a>            GPModel::new(
+<a href=#626 id=626 data-nosnippet>626</a>                kern,
+<a href=#627 id=627 data-nosnippet>627</a>                <span class="kw-2">&amp;</span>td_sub,
+<a href=#628 id=628 data-nosnippet>628</a>                y_sub.clone(),
+<a href=#629 id=629 data-nosnippet>629</a>                cfg.noise_e,
+<a href=#630 id=630 data-nosnippet>630</a>                cfg.noise_g,
+<a href=#631 id=631 data-nosnippet>631</a>                cfg.jitter,
+<a href=#632 id=632 data-nosnippet>632</a>            ),
+<a href=#633 id=633 data-nosnippet>633</a>            <span class="string">"GPModel::new failed: invalid training data or kernel params"</span>,
+<a href=#634 id=634 data-nosnippet>634</a>        );
+<a href=#635 id=635 data-nosnippet>635</a>        <span class="comment">// Dynamic constSigma2 (MATLAB atomic_GP_dimer.m:453): max(1, mean_y^2)
+<a href=#636 id=636 data-nosnippet>636</a>        // Uses SHIFTED energies (y_sub[0..n]), not raw. Raw energies at -43 eV would
+<a href=#637 id=637 data-nosnippet>637</a>        // give const_sigma2 = 1849 and corrupt the covariance matrix.
+<a href=#638 id=638 data-nosnippet>638</a>        </span><span class="kw">let </span>const_sigma2 = <span class="kw">if </span>cfg.const_sigma2 &gt; <span class="number">0.0 </span>{
+<a href=#639 id=639 data-nosnippet>639</a>            <span class="kw">let </span>n = td_sub.npoints() <span class="kw">as </span>f64;
+<a href=#640 id=640 data-nosnippet>640</a>            <span class="kw">let </span>mean_y = y_sub[..td_sub.npoints()].iter().sum::&lt;f64&gt;() / n;
+<a href=#641 id=641 data-nosnippet>641</a>            (mean_y * mean_y).max(<span class="number">1.0</span>)
+<a href=#642 id=642 data-nosnippet>642</a>        } <span class="kw">else </span>{
+<a href=#643 id=643 data-nosnippet>643</a>            <span class="number">0.0
+<a href=#644 id=644 data-nosnippet>644</a>        </span>};
+<a href=#645 id=645 data-nosnippet>645</a>        gp_sub.const_sigma2 = const_sigma2;
+<a href=#646 id=646 data-nosnippet>646</a>        gp_sub.scg_lambda_init = cfg.scg_lambda_init;
+<a href=#647 id=647 data-nosnippet>647</a>        gp_sub.prior_dof = cfg.prior_dof;
+<a href=#648 id=648 data-nosnippet>648</a>        gp_sub.prior_s2 = cfg.prior_s2;
+<a href=#649 id=649 data-nosnippet>649</a>        gp_sub.prior_mu = cfg.prior_mu;
+<a href=#650 id=650 data-nosnippet>650</a>        train_model(<span class="kw-2">&amp;mut </span>gp_sub, train_iters, cfg.verbose);
+<a href=#651 id=651 data-nosnippet>651</a>        <span class="kw">if </span>cfg.verbose {
+<a href=#652 id=652 data-nosnippet>652</a>            <span class="macro">eprintln!</span>(
+<a href=#653 id=653 data-nosnippet>653</a>                <span class="string">"  sigma2={:.6e} inv_ls[0..3]={:?}"</span>,
+<a href=#654 id=654 data-nosnippet>654</a>                gp_sub.kernel.signal_variance(),
+<a href=#655 id=655 data-nosnippet>655</a>                <span class="kw-2">&amp;</span>gp_sub.kernel.inv_lengthscales()[..gp_sub.kernel.inv_lengthscales().len().min(<span class="number">3</span>)]
+<a href=#656 id=656 data-nosnippet>656</a>            );
+<a href=#657 id=657 data-nosnippet>657</a>        }
+<a href=#658 id=658 data-nosnippet>658</a>        prev_kern = <span class="prelude-val">Some</span>(gp_sub.kernel.clone());
 <a href=#659 id=659 data-nosnippet>659</a>
-<a href=#660 id=660 data-nosnippet>660</a>        <span class="comment">// Build prediction model on full data (RFF if configured, else exact GP)
-<a href=#661 id=661 data-nosnippet>661</a>        </span><span class="kw">let </span>model = build_pred_model_full_with_prior(
-<a href=#662 id=662 data-nosnippet>662</a>            <span class="kw-2">&amp;</span>gp_sub.kernel,
-<a href=#663 id=663 data-nosnippet>663</a>            <span class="kw-2">&amp;</span>td,
-<a href=#664 id=664 data-nosnippet>664</a>            cfg.rff_features,
-<a href=#665 id=665 data-nosnippet>665</a>            <span class="number">42</span>,
-<a href=#666 id=666 data-nosnippet>666</a>            const_sigma2,
-<a href=#667 id=667 data-nosnippet>667</a>            <span class="kw-2">&amp;</span>GPNoiseParams {
-<a href=#668 id=668 data-nosnippet>668</a>                noise_e: cfg.noise_e,
-<a href=#669 id=669 data-nosnippet>669</a>                noise_g: cfg.noise_g,
-<a href=#670 id=670 data-nosnippet>670</a>                jitter: cfg.jitter,
-<a href=#671 id=671 data-nosnippet>671</a>            },
-<a href=#672 id=672 data-nosnippet>672</a>            <span class="kw-2">&amp;</span>cfg.prior_mean,
-<a href=#673 id=673 data-nosnippet>673</a>        );
-<a href=#674 id=674 data-nosnippet>674</a>        <span class="kw">let </span>e_ref = td.energies[<span class="number">0</span>];
-<a href=#675 id=675 data-nosnippet>675</a>
-<a href=#676 id=676 data-nosnippet>676</a>        <span class="comment">// Adaptive GP threshold (C++ AtomicDimer.cpp:1056)
-<a href=#677 id=677 data-nosnippet>677</a>        // Uses Linf of the current true gradient, not historical min L2 force
-<a href=#678 id=678 data-nosnippet>678</a>        </span><span class="kw">let </span>t_gp = <span class="kw">if </span>cfg.divisor_t_dimer_gp &gt; <span class="number">0.0 </span>{
-<a href=#679 id=679 data-nosnippet>679</a>            (latest_g_inf / cfg.divisor_t_dimer_gp).max(cfg.t_dimer * <span class="number">0.1</span>)
-<a href=#680 id=680 data-nosnippet>680</a>        } <span class="kw">else </span>{
-<a href=#681 id=681 data-nosnippet>681</a>            cfg.t_dimer * <span class="number">0.1
-<a href=#682 id=682 data-nosnippet>682</a>        </span>};
-<a href=#683 id=683 data-nosnippet>683</a>
-<a href=#684 id=684 data-nosnippet>684</a>        <span class="comment">// Inner loop: optimize on GP surface
-<a href=#685 id=685 data-nosnippet>685</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>trans_hist = LbfgsHistory::new(cfg.lbfgs_memory);
-<a href=#686 id=686 data-nosnippet>686</a>        trans_hist.default_scaling = cfg.alpha_trans;
-<a href=#687 id=687 data-nosnippet>687</a>        <span class="kw">let </span>_r_before = r.clone();
-<a href=#688 id=688 data-nosnippet>688</a>
-<a href=#689 id=689 data-nosnippet>689</a>        <span class="kw">for </span>inner_iter <span class="kw">in </span><span class="number">0</span>..cfg.max_inner_iter {
-<a href=#690 id=690 data-nosnippet>690</a>            <span class="comment">// Predict g0 at midpoint; use true curvature when available.
-<a href=#691 id=691 data-nosnippet>691</a>            // When eval_image1=true (molecular systems), orient is fixed from true
-<a href=#692 id=692 data-nosnippet>692</a>            // rotation and curvature comes from oracle. GP only provides translation
-<a href=#693 id=693 data-nosnippet>693</a>            // direction. When eval_image1=false (2D surfaces), fall back to GP rotation.
-<a href=#694 id=694 data-nosnippet>694</a>            </span><span class="kw">let </span>(g0, c) = <span class="kw">if </span>cfg.eval_image1 {
-<a href=#695 id=695 data-nosnippet>695</a>                <span class="kw">let </span>pred0 = model.predict(<span class="kw-2">&amp;</span>r);
-<a href=#696 id=696 data-nosnippet>696</a>                (pred0[<span class="number">1</span>..].to_vec(), c_true_cached)
-<a href=#697 id=697 data-nosnippet>697</a>            } <span class="kw">else </span>{
-<a href=#698 id=698 data-nosnippet>698</a>                <span class="kw">let </span>_c = rotate_on_gp(<span class="kw-2">&amp;</span>r, <span class="kw-2">&amp;mut </span>orient, cfg.dimer_sep, <span class="kw-2">&amp;</span>model, e_ref, cfg);
-<a href=#699 id=699 data-nosnippet>699</a>                orient = normalize_vec(<span class="kw-2">&amp;</span>orient);
-<a href=#700 id=700 data-nosnippet>700</a>                <span class="kw">let </span>(g0, g1, _e0) = predict_dimer(<span class="kw-2">&amp;</span>r, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep, <span class="kw-2">&amp;</span>model, e_ref);
-<a href=#701 id=701 data-nosnippet>701</a>                <span class="kw">let </span>c = curvature(<span class="kw-2">&amp;</span>g0, <span class="kw-2">&amp;</span>g1, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
-<a href=#702 id=702 data-nosnippet>702</a>                (g0, c)
-<a href=#703 id=703 data-nosnippet>703</a>            };
-<a href=#704 id=704 data-nosnippet>704</a>            <span class="kw">let </span><span class="kw-2">mut </span>f_trans = translational_force(<span class="kw-2">&amp;</span>g0, <span class="kw-2">&amp;</span>orient);
-<a href=#705 id=705 data-nosnippet>705</a>            project_out_translations(<span class="kw-2">&amp;mut </span>f_trans);
-<a href=#706 id=706 data-nosnippet>706</a>
-<a href=#707 id=707 data-nosnippet>707</a>            <span class="comment">// Inner convergence: raw GP gradient Linf (C++ AtomicDimer.cpp:561)
-<a href=#708 id=708 data-nosnippet>708</a>            // When lcb_kappa &gt; 0, augment with perpendicular uncertainty so
-<a href=#709 id=709 data-nosnippet>709</a>            // the inner loop continues until the GP is both accurate and confident.
-<a href=#710 id=710 data-nosnippet>710</a>            </span><span class="kw">let </span>g0_inf = g0.iter().map(|x| x.abs()).fold(<span class="number">0.0f64</span>, f64::max);
-<a href=#711 id=711 data-nosnippet>711</a>            <span class="kw">let </span>g0_inf_eff = <span class="kw">if </span>cfg.lcb_kappa &gt; <span class="number">0.0 </span>{
-<a href=#712 id=712 data-nosnippet>712</a>                <span class="kw">let </span>(<span class="kw">_</span>, var0) = model.predict_with_variance(<span class="kw-2">&amp;</span>r);
-<a href=#713 id=713 data-nosnippet>713</a>                <span class="kw">let </span>sp = perpendicular_sigma(<span class="kw-2">&amp;</span>var0, <span class="kw-2">&amp;</span>orient, d);
-<a href=#714 id=714 data-nosnippet>714</a>                g0_inf + cfg.lcb_kappa * sp
-<a href=#715 id=715 data-nosnippet>715</a>            } <span class="kw">else </span>{
-<a href=#716 id=716 data-nosnippet>716</a>                g0_inf
-<a href=#717 id=717 data-nosnippet>717</a>            };
-<a href=#718 id=718 data-nosnippet>718</a>            <span class="kw">if </span>cfg.verbose &amp;&amp; inner_iter &lt; <span class="number">5 </span>{
-<a href=#719 id=719 data-nosnippet>719</a>                <span class="macro">eprintln!</span>(
-<a href=#720 id=720 data-nosnippet>720</a>                    <span class="string">"  inner {}: g0_inf={:.6} t_gp={:.6} c={:.4}"</span>,
-<a href=#721 id=721 data-nosnippet>721</a>                    inner_iter, g0_inf, t_gp, c
-<a href=#722 id=722 data-nosnippet>722</a>                );
-<a href=#723 id=723 data-nosnippet>723</a>            }
-<a href=#724 id=724 data-nosnippet>724</a>            <span class="kw">if </span>g0_inf_eff &lt; t_gp {
-<a href=#725 id=725 data-nosnippet>725</a>                r_latest_conv = <span class="prelude-val">Some</span>(r.clone());
-<a href=#726 id=726 data-nosnippet>726</a>                orient_latest_conv = <span class="prelude-val">Some</span>(orient.clone());
-<a href=#727 id=727 data-nosnippet>727</a>                <span class="kw">break</span>;
-<a href=#728 id=728 data-nosnippet>728</a>            }
-<a href=#729 id=729 data-nosnippet>729</a>
-<a href=#730 id=730 data-nosnippet>730</a>            <span class="comment">// Translate
-<a href=#731 id=731 data-nosnippet>731</a>            </span><span class="kw">let </span>step = <span class="kw">if </span>c &lt; <span class="number">0.0 </span>{
-<a href=#732 id=732 data-nosnippet>732</a>                <span class="comment">// Negative curvature: L-BFGS (pass -f_trans as gradient to minimize)
-<a href=#733 id=733 data-nosnippet>733</a>                // C++ uses raw LBFGS direction, only clips if &gt; max_step
-<a href=#734 id=734 data-nosnippet>734</a>                </span><span class="kw">let </span>neg_f: Vec&lt;f64&gt; = f_trans.iter().map(|x| -x).collect();
-<a href=#735 id=735 data-nosnippet>735</a>                <span class="kw">let </span><span class="kw-2">mut </span>dir = trans_hist.compute_direction(<span class="kw-2">&amp;</span>neg_f);
-<a href=#736 id=736 data-nosnippet>736</a>                <span class="kw">let </span>dir_norm = vec_norm(<span class="kw-2">&amp;</span>dir);
-<a href=#737 id=737 data-nosnippet>737</a>                <span class="kw">if </span>dir_norm &gt; cfg.max_step {
-<a href=#738 id=738 data-nosnippet>738</a>                    <span class="kw">let </span>scale = cfg.max_step / dir_norm;
-<a href=#739 id=739 data-nosnippet>739</a>                    <span class="kw">for </span>d <span class="kw">in </span>dir.iter_mut() {
-<a href=#740 id=740 data-nosnippet>740</a>                        <span class="kw-2">*</span>d <span class="kw-2">*</span>= scale;
-<a href=#741 id=741 data-nosnippet>741</a>                    }
-<a href=#742 id=742 data-nosnippet>742</a>                    trans_hist.reset();
-<a href=#743 id=743 data-nosnippet>743</a>                }
-<a href=#744 id=744 data-nosnippet>744</a>                dir
-<a href=#745 id=745 data-nosnippet>745</a>            } <span class="kw">else </span>{
-<a href=#746 id=746 data-nosnippet>746</a>                <span class="comment">// Positive curvature: move uphill along dimer axis (C++ Dimer.cpp:161-180)
-<a href=#747 id=747 data-nosnippet>747</a>                // F_eff = -(F.orient)*orient where F=-G, so F_eff = (G.orient)*orient
-<a href=#748 id=748 data-nosnippet>748</a>                </span><span class="kw">let </span>g_dot_o: f64 = g0.iter().zip(orient.iter()).map(|(g, o)| g * o).sum();
-<a href=#749 id=749 data-nosnippet>749</a>                <span class="kw">let </span>f_along: Vec&lt;f64&gt; = orient.iter().map(|o| g_dot_o * o).collect();
-<a href=#750 id=750 data-nosnippet>750</a>                <span class="kw">let </span>fn_val = vec_norm(<span class="kw-2">&amp;</span>f_along);
-<a href=#751 id=751 data-nosnippet>751</a>                trans_hist.reset();
-<a href=#752 id=752 data-nosnippet>752</a>                <span class="kw">if </span>fn_val &lt; <span class="number">1e-12 </span>{
-<a href=#753 id=753 data-nosnippet>753</a>                    <span class="kw">break</span>;
+<a href=#660 id=660 data-nosnippet>660</a>        <span class="comment">// HOD check
+<a href=#661 id=661 data-nosnippet>661</a>        </span><span class="kw">if </span>cfg.use_hod {
+<a href=#662 id=662 data-nosnippet>662</a>            <span class="kw">let </span>hod_cfg = HodConfig {
+<a href=#663 id=663 data-nosnippet>663</a>                monitoring_window: cfg.hod_monitoring_window,
+<a href=#664 id=664 data-nosnippet>664</a>                flip_threshold: cfg.hod_flip_threshold,
+<a href=#665 id=665 data-nosnippet>665</a>                history_increment: cfg.hod_history_increment,
+<a href=#666 id=666 data-nosnippet>666</a>                max_history: cfg.hod_max_history,
+<a href=#667 id=667 data-nosnippet>667</a>            };
+<a href=#668 id=668 data-nosnippet>668</a>            hod_state.check(<span class="kw-2">&amp;</span>gp_sub, <span class="kw-2">&amp;</span>hod_cfg);
+<a href=#669 id=669 data-nosnippet>669</a>        }
+<a href=#670 id=670 data-nosnippet>670</a>
+<a href=#671 id=671 data-nosnippet>671</a>        <span class="comment">// Build prediction model on full data (RFF if configured, else exact GP)
+<a href=#672 id=672 data-nosnippet>672</a>        </span><span class="kw">let </span>model = build_pred_model_full_with_prior(
+<a href=#673 id=673 data-nosnippet>673</a>            <span class="kw-2">&amp;</span>gp_sub.kernel,
+<a href=#674 id=674 data-nosnippet>674</a>            <span class="kw-2">&amp;</span>td,
+<a href=#675 id=675 data-nosnippet>675</a>            cfg.rff_features,
+<a href=#676 id=676 data-nosnippet>676</a>            <span class="number">42</span>,
+<a href=#677 id=677 data-nosnippet>677</a>            const_sigma2,
+<a href=#678 id=678 data-nosnippet>678</a>            <span class="kw-2">&amp;</span>GPNoiseParams {
+<a href=#679 id=679 data-nosnippet>679</a>                noise_e: cfg.noise_e,
+<a href=#680 id=680 data-nosnippet>680</a>                noise_g: cfg.noise_g,
+<a href=#681 id=681 data-nosnippet>681</a>                jitter: cfg.jitter,
+<a href=#682 id=682 data-nosnippet>682</a>            },
+<a href=#683 id=683 data-nosnippet>683</a>            <span class="kw-2">&amp;</span>cfg.prior_mean,
+<a href=#684 id=684 data-nosnippet>684</a>        );
+<a href=#685 id=685 data-nosnippet>685</a>        <span class="kw">let </span>e_ref = td.energies[<span class="number">0</span>];
+<a href=#686 id=686 data-nosnippet>686</a>
+<a href=#687 id=687 data-nosnippet>687</a>        <span class="comment">// Adaptive GP threshold (C++ AtomicDimer.cpp:1056)
+<a href=#688 id=688 data-nosnippet>688</a>        // Uses Linf of the current true gradient, not historical min L2 force
+<a href=#689 id=689 data-nosnippet>689</a>        </span><span class="kw">let </span>t_gp = <span class="kw">if </span>cfg.divisor_t_dimer_gp &gt; <span class="number">0.0 </span>{
+<a href=#690 id=690 data-nosnippet>690</a>            (latest_g_inf / cfg.divisor_t_dimer_gp).max(cfg.t_dimer * <span class="number">0.1</span>)
+<a href=#691 id=691 data-nosnippet>691</a>        } <span class="kw">else </span>{
+<a href=#692 id=692 data-nosnippet>692</a>            cfg.t_dimer * <span class="number">0.1
+<a href=#693 id=693 data-nosnippet>693</a>        </span>};
+<a href=#694 id=694 data-nosnippet>694</a>
+<a href=#695 id=695 data-nosnippet>695</a>        <span class="comment">// Inner loop: optimize on GP surface
+<a href=#696 id=696 data-nosnippet>696</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>trans_hist = LbfgsHistory::new(cfg.lbfgs_memory);
+<a href=#697 id=697 data-nosnippet>697</a>        trans_hist.default_scaling = cfg.alpha_trans;
+<a href=#698 id=698 data-nosnippet>698</a>        <span class="kw">let </span>_r_before = r.clone();
+<a href=#699 id=699 data-nosnippet>699</a>
+<a href=#700 id=700 data-nosnippet>700</a>        <span class="kw">for </span>inner_iter <span class="kw">in </span><span class="number">0</span>..cfg.max_inner_iter {
+<a href=#701 id=701 data-nosnippet>701</a>            <span class="comment">// Predict g0 at midpoint; use true curvature when available.
+<a href=#702 id=702 data-nosnippet>702</a>            // When eval_image1=true (molecular systems), orient is fixed from true
+<a href=#703 id=703 data-nosnippet>703</a>            // rotation and curvature comes from oracle. GP only provides translation
+<a href=#704 id=704 data-nosnippet>704</a>            // direction. When eval_image1=false (2D surfaces), fall back to GP rotation.
+<a href=#705 id=705 data-nosnippet>705</a>            </span><span class="kw">let </span>(g0, c) = <span class="kw">if </span>cfg.eval_image1 {
+<a href=#706 id=706 data-nosnippet>706</a>                <span class="kw">let </span>pred0 = model.predict(<span class="kw-2">&amp;</span>r);
+<a href=#707 id=707 data-nosnippet>707</a>                (pred0[<span class="number">1</span>..].to_vec(), c_true_cached)
+<a href=#708 id=708 data-nosnippet>708</a>            } <span class="kw">else </span>{
+<a href=#709 id=709 data-nosnippet>709</a>                <span class="kw">let </span>_c = rotate_on_gp(<span class="kw-2">&amp;</span>r, <span class="kw-2">&amp;mut </span>orient, cfg.dimer_sep, <span class="kw-2">&amp;</span>model, e_ref, cfg);
+<a href=#710 id=710 data-nosnippet>710</a>                orient = normalize_vec(<span class="kw-2">&amp;</span>orient);
+<a href=#711 id=711 data-nosnippet>711</a>                <span class="kw">let </span>(g0, g1, _e0) = predict_dimer(<span class="kw-2">&amp;</span>r, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep, <span class="kw-2">&amp;</span>model, e_ref);
+<a href=#712 id=712 data-nosnippet>712</a>                <span class="kw">let </span>c = curvature(<span class="kw-2">&amp;</span>g0, <span class="kw-2">&amp;</span>g1, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
+<a href=#713 id=713 data-nosnippet>713</a>                (g0, c)
+<a href=#714 id=714 data-nosnippet>714</a>            };
+<a href=#715 id=715 data-nosnippet>715</a>            <span class="kw">let </span><span class="kw-2">mut </span>f_trans = translational_force(<span class="kw-2">&amp;</span>g0, <span class="kw-2">&amp;</span>orient);
+<a href=#716 id=716 data-nosnippet>716</a>            project_out_translations(<span class="kw-2">&amp;mut </span>f_trans);
+<a href=#717 id=717 data-nosnippet>717</a>
+<a href=#718 id=718 data-nosnippet>718</a>            <span class="comment">// Inner convergence: raw GP gradient Linf (C++ AtomicDimer.cpp:561)
+<a href=#719 id=719 data-nosnippet>719</a>            // When lcb_kappa &gt; 0, augment with perpendicular uncertainty so
+<a href=#720 id=720 data-nosnippet>720</a>            // the inner loop continues until the GP is both accurate and confident.
+<a href=#721 id=721 data-nosnippet>721</a>            </span><span class="kw">let </span>g0_inf = g0.iter().map(|x| x.abs()).fold(<span class="number">0.0f64</span>, f64::max);
+<a href=#722 id=722 data-nosnippet>722</a>            <span class="kw">let </span>g0_inf_eff = <span class="kw">if </span>cfg.lcb_kappa &gt; <span class="number">0.0 </span>{
+<a href=#723 id=723 data-nosnippet>723</a>                <span class="kw">let </span>(<span class="kw">_</span>, var0) = model.predict_with_variance(<span class="kw-2">&amp;</span>r);
+<a href=#724 id=724 data-nosnippet>724</a>                <span class="kw">let </span>sp = perpendicular_sigma(<span class="kw-2">&amp;</span>var0, <span class="kw-2">&amp;</span>orient, d);
+<a href=#725 id=725 data-nosnippet>725</a>                g0_inf + cfg.lcb_kappa * sp
+<a href=#726 id=726 data-nosnippet>726</a>            } <span class="kw">else </span>{
+<a href=#727 id=727 data-nosnippet>727</a>                g0_inf
+<a href=#728 id=728 data-nosnippet>728</a>            };
+<a href=#729 id=729 data-nosnippet>729</a>            <span class="kw">if </span>cfg.verbose &amp;&amp; inner_iter &lt; <span class="number">5 </span>{
+<a href=#730 id=730 data-nosnippet>730</a>                <span class="macro">eprintln!</span>(
+<a href=#731 id=731 data-nosnippet>731</a>                    <span class="string">"  inner {}: g0_inf={:.6} t_gp={:.6} c={:.4}"</span>,
+<a href=#732 id=732 data-nosnippet>732</a>                    inner_iter, g0_inf, t_gp, c
+<a href=#733 id=733 data-nosnippet>733</a>                );
+<a href=#734 id=734 data-nosnippet>734</a>            }
+<a href=#735 id=735 data-nosnippet>735</a>            <span class="kw">if </span>g0_inf_eff &lt; t_gp {
+<a href=#736 id=736 data-nosnippet>736</a>                r_latest_conv = <span class="prelude-val">Some</span>(r.clone());
+<a href=#737 id=737 data-nosnippet>737</a>                orient_latest_conv = <span class="prelude-val">Some</span>(orient.clone());
+<a href=#738 id=738 data-nosnippet>738</a>                <span class="kw">break</span>;
+<a href=#739 id=739 data-nosnippet>739</a>            }
+<a href=#740 id=740 data-nosnippet>740</a>
+<a href=#741 id=741 data-nosnippet>741</a>            <span class="comment">// Translate
+<a href=#742 id=742 data-nosnippet>742</a>            </span><span class="kw">let </span>step = <span class="kw">if </span>c &lt; <span class="number">0.0 </span>{
+<a href=#743 id=743 data-nosnippet>743</a>                <span class="comment">// Negative curvature: L-BFGS (pass -f_trans as gradient to minimize)
+<a href=#744 id=744 data-nosnippet>744</a>                // C++ uses raw LBFGS direction, only clips if &gt; max_step
+<a href=#745 id=745 data-nosnippet>745</a>                </span><span class="kw">let </span>neg_f: Vec&lt;f64&gt; = f_trans.iter().map(|x| -x).collect();
+<a href=#746 id=746 data-nosnippet>746</a>                <span class="kw">let </span><span class="kw-2">mut </span>dir = trans_hist.compute_direction(<span class="kw-2">&amp;</span>neg_f);
+<a href=#747 id=747 data-nosnippet>747</a>                <span class="kw">let </span>dir_norm = vec_norm(<span class="kw-2">&amp;</span>dir);
+<a href=#748 id=748 data-nosnippet>748</a>                <span class="kw">if </span>dir_norm &gt; cfg.max_step {
+<a href=#749 id=749 data-nosnippet>749</a>                    <span class="kw">let </span>scale = cfg.max_step / dir_norm;
+<a href=#750 id=750 data-nosnippet>750</a>                    <span class="kw">for </span>d <span class="kw">in </span>dir.iter_mut() {
+<a href=#751 id=751 data-nosnippet>751</a>                        <span class="kw-2">*</span>d <span class="kw-2">*</span>= scale;
+<a href=#752 id=752 data-nosnippet>752</a>                    }
+<a href=#753 id=753 data-nosnippet>753</a>                    trans_hist.reset();
 <a href=#754 id=754 data-nosnippet>754</a>                }
-<a href=#755 id=755 data-nosnippet>755</a>                f_along
-<a href=#756 id=756 data-nosnippet>756</a>                    .iter()
-<a href=#757 id=757 data-nosnippet>757</a>                    .map(|f| cfg.step_convex * f / fn_val)
-<a href=#758 id=758 data-nosnippet>758</a>                    .collect::&lt;Vec&lt;f64&gt;&gt;()
-<a href=#759 id=759 data-nosnippet>759</a>            };
-<a href=#760 id=760 data-nosnippet>760</a>
-<a href=#761 id=761 data-nosnippet>761</a>            <span class="kw">let </span>step_norm = vec_norm(<span class="kw-2">&amp;</span>step);
-<a href=#762 id=762 data-nosnippet>762</a>            <span class="kw">let </span>step = <span class="kw">if </span>step_norm &gt; cfg.max_step {
-<a href=#763 id=763 data-nosnippet>763</a>                trans_hist.reset(); <span class="comment">// C++ Dimer.cpp:481
-<a href=#764 id=764 data-nosnippet>764</a>                </span>step.iter().map(|s| s * cfg.max_step / step_norm).collect()
-<a href=#765 id=765 data-nosnippet>765</a>            } <span class="kw">else </span>{
-<a href=#766 id=766 data-nosnippet>766</a>                step
-<a href=#767 id=767 data-nosnippet>767</a>            };
-<a href=#768 id=768 data-nosnippet>768</a>
-<a href=#769 id=769 data-nosnippet>769</a>            <span class="kw">let </span><span class="kw-2">mut </span>step_proj = step;
-<a href=#770 id=770 data-nosnippet>770</a>            <span class="comment">// 6-DOF projection: remove rigid body translation + rotation (C++ Dimer.cpp:21-101)
-<a href=#771 id=771 data-nosnippet>771</a>            </span><span class="kw">if </span>n_atoms &gt;= <span class="number">2 </span>{
-<a href=#772 id=772 data-nosnippet>772</a>                remove_rigid_body_modes(<span class="kw-2">&amp;mut </span>step_proj, <span class="kw-2">&amp;</span>r, n_atoms);
-<a href=#773 id=773 data-nosnippet>773</a>            }
-<a href=#774 id=774 data-nosnippet>774</a>            <span class="kw">let </span><span class="kw-2">mut </span>r_new: Vec&lt;f64&gt; = r.iter().zip(step_proj.iter()).map(|(a, b)| a + b).collect();
-<a href=#775 id=775 data-nosnippet>775</a>
-<a href=#776 id=776 data-nosnippet>776</a>            <span class="comment">// Per-atom step limiting (C++ AtomicDimer.cpp:336-396)
-<a href=#777 id=777 data-nosnippet>777</a>            </span><span class="kw">if </span>n_atoms &gt;= <span class="number">2 </span>&amp;&amp; limit_per_atom_step(<span class="kw-2">&amp;</span>r, <span class="kw-2">&amp;mut </span>r_new, n_atoms, cfg.ratio_at_limit) {
-<a href=#778 id=778 data-nosnippet>778</a>                trans_hist.reset();
-<a href=#779 id=779 data-nosnippet>779</a>            }
-<a href=#780 id=780 data-nosnippet>780</a>
-<a href=#781 id=781 data-nosnippet>781</a>            <span class="comment">// Trust region check (C++ AtomicDimer.cpp:614: skip on first inner step)
-<a href=#782 id=782 data-nosnippet>782</a>            // C++ rejects the step outright and breaks (does NOT clip to boundary).
-<a href=#783 id=783 data-nosnippet>783</a>            // The oracle evaluates at the last accepted position.
-<a href=#784 id=784 data-nosnippet>784</a>            </span><span class="kw">if </span>inner_iter &gt; <span class="number">0 </span>{
-<a href=#785 id=785 data-nosnippet>785</a>                <span class="kw">let </span>trust_params = TrustClipParams {
-<a href=#786 id=786 data-nosnippet>786</a>                    trust_radius: cfg.trust_radius,
-<a href=#787 id=787 data-nosnippet>787</a>                    trust_metric: cfg.trust_metric,
-<a href=#788 id=788 data-nosnippet>788</a>                    atom_types: <span class="kw-2">&amp;</span>cfg.atom_types,
-<a href=#789 id=789 data-nosnippet>789</a>                    use_adaptive: cfg.use_adaptive_threshold,
-<a href=#790 id=790 data-nosnippet>790</a>                    adaptive_t_min: cfg.adaptive_t_min,
-<a href=#791 id=791 data-nosnippet>791</a>                    adaptive_delta_t: cfg.adaptive_delta_t,
-<a href=#792 id=792 data-nosnippet>792</a>                    adaptive_n_half: cfg.adaptive_n_half,
-<a href=#793 id=793 data-nosnippet>793</a>                    adaptive_a: cfg.adaptive_a,
-<a href=#794 id=794 data-nosnippet>794</a>                    adaptive_floor: cfg.adaptive_floor,
-<a href=#795 id=795 data-nosnippet>795</a>                };
-<a href=#796 id=796 data-nosnippet>796</a>                <span class="kw">if </span>exceeds_trust_radius(<span class="kw-2">&amp;</span>r_new, <span class="kw-2">&amp;</span>td, <span class="kw-2">&amp;</span>trust_params) {
-<a href=#797 id=797 data-nosnippet>797</a>                    <span class="comment">// Reject step: keep r at last accepted position (do NOT clip)
-<a href=#798 id=798 data-nosnippet>798</a>                    </span><span class="kw">break</span>;
-<a href=#799 id=799 data-nosnippet>799</a>                }
-<a href=#800 id=800 data-nosnippet>800</a>            }
-<a href=#801 id=801 data-nosnippet>801</a>
-<a href=#802 id=802 data-nosnippet>802</a>            <span class="comment">// Update L-BFGS history: y = grad_new - grad_old where grad = -f_trans
-<a href=#803 id=803 data-nosnippet>803</a>            // So y = (-f_new) - (-f_old) = f_old - f_new
-<a href=#804 id=804 data-nosnippet>804</a>            </span><span class="kw">if </span>c &lt; <span class="number">0.0 </span>{
-<a href=#805 id=805 data-nosnippet>805</a>                <span class="kw">let </span>s: Vec&lt;f64&gt; = r_new.iter().zip(r.iter()).map(|(a, b)| a - b).collect();
-<a href=#806 id=806 data-nosnippet>806</a>                <span class="kw">let </span>g0_new = <span class="kw">if </span>cfg.eval_image1 {
-<a href=#807 id=807 data-nosnippet>807</a>                    model.predict(<span class="kw-2">&amp;</span>r_new)[<span class="number">1</span>..].to_vec()
-<a href=#808 id=808 data-nosnippet>808</a>                } <span class="kw">else </span>{
-<a href=#809 id=809 data-nosnippet>809</a>                    predict_dimer(<span class="kw-2">&amp;</span>r_new, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep, <span class="kw-2">&amp;</span>model, e_ref).<span class="number">0
-<a href=#810 id=810 data-nosnippet>810</a>                </span>};
-<a href=#811 id=811 data-nosnippet>811</a>                <span class="kw">let </span>f_trans_new = translational_force(<span class="kw-2">&amp;</span>g0_new, <span class="kw-2">&amp;</span>orient);
-<a href=#812 id=812 data-nosnippet>812</a>                <span class="kw">let </span>y: Vec&lt;f64&gt; = f_trans
-<a href=#813 id=813 data-nosnippet>813</a>                    .iter()
-<a href=#814 id=814 data-nosnippet>814</a>                    .zip(f_trans_new.iter())
-<a href=#815 id=815 data-nosnippet>815</a>                    .map(|(a, b)| a - b)
-<a href=#816 id=816 data-nosnippet>816</a>                    .collect();
-<a href=#817 id=817 data-nosnippet>817</a>                trans_hist.push_pair(s, y);
-<a href=#818 id=818 data-nosnippet>818</a>            }
-<a href=#819 id=819 data-nosnippet>819</a>
-<a href=#820 id=820 data-nosnippet>820</a>            r = r_new;
-<a href=#821 id=821 data-nosnippet>821</a>        }
-<a href=#822 id=822 data-nosnippet>822</a>
-<a href=#823 id=823 data-nosnippet>823</a>        <span class="comment">// Variance-based oracle gate: if GP is confident enough at the
-<a href=#824 id=824 data-nosnippet>824</a>        // proposed position, skip the oracle and continue GP-only.
-<a href=#825 id=825 data-nosnippet>825</a>        </span><span class="kw">let </span>sp_at_r = <span class="kw">if </span>cfg.lcb_kappa &gt; <span class="number">0.0 </span>|| cfg.unc_convergence &gt; <span class="number">0.0 </span>{
-<a href=#826 id=826 data-nosnippet>826</a>            <span class="kw">let </span>(<span class="kw">_</span>, var0) = model.predict_with_variance(<span class="kw-2">&amp;</span>r);
-<a href=#827 id=827 data-nosnippet>827</a>            perpendicular_sigma(<span class="kw-2">&amp;</span>var0, <span class="kw-2">&amp;</span>orient, d)
-<a href=#828 id=828 data-nosnippet>828</a>        } <span class="kw">else </span>{
-<a href=#829 id=829 data-nosnippet>829</a>            <span class="number">0.0
-<a href=#830 id=830 data-nosnippet>830</a>        </span>};
-<a href=#831 id=831 data-nosnippet>831</a>
-<a href=#832 id=832 data-nosnippet>832</a>        <span class="kw">let </span>skip_oracle = cfg.unc_convergence &gt; <span class="number">0.0 </span>&amp;&amp; sp_at_r &lt; cfg.unc_convergence;
-<a href=#833 id=833 data-nosnippet>833</a>        <span class="kw">if </span>skip_oracle {
-<a href=#834 id=834 data-nosnippet>834</a>            <span class="comment">// Record GP-only step in history (no oracle evaluation)
-<a href=#835 id=835 data-nosnippet>835</a>            </span><span class="kw">let </span>pred0 = model.predict(<span class="kw-2">&amp;</span>r);
-<a href=#836 id=836 data-nosnippet>836</a>            <span class="kw">let </span>e_gp = pred0[<span class="number">0</span>] + e_ref;
-<a href=#837 id=837 data-nosnippet>837</a>            <span class="kw">let </span>g_gp_inf = pred0[<span class="number">1</span>..].iter().map(|x| x.abs()).fold(<span class="number">0.0f64</span>, f64::max);
-<a href=#838 id=838 data-nosnippet>838</a>            history.e_true.push(e_gp);
-<a href=#839 id=839 data-nosnippet>839</a>            history.f_true.push(g_gp_inf);
-<a href=#840 id=840 data-nosnippet>840</a>            history.curv_true.push(c_true_cached);
-<a href=#841 id=841 data-nosnippet>841</a>            history.oracle_calls.push(oracle_calls);
-<a href=#842 id=842 data-nosnippet>842</a>            history.t_gp.push(t_gp);
-<a href=#843 id=843 data-nosnippet>843</a>            history.sigma_perp.push(sp_at_r);
-<a href=#844 id=844 data-nosnippet>844</a>            <span class="kw">if </span>cfg.verbose {
-<a href=#845 id=845 data-nosnippet>845</a>                <span class="macro">eprintln!</span>(
-<a href=#846 id=846 data-nosnippet>846</a>                    <span class="string">"OTGPD outer {} (GP-only): sigma_perp={:.5} &lt; unc_conv={:.5}, skipping oracle"</span>,
-<a href=#847 id=847 data-nosnippet>847</a>                    outer_iter, sp_at_r, cfg.unc_convergence,
-<a href=#848 id=848 data-nosnippet>848</a>                );
-<a href=#849 id=849 data-nosnippet>849</a>            }
-<a href=#850 id=850 data-nosnippet>850</a>            <span class="kw">continue</span>;
-<a href=#851 id=851 data-nosnippet>851</a>        }
-<a href=#852 id=852 data-nosnippet>852</a>
-<a href=#853 id=853 data-nosnippet>853</a>        <span class="comment">// Oracle evaluation
-<a href=#854 id=854 data-nosnippet>854</a>        </span><span class="kw">let </span>(e_true, g_true) = oracle(<span class="kw-2">&amp;</span>r);
-<a href=#855 id=855 data-nosnippet>855</a>        oracle_calls += <span class="number">1</span>;
-<a href=#856 id=856 data-nosnippet>856</a>        td.add_point(<span class="kw-2">&amp;</span>r, e_true, <span class="kw-2">&amp;</span>g_true)
-<a href=#857 id=857 data-nosnippet>857</a>            .expect(<span class="string">"add_point failed: invalid data"</span>);
-<a href=#858 id=858 data-nosnippet>858</a>        latest_g_inf = g_true.iter().map(|x| x.abs()).fold(<span class="number">0.0f64</span>, f64::max);
-<a href=#859 id=859 data-nosnippet>859</a>
-<a href=#860 id=860 data-nosnippet>860</a>        <span class="kw">let </span><span class="kw-2">mut </span>c_true = f64::NAN;
-<a href=#861 id=861 data-nosnippet>861</a>        <span class="kw">if </span>cfg.eval_image1 {
-<a href=#862 id=862 data-nosnippet>862</a>            <span class="kw">let </span>r1_cur: Vec&lt;f64&gt; = r
-<a href=#863 id=863 data-nosnippet>863</a>                .iter()
-<a href=#864 id=864 data-nosnippet>864</a>                .zip(orient.iter())
-<a href=#865 id=865 data-nosnippet>865</a>                .map(|(r, o)| r + cfg.dimer_sep * o)
-<a href=#866 id=866 data-nosnippet>866</a>                .collect();
-<a href=#867 id=867 data-nosnippet>867</a>            <span class="kw">let </span>(e_r1, g_r1) = oracle(<span class="kw-2">&amp;</span>r1_cur);
-<a href=#868 id=868 data-nosnippet>868</a>            oracle_calls += <span class="number">1</span>;
-<a href=#869 id=869 data-nosnippet>869</a>            td.add_point(<span class="kw-2">&amp;</span>r1_cur, e_r1, <span class="kw-2">&amp;</span>g_r1)
-<a href=#870 id=870 data-nosnippet>870</a>                .expect(<span class="string">"add_point failed: invalid data"</span>);
-<a href=#871 id=871 data-nosnippet>871</a>            <span class="comment">// True rotation (Kastner-Sherwood ImprovedDimer) at evaluated position.
-<a href=#872 id=872 data-nosnippet>872</a>            // GP cannot resolve curvature at dimer_sep ~ 0.01A; oracle-based
-<a href=#873 id=873 data-nosnippet>873</a>            // rotation is essential for molecular systems.
-<a href=#874 id=874 data-nosnippet>874</a>            </span><span class="kw">let </span><span class="kw-2">mut </span>g1_rot = g_r1;
-<a href=#875 id=875 data-nosnippet>875</a>            <span class="kw">for </span>_rot_iter <span class="kw">in </span><span class="number">0</span>..cfg.max_rot_iter {
-<a href=#876 id=876 data-nosnippet>876</a>                <span class="kw">let </span>f_rot = rotational_force(<span class="kw-2">&amp;</span>g_true, <span class="kw-2">&amp;</span>g1_rot, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
-<a href=#877 id=877 data-nosnippet>877</a>                <span class="kw">let </span>f_rot_norm = vec_norm(<span class="kw-2">&amp;</span>f_rot);
-<a href=#878 id=878 data-nosnippet>878</a>                <span class="kw">if </span>f_rot_norm &lt; <span class="number">1e-10 </span>{
-<a href=#879 id=879 data-nosnippet>879</a>                    <span class="kw">break</span>;
-<a href=#880 id=880 data-nosnippet>880</a>                }
-<a href=#881 id=881 data-nosnippet>881</a>
-<a href=#882 id=882 data-nosnippet>882</a>                <span class="kw">let </span>c0 = curvature(<span class="kw-2">&amp;</span>g_true, <span class="kw-2">&amp;</span>g1_rot, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
-<a href=#883 id=883 data-nosnippet>883</a>                <span class="kw">let </span>dtheta = <span class="number">0.5 </span>* (<span class="number">0.5 </span>* f_rot_norm / (c0.abs() + <span class="number">1e-10</span>)).atan();
-<a href=#884 id=884 data-nosnippet>884</a>                <span class="kw">if </span>dtheta &lt; cfg.t_angle_rot {
-<a href=#885 id=885 data-nosnippet>885</a>                    <span class="kw">break</span>;
-<a href=#886 id=886 data-nosnippet>886</a>                }
-<a href=#887 id=887 data-nosnippet>887</a>
-<a href=#888 id=888 data-nosnippet>888</a>                <span class="kw">let </span>theta: Vec&lt;f64&gt; = f_rot.iter().map(|x| x / f_rot_norm).collect();
-<a href=#889 id=889 data-nosnippet>889</a>                <span class="kw">let </span>tau_trial: Vec&lt;f64&gt; = orient
-<a href=#890 id=890 data-nosnippet>890</a>                    .iter()
-<a href=#891 id=891 data-nosnippet>891</a>                    .zip(theta.iter())
-<a href=#892 id=892 data-nosnippet>892</a>                    .map(|(o, t)| dtheta.cos() * o + dtheta.sin() * t)
-<a href=#893 id=893 data-nosnippet>893</a>                    .collect();
-<a href=#894 id=894 data-nosnippet>894</a>                <span class="kw">let </span>tau_trial = normalize_vec(<span class="kw-2">&amp;</span>tau_trial);
-<a href=#895 id=895 data-nosnippet>895</a>
-<a href=#896 id=896 data-nosnippet>896</a>                <span class="kw">let </span>r1_trial: Vec&lt;f64&gt; = r
-<a href=#897 id=897 data-nosnippet>897</a>                    .iter()
-<a href=#898 id=898 data-nosnippet>898</a>                    .zip(tau_trial.iter())
-<a href=#899 id=899 data-nosnippet>899</a>                    .map(|(rv, o)| rv + cfg.dimer_sep * o)
-<a href=#900 id=900 data-nosnippet>900</a>                    .collect();
-<a href=#901 id=901 data-nosnippet>901</a>                <span class="kw">let </span>(e1_trial, g1_trial) = oracle(<span class="kw-2">&amp;</span>r1_trial);
-<a href=#902 id=902 data-nosnippet>902</a>                oracle_calls += <span class="number">1</span>;
-<a href=#903 id=903 data-nosnippet>903</a>                td.add_point(<span class="kw-2">&amp;</span>r1_trial, e1_trial, <span class="kw-2">&amp;</span>g1_trial)
-<a href=#904 id=904 data-nosnippet>904</a>                    .expect(<span class="string">"add_point failed: invalid data"</span>);
-<a href=#905 id=905 data-nosnippet>905</a>
-<a href=#906 id=906 data-nosnippet>906</a>                <span class="comment">// Parabolic fit for optimal rotation angle
-<a href=#907 id=907 data-nosnippet>907</a>                </span><span class="kw">let </span>f_rot_trial = rotational_force(<span class="kw-2">&amp;</span>g_true, <span class="kw-2">&amp;</span>g1_trial, <span class="kw-2">&amp;</span>tau_trial, cfg.dimer_sep);
-<a href=#908 id=908 data-nosnippet>908</a>                <span class="kw">let </span>theta_perp: Vec&lt;f64&gt; = orient
-<a href=#909 id=909 data-nosnippet>909</a>                    .iter()
-<a href=#910 id=910 data-nosnippet>910</a>                    .zip(theta.iter())
-<a href=#911 id=911 data-nosnippet>911</a>                    .map(|(o, t)| -dtheta.sin() * o + dtheta.cos() * t)
-<a href=#912 id=912 data-nosnippet>912</a>                    .collect();
-<a href=#913 id=913 data-nosnippet>913</a>                <span class="kw">let </span>theta_perp = normalize_vec(<span class="kw-2">&amp;</span>theta_perp);
-<a href=#914 id=914 data-nosnippet>914</a>                <span class="kw">let </span>f_dtheta = vec_dot(<span class="kw-2">&amp;</span>f_rot_trial, <span class="kw-2">&amp;</span>theta_perp);
-<a href=#915 id=915 data-nosnippet>915</a>                <span class="kw">let </span>f_0 = vec_dot(<span class="kw-2">&amp;</span>f_rot, <span class="kw-2">&amp;</span>theta);
-<a href=#916 id=916 data-nosnippet>916</a>                <span class="kw">let </span>sin2 = (<span class="number">2.0 </span>* dtheta).sin();
-<a href=#917 id=917 data-nosnippet>917</a>                <span class="kw">let </span>cos2 = (<span class="number">2.0 </span>* dtheta).cos();
-<a href=#918 id=918 data-nosnippet>918</a>
-<a href=#919 id=919 data-nosnippet>919</a>                <span class="kw">if </span>sin2.abs() &lt; <span class="number">1e-12 </span>{
-<a href=#920 id=920 data-nosnippet>920</a>                    orient = tau_trial;
-<a href=#921 id=921 data-nosnippet>921</a>                    orient = normalize_vec(<span class="kw-2">&amp;</span>orient);
-<a href=#922 id=922 data-nosnippet>922</a>                    g1_rot = g1_trial;
-<a href=#923 id=923 data-nosnippet>923</a>                    <span class="kw">continue</span>;
-<a href=#924 id=924 data-nosnippet>924</a>                }
-<a href=#925 id=925 data-nosnippet>925</a>
-<a href=#926 id=926 data-nosnippet>926</a>                <span class="kw">let </span>a1 = (f_dtheta - f_0 * cos2) / (<span class="number">2.0 </span>* sin2);
-<a href=#927 id=927 data-nosnippet>927</a>                <span class="kw">let </span>b1 = -<span class="number">0.5 </span>* f_0;
-<a href=#928 id=928 data-nosnippet>928</a>                <span class="kw">let </span><span class="kw-2">mut </span>angle_final = <span class="number">0.5 </span>* (b1 / (a1 + <span class="number">1e-18</span>)).atan();
-<a href=#929 id=929 data-nosnippet>929</a>                <span class="kw">let </span><span class="kw-2">mut </span>c_est =
-<a href=#930 id=930 data-nosnippet>930</a>                    c0 + a1 * ((<span class="number">2.0 </span>* angle_final).cos() - <span class="number">1.0</span>) + b1 * (<span class="number">2.0 </span>* angle_final).sin();
-<a href=#931 id=931 data-nosnippet>931</a>                <span class="kw">if </span>c_est &gt; c0 {
-<a href=#932 id=932 data-nosnippet>932</a>                    angle_final += std::f64::consts::FRAC_PI_2;
-<a href=#933 id=933 data-nosnippet>933</a>                    c_est = c0
-<a href=#934 id=934 data-nosnippet>934</a>                        + a1 * ((<span class="number">2.0 </span>* angle_final).cos() - <span class="number">1.0</span>)
-<a href=#935 id=935 data-nosnippet>935</a>                        + b1 * (<span class="number">2.0 </span>* angle_final).sin();
-<a href=#936 id=936 data-nosnippet>936</a>                }
-<a href=#937 id=937 data-nosnippet>937</a>
-<a href=#938 id=938 data-nosnippet>938</a>                <span class="kw">if </span>c_est &lt; c0 {
-<a href=#939 id=939 data-nosnippet>939</a>                    <span class="kw">let </span>orient_new: Vec&lt;f64&gt; = orient
-<a href=#940 id=940 data-nosnippet>940</a>                        .iter()
-<a href=#941 id=941 data-nosnippet>941</a>                        .zip(theta.iter())
-<a href=#942 id=942 data-nosnippet>942</a>                        .map(|(o, t)| angle_final.cos() * o + angle_final.sin() * t)
-<a href=#943 id=943 data-nosnippet>943</a>                        .collect();
-<a href=#944 id=944 data-nosnippet>944</a>                    orient = normalize_vec(<span class="kw-2">&amp;</span>orient_new);
-<a href=#945 id=945 data-nosnippet>945</a>                    <span class="comment">// Interpolate g1 at optimal angle (Kastner-Sherwood Eq. 8)
-<a href=#946 id=946 data-nosnippet>946</a>                    </span><span class="kw">if </span>dtheta.abs() &gt; <span class="number">1e-15 </span>{
-<a href=#947 id=947 data-nosnippet>947</a>                        g1_rot = g1_rot
-<a href=#948 id=948 data-nosnippet>948</a>                            .iter()
-<a href=#949 id=949 data-nosnippet>949</a>                            .zip(g1_trial.iter())
-<a href=#950 id=950 data-nosnippet>950</a>                            .zip(g_true.iter())
-<a href=#951 id=951 data-nosnippet>951</a>                            .map(|((g1v, g1pv), g0v)| {
-<a href=#952 id=952 data-nosnippet>952</a>                                <span class="kw">let </span>sr1 = (dtheta - angle_final).sin() / dtheta.sin();
-<a href=#953 id=953 data-nosnippet>953</a>                                <span class="kw">let </span>sr2 = angle_final.sin() / dtheta.sin();
-<a href=#954 id=954 data-nosnippet>954</a>                                <span class="kw">let </span>cc = <span class="number">1.0
-<a href=#955 id=955 data-nosnippet>955</a>                                    </span>- angle_final.cos()
-<a href=#956 id=956 data-nosnippet>956</a>                                    - angle_final.sin() * (dtheta * <span class="number">0.5</span>).tan();
-<a href=#957 id=957 data-nosnippet>957</a>                                sr1 * g1v + sr2 * g1pv + cc * g0v
-<a href=#958 id=958 data-nosnippet>958</a>                            })
-<a href=#959 id=959 data-nosnippet>959</a>                            .collect();
-<a href=#960 id=960 data-nosnippet>960</a>                    } <span class="kw">else </span>{
-<a href=#961 id=961 data-nosnippet>961</a>                        g1_rot = g1_trial;
-<a href=#962 id=962 data-nosnippet>962</a>                    }
-<a href=#963 id=963 data-nosnippet>963</a>                } <span class="kw">else </span>{
-<a href=#964 id=964 data-nosnippet>964</a>                    <span class="kw">let </span>c_trial = curvature(<span class="kw-2">&amp;</span>g_true, <span class="kw-2">&amp;</span>g1_trial, <span class="kw-2">&amp;</span>tau_trial, cfg.dimer_sep);
-<a href=#965 id=965 data-nosnippet>965</a>                    <span class="kw">if </span>c_trial &lt; c0 {
-<a href=#966 id=966 data-nosnippet>966</a>                        orient = tau_trial;
-<a href=#967 id=967 data-nosnippet>967</a>                        orient = normalize_vec(<span class="kw-2">&amp;</span>orient);
-<a href=#968 id=968 data-nosnippet>968</a>                        g1_rot = g1_trial;
-<a href=#969 id=969 data-nosnippet>969</a>                    } <span class="kw">else </span>{
-<a href=#970 id=970 data-nosnippet>970</a>                        <span class="kw">break</span>;
-<a href=#971 id=971 data-nosnippet>971</a>                    }
-<a href=#972 id=972 data-nosnippet>972</a>                }
-<a href=#973 id=973 data-nosnippet>973</a>            }
-<a href=#974 id=974 data-nosnippet>974</a>            c_true = curvature(<span class="kw-2">&amp;</span>g_true, <span class="kw-2">&amp;</span>g1_rot, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
-<a href=#975 id=975 data-nosnippet>975</a>            c_true_cached = c_true;
-<a href=#976 id=976 data-nosnippet>976</a>        }
-<a href=#977 id=977 data-nosnippet>977</a>
-<a href=#978 id=978 data-nosnippet>978</a>        <span class="comment">// C++ convergence uses ||G||_inf (not ||F_trans||_2).
-<a href=#979 id=979 data-nosnippet>979</a>        // For N-atom systems, L2 grows with sqrt(3N) and never converges
-<a href=#980 id=980 data-nosnippet>980</a>        // with thresholds calibrated for Linf.
-<a href=#981 id=981 data-nosnippet>981</a>        </span>history.e_true.push(e_true);
-<a href=#982 id=982 data-nosnippet>982</a>        history.f_true.push(latest_g_inf);
-<a href=#983 id=983 data-nosnippet>983</a>        history.curv_true.push(c_true);
-<a href=#984 id=984 data-nosnippet>984</a>        history.oracle_calls.push(oracle_calls);
-<a href=#985 id=985 data-nosnippet>985</a>        history.t_gp.push(t_gp);
-<a href=#986 id=986 data-nosnippet>986</a>        history.sigma_perp.push(sp_at_r);
-<a href=#987 id=987 data-nosnippet>987</a>
-<a href=#988 id=988 data-nosnippet>988</a>        <span class="kw">if </span>cfg.verbose {
-<a href=#989 id=989 data-nosnippet>989</a>            <span class="macro">eprintln!</span>(
-<a href=#990 id=990 data-nosnippet>990</a>                <span class="string">"OTGPD outer {}: E={:.6} |G|_inf={:.5} C={:.4} T_gp={:.5} calls={}"</span>,
-<a href=#991 id=991 data-nosnippet>991</a>                outer_iter, e_true, latest_g_inf, c_true, t_gp, oracle_calls,
-<a href=#992 id=992 data-nosnippet>992</a>            );
+<a href=#755 id=755 data-nosnippet>755</a>                dir
+<a href=#756 id=756 data-nosnippet>756</a>            } <span class="kw">else </span>{
+<a href=#757 id=757 data-nosnippet>757</a>                <span class="comment">// Positive curvature: move uphill along dimer axis (C++ Dimer.cpp:161-180)
+<a href=#758 id=758 data-nosnippet>758</a>                // F_eff = -(F.orient)*orient where F=-G, so F_eff = (G.orient)*orient
+<a href=#759 id=759 data-nosnippet>759</a>                </span><span class="kw">let </span>g_dot_o: f64 = g0.iter().zip(orient.iter()).map(|(g, o)| g * o).sum();
+<a href=#760 id=760 data-nosnippet>760</a>                <span class="kw">let </span>f_along: Vec&lt;f64&gt; = orient.iter().map(|o| g_dot_o * o).collect();
+<a href=#761 id=761 data-nosnippet>761</a>                <span class="kw">let </span>fn_val = vec_norm(<span class="kw-2">&amp;</span>f_along);
+<a href=#762 id=762 data-nosnippet>762</a>                trans_hist.reset();
+<a href=#763 id=763 data-nosnippet>763</a>                <span class="kw">if </span>fn_val &lt; <span class="number">1e-12 </span>{
+<a href=#764 id=764 data-nosnippet>764</a>                    <span class="kw">break</span>;
+<a href=#765 id=765 data-nosnippet>765</a>                }
+<a href=#766 id=766 data-nosnippet>766</a>                f_along
+<a href=#767 id=767 data-nosnippet>767</a>                    .iter()
+<a href=#768 id=768 data-nosnippet>768</a>                    .map(|f| cfg.step_convex * f / fn_val)
+<a href=#769 id=769 data-nosnippet>769</a>                    .collect::&lt;Vec&lt;f64&gt;&gt;()
+<a href=#770 id=770 data-nosnippet>770</a>            };
+<a href=#771 id=771 data-nosnippet>771</a>
+<a href=#772 id=772 data-nosnippet>772</a>            <span class="kw">let </span>step_norm = vec_norm(<span class="kw-2">&amp;</span>step);
+<a href=#773 id=773 data-nosnippet>773</a>            <span class="kw">let </span>step = <span class="kw">if </span>step_norm &gt; cfg.max_step {
+<a href=#774 id=774 data-nosnippet>774</a>                trans_hist.reset(); <span class="comment">// C++ Dimer.cpp:481
+<a href=#775 id=775 data-nosnippet>775</a>                </span>step.iter().map(|s| s * cfg.max_step / step_norm).collect()
+<a href=#776 id=776 data-nosnippet>776</a>            } <span class="kw">else </span>{
+<a href=#777 id=777 data-nosnippet>777</a>                step
+<a href=#778 id=778 data-nosnippet>778</a>            };
+<a href=#779 id=779 data-nosnippet>779</a>
+<a href=#780 id=780 data-nosnippet>780</a>            <span class="kw">let </span><span class="kw-2">mut </span>step_proj = step;
+<a href=#781 id=781 data-nosnippet>781</a>            <span class="comment">// 6-DOF projection: remove rigid body translation + rotation (C++ Dimer.cpp:21-101)
+<a href=#782 id=782 data-nosnippet>782</a>            </span><span class="kw">if </span>n_atoms &gt;= <span class="number">2 </span>{
+<a href=#783 id=783 data-nosnippet>783</a>                remove_rigid_body_modes(<span class="kw-2">&amp;mut </span>step_proj, <span class="kw-2">&amp;</span>r, n_atoms);
+<a href=#784 id=784 data-nosnippet>784</a>            }
+<a href=#785 id=785 data-nosnippet>785</a>            <span class="kw">let </span><span class="kw-2">mut </span>r_new: Vec&lt;f64&gt; = r.iter().zip(step_proj.iter()).map(|(a, b)| a + b).collect();
+<a href=#786 id=786 data-nosnippet>786</a>
+<a href=#787 id=787 data-nosnippet>787</a>            <span class="comment">// Per-atom step limiting (C++ AtomicDimer.cpp:336-396)
+<a href=#788 id=788 data-nosnippet>788</a>            </span><span class="kw">if </span>n_atoms &gt;= <span class="number">2 </span>&amp;&amp; limit_per_atom_step(<span class="kw-2">&amp;</span>r, <span class="kw-2">&amp;mut </span>r_new, n_atoms, cfg.ratio_at_limit) {
+<a href=#789 id=789 data-nosnippet>789</a>                trans_hist.reset();
+<a href=#790 id=790 data-nosnippet>790</a>            }
+<a href=#791 id=791 data-nosnippet>791</a>
+<a href=#792 id=792 data-nosnippet>792</a>            <span class="comment">// Trust region check (C++ AtomicDimer.cpp:614: skip on first inner step)
+<a href=#793 id=793 data-nosnippet>793</a>            // C++ rejects the step outright and breaks (does NOT clip to boundary).
+<a href=#794 id=794 data-nosnippet>794</a>            // The oracle evaluates at the last accepted position.
+<a href=#795 id=795 data-nosnippet>795</a>            </span><span class="kw">if </span>inner_iter &gt; <span class="number">0 </span>{
+<a href=#796 id=796 data-nosnippet>796</a>                <span class="kw">let </span>trust_params = TrustClipParams {
+<a href=#797 id=797 data-nosnippet>797</a>                    trust_radius: cfg.trust_radius,
+<a href=#798 id=798 data-nosnippet>798</a>                    trust_metric: cfg.trust_metric,
+<a href=#799 id=799 data-nosnippet>799</a>                    atom_types: <span class="kw-2">&amp;</span>cfg.atom_types,
+<a href=#800 id=800 data-nosnippet>800</a>                    use_adaptive: cfg.use_adaptive_threshold,
+<a href=#801 id=801 data-nosnippet>801</a>                    adaptive_t_min: cfg.adaptive_t_min,
+<a href=#802 id=802 data-nosnippet>802</a>                    adaptive_delta_t: cfg.adaptive_delta_t,
+<a href=#803 id=803 data-nosnippet>803</a>                    adaptive_n_half: cfg.adaptive_n_half,
+<a href=#804 id=804 data-nosnippet>804</a>                    adaptive_a: cfg.adaptive_a,
+<a href=#805 id=805 data-nosnippet>805</a>                    adaptive_floor: cfg.adaptive_floor,
+<a href=#806 id=806 data-nosnippet>806</a>                };
+<a href=#807 id=807 data-nosnippet>807</a>                <span class="kw">if </span>exceeds_trust_radius(<span class="kw-2">&amp;</span>r_new, <span class="kw-2">&amp;</span>td, <span class="kw-2">&amp;</span>trust_params) {
+<a href=#808 id=808 data-nosnippet>808</a>                    <span class="comment">// Reject step: keep r at last accepted position (do NOT clip)
+<a href=#809 id=809 data-nosnippet>809</a>                    </span><span class="kw">break</span>;
+<a href=#810 id=810 data-nosnippet>810</a>                }
+<a href=#811 id=811 data-nosnippet>811</a>            }
+<a href=#812 id=812 data-nosnippet>812</a>
+<a href=#813 id=813 data-nosnippet>813</a>            <span class="comment">// Update L-BFGS history: y = grad_new - grad_old where grad = -f_trans
+<a href=#814 id=814 data-nosnippet>814</a>            // So y = (-f_new) - (-f_old) = f_old - f_new
+<a href=#815 id=815 data-nosnippet>815</a>            </span><span class="kw">if </span>c &lt; <span class="number">0.0 </span>{
+<a href=#816 id=816 data-nosnippet>816</a>                <span class="kw">let </span>s: Vec&lt;f64&gt; = r_new.iter().zip(r.iter()).map(|(a, b)| a - b).collect();
+<a href=#817 id=817 data-nosnippet>817</a>                <span class="kw">let </span>g0_new = <span class="kw">if </span>cfg.eval_image1 {
+<a href=#818 id=818 data-nosnippet>818</a>                    model.predict(<span class="kw-2">&amp;</span>r_new)[<span class="number">1</span>..].to_vec()
+<a href=#819 id=819 data-nosnippet>819</a>                } <span class="kw">else </span>{
+<a href=#820 id=820 data-nosnippet>820</a>                    predict_dimer(<span class="kw-2">&amp;</span>r_new, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep, <span class="kw-2">&amp;</span>model, e_ref).<span class="number">0
+<a href=#821 id=821 data-nosnippet>821</a>                </span>};
+<a href=#822 id=822 data-nosnippet>822</a>                <span class="kw">let </span>f_trans_new = translational_force(<span class="kw-2">&amp;</span>g0_new, <span class="kw-2">&amp;</span>orient);
+<a href=#823 id=823 data-nosnippet>823</a>                <span class="kw">let </span>y: Vec&lt;f64&gt; = f_trans
+<a href=#824 id=824 data-nosnippet>824</a>                    .iter()
+<a href=#825 id=825 data-nosnippet>825</a>                    .zip(f_trans_new.iter())
+<a href=#826 id=826 data-nosnippet>826</a>                    .map(|(a, b)| a - b)
+<a href=#827 id=827 data-nosnippet>827</a>                    .collect();
+<a href=#828 id=828 data-nosnippet>828</a>                trans_hist.push_pair(s, y);
+<a href=#829 id=829 data-nosnippet>829</a>            }
+<a href=#830 id=830 data-nosnippet>830</a>
+<a href=#831 id=831 data-nosnippet>831</a>            r = r_new;
+<a href=#832 id=832 data-nosnippet>832</a>        }
+<a href=#833 id=833 data-nosnippet>833</a>
+<a href=#834 id=834 data-nosnippet>834</a>        <span class="comment">// Variance-based oracle gate: if GP is confident enough at the
+<a href=#835 id=835 data-nosnippet>835</a>        // proposed position, skip the oracle and continue GP-only.
+<a href=#836 id=836 data-nosnippet>836</a>        </span><span class="kw">let </span>sp_at_r = <span class="kw">if </span>cfg.lcb_kappa &gt; <span class="number">0.0 </span>|| cfg.unc_convergence &gt; <span class="number">0.0 </span>{
+<a href=#837 id=837 data-nosnippet>837</a>            <span class="kw">let </span>(<span class="kw">_</span>, var0) = model.predict_with_variance(<span class="kw-2">&amp;</span>r);
+<a href=#838 id=838 data-nosnippet>838</a>            perpendicular_sigma(<span class="kw-2">&amp;</span>var0, <span class="kw-2">&amp;</span>orient, d)
+<a href=#839 id=839 data-nosnippet>839</a>        } <span class="kw">else </span>{
+<a href=#840 id=840 data-nosnippet>840</a>            <span class="number">0.0
+<a href=#841 id=841 data-nosnippet>841</a>        </span>};
+<a href=#842 id=842 data-nosnippet>842</a>
+<a href=#843 id=843 data-nosnippet>843</a>        <span class="kw">let </span>skip_oracle = cfg.unc_convergence &gt; <span class="number">0.0 </span>&amp;&amp; sp_at_r &lt; cfg.unc_convergence;
+<a href=#844 id=844 data-nosnippet>844</a>        <span class="kw">if </span>skip_oracle {
+<a href=#845 id=845 data-nosnippet>845</a>            <span class="comment">// Record GP-only step in history (no oracle evaluation)
+<a href=#846 id=846 data-nosnippet>846</a>            </span><span class="kw">let </span>pred0 = model.predict(<span class="kw-2">&amp;</span>r);
+<a href=#847 id=847 data-nosnippet>847</a>            <span class="kw">let </span>e_gp = pred0[<span class="number">0</span>] + e_ref;
+<a href=#848 id=848 data-nosnippet>848</a>            <span class="kw">let </span>g_gp_inf = pred0[<span class="number">1</span>..].iter().map(|x| x.abs()).fold(<span class="number">0.0f64</span>, f64::max);
+<a href=#849 id=849 data-nosnippet>849</a>            history.e_true.push(e_gp);
+<a href=#850 id=850 data-nosnippet>850</a>            history.f_true.push(g_gp_inf);
+<a href=#851 id=851 data-nosnippet>851</a>            history.curv_true.push(c_true_cached);
+<a href=#852 id=852 data-nosnippet>852</a>            history.oracle_calls.push(oracle_calls);
+<a href=#853 id=853 data-nosnippet>853</a>            history.t_gp.push(t_gp);
+<a href=#854 id=854 data-nosnippet>854</a>            history.sigma_perp.push(sp_at_r);
+<a href=#855 id=855 data-nosnippet>855</a>            <span class="kw">if </span>cfg.verbose {
+<a href=#856 id=856 data-nosnippet>856</a>                <span class="macro">eprintln!</span>(
+<a href=#857 id=857 data-nosnippet>857</a>                    <span class="string">"OTGPD outer {} (GP-only): sigma_perp={:.5} &lt; unc_conv={:.5}, skipping oracle"</span>,
+<a href=#858 id=858 data-nosnippet>858</a>                    outer_iter, sp_at_r, cfg.unc_convergence,
+<a href=#859 id=859 data-nosnippet>859</a>                );
+<a href=#860 id=860 data-nosnippet>860</a>            }
+<a href=#861 id=861 data-nosnippet>861</a>            <span class="kw">continue</span>;
+<a href=#862 id=862 data-nosnippet>862</a>        }
+<a href=#863 id=863 data-nosnippet>863</a>
+<a href=#864 id=864 data-nosnippet>864</a>        <span class="comment">// Oracle evaluation
+<a href=#865 id=865 data-nosnippet>865</a>        </span><span class="kw">let </span>(e_true, g_true) = oracle(<span class="kw-2">&amp;</span>r);
+<a href=#866 id=866 data-nosnippet>866</a>        oracle_calls += <span class="number">1</span>;
+<a href=#867 id=867 data-nosnippet>867</a>        <span class="kw">crate</span>::error::require_ok(
+<a href=#868 id=868 data-nosnippet>868</a>            td.add_point(<span class="kw-2">&amp;</span>r, e_true, <span class="kw-2">&amp;</span>g_true),
+<a href=#869 id=869 data-nosnippet>869</a>            <span class="string">"add_point failed: invalid data"</span>,
+<a href=#870 id=870 data-nosnippet>870</a>        );
+<a href=#871 id=871 data-nosnippet>871</a>        latest_g_inf = g_true.iter().map(|x| x.abs()).fold(<span class="number">0.0f64</span>, f64::max);
+<a href=#872 id=872 data-nosnippet>872</a>
+<a href=#873 id=873 data-nosnippet>873</a>        <span class="kw">let </span><span class="kw-2">mut </span>c_true = f64::NAN;
+<a href=#874 id=874 data-nosnippet>874</a>        <span class="kw">if </span>cfg.eval_image1 {
+<a href=#875 id=875 data-nosnippet>875</a>            <span class="kw">let </span>r1_cur: Vec&lt;f64&gt; = r
+<a href=#876 id=876 data-nosnippet>876</a>                .iter()
+<a href=#877 id=877 data-nosnippet>877</a>                .zip(orient.iter())
+<a href=#878 id=878 data-nosnippet>878</a>                .map(|(r, o)| r + cfg.dimer_sep * o)
+<a href=#879 id=879 data-nosnippet>879</a>                .collect();
+<a href=#880 id=880 data-nosnippet>880</a>            <span class="kw">let </span>(e_r1, g_r1) = oracle(<span class="kw-2">&amp;</span>r1_cur);
+<a href=#881 id=881 data-nosnippet>881</a>            oracle_calls += <span class="number">1</span>;
+<a href=#882 id=882 data-nosnippet>882</a>            <span class="kw">crate</span>::error::require_ok(
+<a href=#883 id=883 data-nosnippet>883</a>                td.add_point(<span class="kw-2">&amp;</span>r1_cur, e_r1, <span class="kw-2">&amp;</span>g_r1),
+<a href=#884 id=884 data-nosnippet>884</a>                <span class="string">"add_point failed: invalid data"</span>,
+<a href=#885 id=885 data-nosnippet>885</a>            );
+<a href=#886 id=886 data-nosnippet>886</a>            <span class="comment">// True rotation (Kastner-Sherwood ImprovedDimer) at evaluated position.
+<a href=#887 id=887 data-nosnippet>887</a>            // GP cannot resolve curvature at dimer_sep ~ 0.01A; oracle-based
+<a href=#888 id=888 data-nosnippet>888</a>            // rotation is essential for molecular systems.
+<a href=#889 id=889 data-nosnippet>889</a>            </span><span class="kw">let </span><span class="kw-2">mut </span>g1_rot = g_r1;
+<a href=#890 id=890 data-nosnippet>890</a>            <span class="kw">for </span>_rot_iter <span class="kw">in </span><span class="number">0</span>..cfg.max_rot_iter {
+<a href=#891 id=891 data-nosnippet>891</a>                <span class="kw">let </span>f_rot = rotational_force(<span class="kw-2">&amp;</span>g_true, <span class="kw-2">&amp;</span>g1_rot, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
+<a href=#892 id=892 data-nosnippet>892</a>                <span class="kw">let </span>f_rot_norm = vec_norm(<span class="kw-2">&amp;</span>f_rot);
+<a href=#893 id=893 data-nosnippet>893</a>                <span class="kw">if </span>f_rot_norm &lt; <span class="number">1e-10 </span>{
+<a href=#894 id=894 data-nosnippet>894</a>                    <span class="kw">break</span>;
+<a href=#895 id=895 data-nosnippet>895</a>                }
+<a href=#896 id=896 data-nosnippet>896</a>
+<a href=#897 id=897 data-nosnippet>897</a>                <span class="kw">let </span>c0 = curvature(<span class="kw-2">&amp;</span>g_true, <span class="kw-2">&amp;</span>g1_rot, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
+<a href=#898 id=898 data-nosnippet>898</a>                <span class="kw">let </span>dtheta = <span class="number">0.5 </span>* (<span class="number">0.5 </span>* f_rot_norm / (c0.abs() + <span class="number">1e-10</span>)).atan();
+<a href=#899 id=899 data-nosnippet>899</a>                <span class="kw">if </span>dtheta &lt; cfg.t_angle_rot {
+<a href=#900 id=900 data-nosnippet>900</a>                    <span class="kw">break</span>;
+<a href=#901 id=901 data-nosnippet>901</a>                }
+<a href=#902 id=902 data-nosnippet>902</a>
+<a href=#903 id=903 data-nosnippet>903</a>                <span class="kw">let </span>theta: Vec&lt;f64&gt; = f_rot.iter().map(|x| x / f_rot_norm).collect();
+<a href=#904 id=904 data-nosnippet>904</a>                <span class="kw">let </span>tau_trial: Vec&lt;f64&gt; = orient
+<a href=#905 id=905 data-nosnippet>905</a>                    .iter()
+<a href=#906 id=906 data-nosnippet>906</a>                    .zip(theta.iter())
+<a href=#907 id=907 data-nosnippet>907</a>                    .map(|(o, t)| dtheta.cos() * o + dtheta.sin() * t)
+<a href=#908 id=908 data-nosnippet>908</a>                    .collect();
+<a href=#909 id=909 data-nosnippet>909</a>                <span class="kw">let </span>tau_trial = normalize_vec(<span class="kw-2">&amp;</span>tau_trial);
+<a href=#910 id=910 data-nosnippet>910</a>
+<a href=#911 id=911 data-nosnippet>911</a>                <span class="kw">let </span>r1_trial: Vec&lt;f64&gt; = r
+<a href=#912 id=912 data-nosnippet>912</a>                    .iter()
+<a href=#913 id=913 data-nosnippet>913</a>                    .zip(tau_trial.iter())
+<a href=#914 id=914 data-nosnippet>914</a>                    .map(|(rv, o)| rv + cfg.dimer_sep * o)
+<a href=#915 id=915 data-nosnippet>915</a>                    .collect();
+<a href=#916 id=916 data-nosnippet>916</a>                <span class="kw">let </span>(e1_trial, g1_trial) = oracle(<span class="kw-2">&amp;</span>r1_trial);
+<a href=#917 id=917 data-nosnippet>917</a>                oracle_calls += <span class="number">1</span>;
+<a href=#918 id=918 data-nosnippet>918</a>                <span class="kw">crate</span>::error::require_ok(
+<a href=#919 id=919 data-nosnippet>919</a>                    td.add_point(<span class="kw-2">&amp;</span>r1_trial, e1_trial, <span class="kw-2">&amp;</span>g1_trial),
+<a href=#920 id=920 data-nosnippet>920</a>                    <span class="string">"add_point failed: invalid data"</span>,
+<a href=#921 id=921 data-nosnippet>921</a>                );
+<a href=#922 id=922 data-nosnippet>922</a>
+<a href=#923 id=923 data-nosnippet>923</a>                <span class="comment">// Parabolic fit for optimal rotation angle
+<a href=#924 id=924 data-nosnippet>924</a>                </span><span class="kw">let </span>f_rot_trial = rotational_force(<span class="kw-2">&amp;</span>g_true, <span class="kw-2">&amp;</span>g1_trial, <span class="kw-2">&amp;</span>tau_trial, cfg.dimer_sep);
+<a href=#925 id=925 data-nosnippet>925</a>                <span class="kw">let </span>theta_perp: Vec&lt;f64&gt; = orient
+<a href=#926 id=926 data-nosnippet>926</a>                    .iter()
+<a href=#927 id=927 data-nosnippet>927</a>                    .zip(theta.iter())
+<a href=#928 id=928 data-nosnippet>928</a>                    .map(|(o, t)| -dtheta.sin() * o + dtheta.cos() * t)
+<a href=#929 id=929 data-nosnippet>929</a>                    .collect();
+<a href=#930 id=930 data-nosnippet>930</a>                <span class="kw">let </span>theta_perp = normalize_vec(<span class="kw-2">&amp;</span>theta_perp);
+<a href=#931 id=931 data-nosnippet>931</a>                <span class="kw">let </span>f_dtheta = vec_dot(<span class="kw-2">&amp;</span>f_rot_trial, <span class="kw-2">&amp;</span>theta_perp);
+<a href=#932 id=932 data-nosnippet>932</a>                <span class="kw">let </span>f_0 = vec_dot(<span class="kw-2">&amp;</span>f_rot, <span class="kw-2">&amp;</span>theta);
+<a href=#933 id=933 data-nosnippet>933</a>                <span class="kw">let </span>sin2 = (<span class="number">2.0 </span>* dtheta).sin();
+<a href=#934 id=934 data-nosnippet>934</a>                <span class="kw">let </span>cos2 = (<span class="number">2.0 </span>* dtheta).cos();
+<a href=#935 id=935 data-nosnippet>935</a>
+<a href=#936 id=936 data-nosnippet>936</a>                <span class="kw">if </span>sin2.abs() &lt; <span class="number">1e-12 </span>{
+<a href=#937 id=937 data-nosnippet>937</a>                    orient = tau_trial;
+<a href=#938 id=938 data-nosnippet>938</a>                    orient = normalize_vec(<span class="kw-2">&amp;</span>orient);
+<a href=#939 id=939 data-nosnippet>939</a>                    g1_rot = g1_trial;
+<a href=#940 id=940 data-nosnippet>940</a>                    <span class="kw">continue</span>;
+<a href=#941 id=941 data-nosnippet>941</a>                }
+<a href=#942 id=942 data-nosnippet>942</a>
+<a href=#943 id=943 data-nosnippet>943</a>                <span class="kw">let </span>a1 = (f_dtheta - f_0 * cos2) / (<span class="number">2.0 </span>* sin2);
+<a href=#944 id=944 data-nosnippet>944</a>                <span class="kw">let </span>b1 = -<span class="number">0.5 </span>* f_0;
+<a href=#945 id=945 data-nosnippet>945</a>                <span class="kw">let </span><span class="kw-2">mut </span>angle_final = <span class="number">0.5 </span>* (b1 / (a1 + <span class="number">1e-18</span>)).atan();
+<a href=#946 id=946 data-nosnippet>946</a>                <span class="kw">let </span><span class="kw-2">mut </span>c_est =
+<a href=#947 id=947 data-nosnippet>947</a>                    c0 + a1 * ((<span class="number">2.0 </span>* angle_final).cos() - <span class="number">1.0</span>) + b1 * (<span class="number">2.0 </span>* angle_final).sin();
+<a href=#948 id=948 data-nosnippet>948</a>                <span class="kw">if </span>c_est &gt; c0 {
+<a href=#949 id=949 data-nosnippet>949</a>                    angle_final += std::f64::consts::FRAC_PI_2;
+<a href=#950 id=950 data-nosnippet>950</a>                    c_est = c0
+<a href=#951 id=951 data-nosnippet>951</a>                        + a1 * ((<span class="number">2.0 </span>* angle_final).cos() - <span class="number">1.0</span>)
+<a href=#952 id=952 data-nosnippet>952</a>                        + b1 * (<span class="number">2.0 </span>* angle_final).sin();
+<a href=#953 id=953 data-nosnippet>953</a>                }
+<a href=#954 id=954 data-nosnippet>954</a>
+<a href=#955 id=955 data-nosnippet>955</a>                <span class="kw">if </span>c_est &lt; c0 {
+<a href=#956 id=956 data-nosnippet>956</a>                    <span class="kw">let </span>orient_new: Vec&lt;f64&gt; = orient
+<a href=#957 id=957 data-nosnippet>957</a>                        .iter()
+<a href=#958 id=958 data-nosnippet>958</a>                        .zip(theta.iter())
+<a href=#959 id=959 data-nosnippet>959</a>                        .map(|(o, t)| angle_final.cos() * o + angle_final.sin() * t)
+<a href=#960 id=960 data-nosnippet>960</a>                        .collect();
+<a href=#961 id=961 data-nosnippet>961</a>                    orient = normalize_vec(<span class="kw-2">&amp;</span>orient_new);
+<a href=#962 id=962 data-nosnippet>962</a>                    <span class="comment">// Interpolate g1 at optimal angle (Kastner-Sherwood Eq. 8)
+<a href=#963 id=963 data-nosnippet>963</a>                    </span><span class="kw">if </span>dtheta.abs() &gt; <span class="number">1e-15 </span>{
+<a href=#964 id=964 data-nosnippet>964</a>                        g1_rot = g1_rot
+<a href=#965 id=965 data-nosnippet>965</a>                            .iter()
+<a href=#966 id=966 data-nosnippet>966</a>                            .zip(g1_trial.iter())
+<a href=#967 id=967 data-nosnippet>967</a>                            .zip(g_true.iter())
+<a href=#968 id=968 data-nosnippet>968</a>                            .map(|((g1v, g1pv), g0v)| {
+<a href=#969 id=969 data-nosnippet>969</a>                                <span class="kw">let </span>sr1 = (dtheta - angle_final).sin() / dtheta.sin();
+<a href=#970 id=970 data-nosnippet>970</a>                                <span class="kw">let </span>sr2 = angle_final.sin() / dtheta.sin();
+<a href=#971 id=971 data-nosnippet>971</a>                                <span class="kw">let </span>cc = <span class="number">1.0
+<a href=#972 id=972 data-nosnippet>972</a>                                    </span>- angle_final.cos()
+<a href=#973 id=973 data-nosnippet>973</a>                                    - angle_final.sin() * (dtheta * <span class="number">0.5</span>).tan();
+<a href=#974 id=974 data-nosnippet>974</a>                                sr1 * g1v + sr2 * g1pv + cc * g0v
+<a href=#975 id=975 data-nosnippet>975</a>                            })
+<a href=#976 id=976 data-nosnippet>976</a>                            .collect();
+<a href=#977 id=977 data-nosnippet>977</a>                    } <span class="kw">else </span>{
+<a href=#978 id=978 data-nosnippet>978</a>                        g1_rot = g1_trial;
+<a href=#979 id=979 data-nosnippet>979</a>                    }
+<a href=#980 id=980 data-nosnippet>980</a>                } <span class="kw">else </span>{
+<a href=#981 id=981 data-nosnippet>981</a>                    <span class="kw">let </span>c_trial = curvature(<span class="kw-2">&amp;</span>g_true, <span class="kw-2">&amp;</span>g1_trial, <span class="kw-2">&amp;</span>tau_trial, cfg.dimer_sep);
+<a href=#982 id=982 data-nosnippet>982</a>                    <span class="kw">if </span>c_trial &lt; c0 {
+<a href=#983 id=983 data-nosnippet>983</a>                        orient = tau_trial;
+<a href=#984 id=984 data-nosnippet>984</a>                        orient = normalize_vec(<span class="kw-2">&amp;</span>orient);
+<a href=#985 id=985 data-nosnippet>985</a>                        g1_rot = g1_trial;
+<a href=#986 id=986 data-nosnippet>986</a>                    } <span class="kw">else </span>{
+<a href=#987 id=987 data-nosnippet>987</a>                        <span class="kw">break</span>;
+<a href=#988 id=988 data-nosnippet>988</a>                    }
+<a href=#989 id=989 data-nosnippet>989</a>                }
+<a href=#990 id=990 data-nosnippet>990</a>            }
+<a href=#991 id=991 data-nosnippet>991</a>            c_true = curvature(<span class="kw-2">&amp;</span>g_true, <span class="kw-2">&amp;</span>g1_rot, <span class="kw-2">&amp;</span>orient, cfg.dimer_sep);
+<a href=#992 id=992 data-nosnippet>992</a>            c_true_cached = c_true;
 <a href=#993 id=993 data-nosnippet>993</a>        }
 <a href=#994 id=994 data-nosnippet>994</a>
-<a href=#995 id=995 data-nosnippet>995</a>        <span class="comment">// Convergence: ||G||_inf &lt; threshold (C++ isFinalConvergenceReached)
-<a href=#996 id=996 data-nosnippet>996</a>        // C++ does not check curvature in the outer convergence criterion.
-<a href=#997 id=997 data-nosnippet>997</a>        </span><span class="kw">if </span>latest_g_inf &lt; cfg.t_dimer {
-<a href=#998 id=998 data-nosnippet>998</a>            stop_reason = StopReason::Converged;
-<a href=#999 id=999 data-nosnippet>999</a>            <span class="kw">break</span>;
-<a href=#1000 id=1000 data-nosnippet>1000</a>        }
-<a href=#1001 id=1001 data-nosnippet>1001</a>    }
-<a href=#1002 id=1002 data-nosnippet>1002</a>
-<a href=#1003 id=1003 data-nosnippet>1003</a>    OTGPDResult {
-<a href=#1004 id=1004 data-nosnippet>1004</a>        r,
-<a href=#1005 id=1005 data-nosnippet>1005</a>        orient,
-<a href=#1006 id=1006 data-nosnippet>1006</a>        converged: stop_reason == StopReason::Converged,
-<a href=#1007 id=1007 data-nosnippet>1007</a>        stop_reason,
-<a href=#1008 id=1008 data-nosnippet>1008</a>        oracle_calls,
-<a href=#1009 id=1009 data-nosnippet>1009</a>        history,
-<a href=#1010 id=1010 data-nosnippet>1010</a>    }
-<a href=#1011 id=1011 data-nosnippet>1011</a>}
-<a href=#1012 id=1012 data-nosnippet>1012</a>
-<a href=#1013 id=1013 data-nosnippet>1013</a><span class="attr">#[cfg(test)]
-<a href=#1014 id=1014 data-nosnippet>1014</a></span><span class="kw">mod </span>tests {
-<a href=#1015 id=1015 data-nosnippet>1015</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#1016 id=1016 data-nosnippet>1016</a>    <span class="kw">use </span><span class="kw">crate</span>::potentials::{leps_energy_gradient, LEPS_REACTANT};
-<a href=#1017 id=1017 data-nosnippet>1017</a>
-<a href=#1018 id=1018 data-nosnippet>1018</a>    <span class="attr">#[test]
-<a href=#1019 id=1019 data-nosnippet>1019</a>    </span><span class="kw">fn </span>test_otgpd_leps() {
-<a href=#1020 id=1020 data-nosnippet>1020</a>        <span class="kw">let </span>oracle = |x: <span class="kw-2">&amp;</span>[f64]| -&gt; (f64, Vec&lt;f64&gt;) { leps_energy_gradient(x) };
-<a href=#1021 id=1021 data-nosnippet>1021</a>
-<a href=#1022 id=1022 data-nosnippet>1022</a>        <span class="comment">// Start near LEPS reactant with orientation along reaction coordinate
-<a href=#1023 id=1023 data-nosnippet>1023</a>        </span><span class="kw">let </span>x_init = LEPS_REACTANT.to_vec();
-<a href=#1024 id=1024 data-nosnippet>1024</a>        <span class="kw">let </span><span class="kw-2">mut </span>orient_init = <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">9</span>];
-<a href=#1025 id=1025 data-nosnippet>1025</a>        orient_init[<span class="number">3</span>] = <span class="number">1.0</span>; <span class="comment">// orient along AB bond direction
-<a href=#1026 id=1026 data-nosnippet>1026</a>        </span><span class="kw">let </span>orient_init = normalize_vec(<span class="kw-2">&amp;</span>orient_init);
-<a href=#1027 id=1027 data-nosnippet>1027</a>
-<a href=#1028 id=1028 data-nosnippet>1028</a>        <span class="kw">let </span><span class="kw-2">mut </span>cfg = OTGPDConfig::default();
-<a href=#1029 id=1029 data-nosnippet>1029</a>        cfg.max_outer_iter = <span class="number">10</span>;
-<a href=#1030 id=1030 data-nosnippet>1030</a>        cfg.max_inner_iter = <span class="number">50</span>;
-<a href=#1031 id=1031 data-nosnippet>1031</a>        cfg.t_dimer = <span class="number">1.0</span>;
-<a href=#1032 id=1032 data-nosnippet>1032</a>        cfg.initial_rotation = <span class="bool-val">false</span>;
-<a href=#1033 id=1033 data-nosnippet>1033</a>        cfg.eval_image1 = <span class="bool-val">false</span>;
-<a href=#1034 id=1034 data-nosnippet>1034</a>        cfg.verbose = <span class="bool-val">false</span>;
-<a href=#1035 id=1035 data-nosnippet>1035</a>
-<a href=#1036 id=1036 data-nosnippet>1036</a>        <span class="kw">let </span>kernel = Kernel::MolInvDist(<span class="kw">crate</span>::kernel::MolInvDistSE::isotropic(<span class="number">1.0</span>, <span class="number">1.0</span>, <span class="macro">vec!</span>[]));
-<a href=#1037 id=1037 data-nosnippet>1037</a>
-<a href=#1038 id=1038 data-nosnippet>1038</a>        <span class="kw">let </span>result = otgpd(<span class="kw-2">&amp;</span>oracle, <span class="kw-2">&amp;</span>x_init, <span class="kw-2">&amp;</span>orient_init, <span class="kw-2">&amp;</span>kernel, <span class="kw-2">&amp;</span>cfg, <span class="prelude-val">None</span>);
-<a href=#1039 id=1039 data-nosnippet>1039</a>        <span class="macro">assert!</span>(result.oracle_calls &gt; <span class="number">2</span>);
-<a href=#1040 id=1040 data-nosnippet>1040</a>        <span class="macro">assert_eq!</span>(result.r.len(), <span class="number">9</span>);
-<a href=#1041 id=1041 data-nosnippet>1041</a>        <span class="macro">assert_eq!</span>(result.orient.len(), <span class="number">9</span>);
-<a href=#1042 id=1042 data-nosnippet>1042</a>    }
-<a href=#1043 id=1043 data-nosnippet>1043</a>}
+<a href=#995 id=995 data-nosnippet>995</a>        <span class="comment">// C++ convergence uses ||G||_inf (not ||F_trans||_2).
+<a href=#996 id=996 data-nosnippet>996</a>        // For N-atom systems, L2 grows with sqrt(3N) and never converges
+<a href=#997 id=997 data-nosnippet>997</a>        // with thresholds calibrated for Linf.
+<a href=#998 id=998 data-nosnippet>998</a>        </span>history.e_true.push(e_true);
+<a href=#999 id=999 data-nosnippet>999</a>        history.f_true.push(latest_g_inf);
+<a href=#1000 id=1000 data-nosnippet>1000</a>        history.curv_true.push(c_true);
+<a href=#1001 id=1001 data-nosnippet>1001</a>        history.oracle_calls.push(oracle_calls);
+<a href=#1002 id=1002 data-nosnippet>1002</a>        history.t_gp.push(t_gp);
+<a href=#1003 id=1003 data-nosnippet>1003</a>        history.sigma_perp.push(sp_at_r);
+<a href=#1004 id=1004 data-nosnippet>1004</a>
+<a href=#1005 id=1005 data-nosnippet>1005</a>        <span class="kw">if </span>cfg.verbose {
+<a href=#1006 id=1006 data-nosnippet>1006</a>            <span class="macro">eprintln!</span>(
+<a href=#1007 id=1007 data-nosnippet>1007</a>                <span class="string">"OTGPD outer {}: E={:.6} |G|_inf={:.5} C={:.4} T_gp={:.5} calls={}"</span>,
+<a href=#1008 id=1008 data-nosnippet>1008</a>                outer_iter, e_true, latest_g_inf, c_true, t_gp, oracle_calls,
+<a href=#1009 id=1009 data-nosnippet>1009</a>            );
+<a href=#1010 id=1010 data-nosnippet>1010</a>        }
+<a href=#1011 id=1011 data-nosnippet>1011</a>
+<a href=#1012 id=1012 data-nosnippet>1012</a>        <span class="comment">// Convergence: ||G||_inf &lt; threshold (C++ isFinalConvergenceReached)
+<a href=#1013 id=1013 data-nosnippet>1013</a>        // C++ does not check curvature in the outer convergence criterion.
+<a href=#1014 id=1014 data-nosnippet>1014</a>        </span><span class="kw">if </span>latest_g_inf &lt; cfg.t_dimer {
+<a href=#1015 id=1015 data-nosnippet>1015</a>            stop_reason = StopReason::Converged;
+<a href=#1016 id=1016 data-nosnippet>1016</a>            <span class="kw">break</span>;
+<a href=#1017 id=1017 data-nosnippet>1017</a>        }
+<a href=#1018 id=1018 data-nosnippet>1018</a>    }
+<a href=#1019 id=1019 data-nosnippet>1019</a>
+<a href=#1020 id=1020 data-nosnippet>1020</a>    OTGPDResult {
+<a href=#1021 id=1021 data-nosnippet>1021</a>        r,
+<a href=#1022 id=1022 data-nosnippet>1022</a>        orient,
+<a href=#1023 id=1023 data-nosnippet>1023</a>        converged: stop_reason == StopReason::Converged,
+<a href=#1024 id=1024 data-nosnippet>1024</a>        stop_reason,
+<a href=#1025 id=1025 data-nosnippet>1025</a>        oracle_calls,
+<a href=#1026 id=1026 data-nosnippet>1026</a>        history,
+<a href=#1027 id=1027 data-nosnippet>1027</a>    }
+<a href=#1028 id=1028 data-nosnippet>1028</a>}
+<a href=#1029 id=1029 data-nosnippet>1029</a>
+<a href=#1030 id=1030 data-nosnippet>1030</a><span class="attr">#[cfg(test)]
+<a href=#1031 id=1031 data-nosnippet>1031</a></span><span class="kw">mod </span>tests {
+<a href=#1032 id=1032 data-nosnippet>1032</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#1033 id=1033 data-nosnippet>1033</a>    <span class="kw">use </span><span class="kw">crate</span>::potentials::{leps_energy_gradient, LEPS_REACTANT};
+<a href=#1034 id=1034 data-nosnippet>1034</a>
+<a href=#1035 id=1035 data-nosnippet>1035</a>    <span class="attr">#[test]
+<a href=#1036 id=1036 data-nosnippet>1036</a>    </span><span class="kw">fn </span>test_otgpd_leps() {
+<a href=#1037 id=1037 data-nosnippet>1037</a>        <span class="kw">let </span>oracle = |x: <span class="kw-2">&amp;</span>[f64]| -&gt; (f64, Vec&lt;f64&gt;) { leps_energy_gradient(x) };
+<a href=#1038 id=1038 data-nosnippet>1038</a>
+<a href=#1039 id=1039 data-nosnippet>1039</a>        <span class="comment">// Start near LEPS reactant with orientation along reaction coordinate
+<a href=#1040 id=1040 data-nosnippet>1040</a>        </span><span class="kw">let </span>x_init = LEPS_REACTANT.to_vec();
+<a href=#1041 id=1041 data-nosnippet>1041</a>        <span class="kw">let </span><span class="kw-2">mut </span>orient_init = <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">9</span>];
+<a href=#1042 id=1042 data-nosnippet>1042</a>        orient_init[<span class="number">3</span>] = <span class="number">1.0</span>; <span class="comment">// orient along AB bond direction
+<a href=#1043 id=1043 data-nosnippet>1043</a>        </span><span class="kw">let </span>orient_init = normalize_vec(<span class="kw-2">&amp;</span>orient_init);
+<a href=#1044 id=1044 data-nosnippet>1044</a>
+<a href=#1045 id=1045 data-nosnippet>1045</a>        <span class="kw">let </span><span class="kw-2">mut </span>cfg = OTGPDConfig::default();
+<a href=#1046 id=1046 data-nosnippet>1046</a>        cfg.max_outer_iter = <span class="number">10</span>;
+<a href=#1047 id=1047 data-nosnippet>1047</a>        cfg.max_inner_iter = <span class="number">50</span>;
+<a href=#1048 id=1048 data-nosnippet>1048</a>        cfg.t_dimer = <span class="number">1.0</span>;
+<a href=#1049 id=1049 data-nosnippet>1049</a>        cfg.initial_rotation = <span class="bool-val">false</span>;
+<a href=#1050 id=1050 data-nosnippet>1050</a>        cfg.eval_image1 = <span class="bool-val">false</span>;
+<a href=#1051 id=1051 data-nosnippet>1051</a>        cfg.verbose = <span class="bool-val">false</span>;
+<a href=#1052 id=1052 data-nosnippet>1052</a>
+<a href=#1053 id=1053 data-nosnippet>1053</a>        <span class="kw">let </span>kernel = Kernel::MolInvDist(<span class="kw">crate</span>::kernel::MolInvDistSE::isotropic(<span class="number">1.0</span>, <span class="number">1.0</span>, <span class="macro">vec!</span>[]));
+<a href=#1054 id=1054 data-nosnippet>1054</a>
+<a href=#1055 id=1055 data-nosnippet>1055</a>        <span class="kw">let </span>result = otgpd(<span class="kw-2">&amp;</span>oracle, <span class="kw-2">&amp;</span>x_init, <span class="kw-2">&amp;</span>orient_init, <span class="kw-2">&amp;</span>kernel, <span class="kw-2">&amp;</span>cfg, <span class="prelude-val">None</span>);
+<a href=#1056 id=1056 data-nosnippet>1056</a>        <span class="macro">assert!</span>(result.oracle_calls &gt; <span class="number">2</span>);
+<a href=#1057 id=1057 data-nosnippet>1057</a>        <span class="macro">assert_eq!</span>(result.r.len(), <span class="number">9</span>);
+<a href=#1058 id=1058 data-nosnippet>1058</a>        <span class="macro">assert_eq!</span>(result.orient.len(), <span class="number">9</span>);
+<a href=#1059 id=1059 data-nosnippet>1059</a>    }
+<a href=#1060 id=1060 data-nosnippet>1060</a>}
 </code></pre></div></section></main></body></html>

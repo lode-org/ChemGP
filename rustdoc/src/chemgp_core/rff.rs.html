@@ -229,7 +229,7 @@
 <a href=#229 id=229 data-nosnippet>229</a>        a[(i, i)] += <span class="number">1.0</span>;
 <a href=#230 id=230 data-nosnippet>230</a>    }
 <a href=#231 id=231 data-nosnippet>231</a>
-<a href=#232 id=232 data-nosnippet>232</a>    <span class="kw">let </span>llt = a.llt(Side::Lower).expect(<span class="string">"RFF Cholesky failed"</span>);
+<a href=#232 id=232 data-nosnippet>232</a>    <span class="kw">let </span>llt = <span class="kw">crate</span>::error::require_ok(a.llt(Side::Lower), <span class="string">"RFF Cholesky failed"</span>);
 <a href=#233 id=233 data-nosnippet>233</a>    <span class="kw">let </span>a_chol_l = {
 <a href=#234 id=234 data-nosnippet>234</a>        <span class="kw">let </span>l = llt.L();
 <a href=#235 id=235 data-nosnippet>235</a>        <span class="kw">let </span><span class="kw-2">mut </span>m = Mat::&lt;f64&gt;::zeros(d_eff, d_eff);

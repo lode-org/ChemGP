@@ -263,26 +263,30 @@
 <a href=#263 id=263 data-nosnippet>263</a>    <span class="kw">let </span><span class="kw-2">mut </span>observations = Vec::with_capacity(n_initial_perturb + <span class="number">1</span>);
 <a href=#264 id=264 data-nosnippet>264</a>
 <a href=#265 id=265 data-nosnippet>265</a>    <span class="kw">let </span>(e0, g0) = oracle(x_init);
-<a href=#266 id=266 data-nosnippet>266</a>    td.add_point(x_init, e0, <span class="kw-2">&amp;</span>g0)
-<a href=#267 id=267 data-nosnippet>267</a>        .expect(<span class="string">"Failed to seed benchmark training data at initial point"</span>);
-<a href=#268 id=268 data-nosnippet>268</a>    observations.push((x_init.to_vec(), e0, g0));
-<a href=#269 id=269 data-nosnippet>269</a>
-<a href=#270 id=270 data-nosnippet>270</a>    <span class="kw">let </span><span class="kw-2">mut </span>rng = StdRng::seed_from_u64(seed);
-<a href=#271 id=271 data-nosnippet>271</a>    <span class="kw">for _ in </span><span class="number">0</span>..n_initial_perturb {
-<a href=#272 id=272 data-nosnippet>272</a>        <span class="kw">let </span>perturb: Vec&lt;f64&gt; = (<span class="number">0</span>..x_init.len())
-<a href=#273 id=273 data-nosnippet>273</a>            .map(|<span class="kw">_</span>| (rng.random::&lt;f64&gt;() - <span class="number">0.5</span>) * perturb_scale)
-<a href=#274 id=274 data-nosnippet>274</a>            .collect();
-<a href=#275 id=275 data-nosnippet>275</a>        <span class="kw">let </span>x_p: Vec&lt;f64&gt; = x_init
-<a href=#276 id=276 data-nosnippet>276</a>            .iter()
-<a href=#277 id=277 data-nosnippet>277</a>            .zip(perturb.iter())
-<a href=#278 id=278 data-nosnippet>278</a>            .map(|(a, b)| a + b)
-<a href=#279 id=279 data-nosnippet>279</a>            .collect();
-<a href=#280 id=280 data-nosnippet>280</a>        <span class="kw">let </span>(e_p, g_p) = oracle(<span class="kw-2">&amp;</span>x_p);
-<a href=#281 id=281 data-nosnippet>281</a>        td.add_point(<span class="kw-2">&amp;</span>x_p, e_p, <span class="kw-2">&amp;</span>g_p)
-<a href=#282 id=282 data-nosnippet>282</a>            .expect(<span class="string">"Failed to add benchmark perturbation point"</span>);
-<a href=#283 id=283 data-nosnippet>283</a>        observations.push((x_p, e_p, g_p));
-<a href=#284 id=284 data-nosnippet>284</a>    }
-<a href=#285 id=285 data-nosnippet>285</a>
-<a href=#286 id=286 data-nosnippet>286</a>    (td, observations)
-<a href=#287 id=287 data-nosnippet>287</a>}
+<a href=#266 id=266 data-nosnippet>266</a>    <span class="kw">crate</span>::error::require_ok(
+<a href=#267 id=267 data-nosnippet>267</a>        td.add_point(x_init, e0, <span class="kw-2">&amp;</span>g0),
+<a href=#268 id=268 data-nosnippet>268</a>        <span class="string">"Failed to seed benchmark training data at initial point"</span>,
+<a href=#269 id=269 data-nosnippet>269</a>    );
+<a href=#270 id=270 data-nosnippet>270</a>    observations.push((x_init.to_vec(), e0, g0));
+<a href=#271 id=271 data-nosnippet>271</a>
+<a href=#272 id=272 data-nosnippet>272</a>    <span class="kw">let </span><span class="kw-2">mut </span>rng = StdRng::seed_from_u64(seed);
+<a href=#273 id=273 data-nosnippet>273</a>    <span class="kw">for _ in </span><span class="number">0</span>..n_initial_perturb {
+<a href=#274 id=274 data-nosnippet>274</a>        <span class="kw">let </span>perturb: Vec&lt;f64&gt; = (<span class="number">0</span>..x_init.len())
+<a href=#275 id=275 data-nosnippet>275</a>            .map(|<span class="kw">_</span>| (rng.random::&lt;f64&gt;() - <span class="number">0.5</span>) * perturb_scale)
+<a href=#276 id=276 data-nosnippet>276</a>            .collect();
+<a href=#277 id=277 data-nosnippet>277</a>        <span class="kw">let </span>x_p: Vec&lt;f64&gt; = x_init
+<a href=#278 id=278 data-nosnippet>278</a>            .iter()
+<a href=#279 id=279 data-nosnippet>279</a>            .zip(perturb.iter())
+<a href=#280 id=280 data-nosnippet>280</a>            .map(|(a, b)| a + b)
+<a href=#281 id=281 data-nosnippet>281</a>            .collect();
+<a href=#282 id=282 data-nosnippet>282</a>        <span class="kw">let </span>(e_p, g_p) = oracle(<span class="kw-2">&amp;</span>x_p);
+<a href=#283 id=283 data-nosnippet>283</a>        <span class="kw">crate</span>::error::require_ok(
+<a href=#284 id=284 data-nosnippet>284</a>            td.add_point(<span class="kw-2">&amp;</span>x_p, e_p, <span class="kw-2">&amp;</span>g_p),
+<a href=#285 id=285 data-nosnippet>285</a>            <span class="string">"Failed to add benchmark perturbation point"</span>,
+<a href=#286 id=286 data-nosnippet>286</a>        );
+<a href=#287 id=287 data-nosnippet>287</a>        observations.push((x_p, e_p, g_p));
+<a href=#288 id=288 data-nosnippet>288</a>    }
+<a href=#289 id=289 data-nosnippet>289</a>
+<a href=#290 id=290 data-nosnippet>290</a>    (td, observations)
+<a href=#291 id=291 data-nosnippet>291</a>}
 </code></pre></div></section></main></body></html>
