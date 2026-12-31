@@ -263,8 +263,10 @@ pub fn seed_training_data(
     let mut observations = Vec::with_capacity(n_initial_perturb + 1);
 
     let (e0, g0) = oracle(x_init);
-    td.add_point(x_init, e0, &g0)
-        .expect("Failed to seed benchmark training data at initial point");
+    crate::error::require_ok(
+        td.add_point(x_init, e0, &g0),
+        "Failed to seed benchmark training data at initial point",
+    );
     observations.push((x_init.to_vec(), e0, g0));
 
     let mut rng = StdRng::seed_from_u64(seed);
@@ -278,8 +280,10 @@ pub fn seed_training_data(
             .map(|(a, b)| a + b)
             .collect();
         let (e_p, g_p) = oracle(&x_p);
-        td.add_point(&x_p, e_p, &g_p)
-            .expect("Failed to add benchmark perturbation point");
+        crate::error::require_ok(
+            td.add_point(&x_p, e_p, &g_p),
+            "Failed to add benchmark perturbation point",
+        );
         observations.push((x_p, e_p, g_p));
     }
 

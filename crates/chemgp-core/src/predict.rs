@@ -4,6 +4,7 @@
 //! Also provides `PredModel` enum for unified exact-GP / RFF prediction.
 
 use crate::covariance::{build_full_covariance, robust_cholesky};
+use crate::error::{GpError, GpResult};
 use crate::kernel::Kernel;
 use crate::prior_mean::PriorMeanConfig;
 use crate::rff::{build_rff, rff_predict, rff_predict_with_variance, RffConfig, RffModel};
@@ -26,7 +27,7 @@ pub struct CachedGpModel {
 
 impl CachedGpModel {
     /// Build a cached GP model from a GPModel by pre-computing Cholesky + alpha.
-    pub fn from_gp(model: &GPModel) -> Self {
+    pub fn try_from_gp(model: &GPModel) -> GpResult<Self> {
         let k_train = build_full_covariance(
             &model.kernel,
             &model.x_data,
@@ -39,7 +40,7 @@ impl CachedGpModel {
             },
             model.const_sigma2,
         );
-        let llt = robust_cholesky(&k_train, 8).expect("Cholesky failed in CachedGpModel");
+        let llt = robust_cholesky(&k_train, 8).ok_or(GpError::CholeskyFailed { attempts: 8 })?;
         let y_col = Mat::from_fn(model.y.len(), 1, |i, _| model.y[i]);
         let alpha = llt.solve(&y_col);
 
@@ -52,7 +53,7 @@ impl CachedGpModel {
             }
         }
 
-        Self {
+        Ok(Self {
             kernel: model.kernel.clone(),
             x_data: model.x_data.clone(),
             dim: model.dim,
@@ -60,7 +61,12 @@ impl CachedGpModel {
             alpha,
             l_factor,
             const_sigma2: model.const_sigma2,
-        }
+        })
+    }
+
+    /// Build a cached GP model from a GPModel by pre-computing Cholesky + alpha.
+    pub fn from_gp(model: &GPModel) -> Self {
+        crate::error::require_ok(Self::try_from_gp(model), "Cholesky failed in CachedGpModel")
     }
 
     fn train_col(&self, i: usize) -> &[f64] {
@@ -200,8 +206,10 @@ pub fn build_pred_model_full(
     } else {
         let mut y_gp: Vec<f64> = td.energies.iter().map(|e| e - e_ref).collect();
         y_gp.extend_from_slice(&td.gradients);
-        let mut gp_model = GPModel::new(kernel.clone(), td, y_gp, noise_e, noise_g, jitter)
-            .expect("GPModel::new failed: invalid training data or kernel params");
+        let mut gp_model = crate::error::require_ok(
+            GPModel::new(kernel.clone(), td, y_gp, noise_e, noise_g, jitter),
+            "GPModel::new failed: invalid training data or kernel params",
+        );
         gp_model.const_sigma2 = const_sigma2;
         let cached = CachedGpModel::from_gp(&gp_model);
         PredModel::Gp {
@@ -280,8 +288,10 @@ pub fn build_pred_model_full_with_prior(
     } else {
         let mut y_gp = residual_energies;
         y_gp.extend_from_slice(&residual_gradients);
-        let mut gp_model = GPModel::new(kernel.clone(), td, y_gp, noise_e, noise_g, jitter)
-            .expect("GPModel::new failed: invalid training data or kernel params");
+        let mut gp_model = crate::error::require_ok(
+            GPModel::new(kernel.clone(), td, y_gp, noise_e, noise_g, jitter),
+            "GPModel::new failed: invalid training data or kernel params",
+        );
         gp_model.const_sigma2 = const_sigma2;
         let cached = CachedGpModel::from_gp(&gp_model);
         PredModel::Gp {
@@ -410,13 +420,16 @@ fn cached_predict_with_variance(
         }
     }
 
-    // Subtract explained variance
     for idx in 0..n_out {
-        let mut explained = 0.0;
+        let mut acc = rgsafemath_core::Sum2::new();
+        acc.add(variance[idx]);
         for r in 0..train_len {
-            explained += k_star_t[(r, idx)] * k_star_t[(r, idx)];
+            let v = k_star_t[(r, idx)];
+            let (p, e) = rgsafemath_core::two_prod_fma(v, v);
+            acc.add(-p);
+            acc.add(-e);
         }
-        variance[idx] = (variance[idx] - explained).max(0.0);
+        variance[idx] = acc.value().max(0.0);
     }
 
     (mu, variance)
@@ -485,7 +498,8 @@ pub fn predict(model: &GPModel, x_test: &[f64], n_test: usize) -> Vec<f64> {
         model.const_sigma2,
     );
 
-    let llt = robust_cholesky(&k_train, 8).expect("Cholesky failed in predict");
+    let llt =
+        crate::error::require_some(robust_cholesky(&k_train, 8), "Cholesky failed in predict");
     let y_col = vec_to_col(&model.y);
     let alpha = llt.solve(&y_col); // (train_len, 1)
 
@@ -555,7 +569,7 @@ pub fn predict_with_variance(
         model.const_sigma2,
     );
 
-    let llt = robust_cholesky(&k_train, 8).expect("Cholesky failed");
+    let llt = crate::error::require_some(robust_cholesky(&k_train, 8), "Cholesky failed");
     let y_col = vec_to_col(&model.y);
     let alpha = llt.solve(&y_col);
 
