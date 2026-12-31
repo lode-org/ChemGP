@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["build_full_covariance","robust_cholesky"]};
+window.SIDEBAR_ITEMS = {"fn":["build_full_covariance","mat_to_sym_row_major","robust_cholesky","robust_spd_factor","spd_factor_solve_refined"]};
