@@ -34,20 +34,29 @@ pub fn max_1d_log_distance(x1: &[f64], x2: &[f64]) -> f64 {
         .fold(0.0f64, f64::max)
 }
 
-/// RMSD between two flat coordinate vectors (no alignment).
+/// RMSD between two flat coordinate vectors (no alignment), using 106-bit compensated accumulation.
 pub fn rmsd_distance(x1: &[f64], x2: &[f64]) -> f64 {
     let n = x1.len() / 3;
-    let sum_sq: f64 = x1.iter().zip(x2.iter()).map(|(a, b)| (a - b).powi(2)).sum();
-    (sum_sq / n as f64).sqrt()
+    let mut acc = rgsafemath_core::Sum2::new();
+    for (&a, &b) in x1.iter().zip(x2.iter()) {
+        let d = a - b;
+        let (p, e) = rgsafemath_core::two_prod_fma(d, d);
+        acc.add(p);
+        acc.add(e);
+    }
+    (acc.value().max(0.0) / n as f64).sqrt()
 }
 
-/// Euclidean norm of the difference.
+/// Euclidean norm of the difference, using 106-bit compensated accumulation.
 pub fn euclidean_distance(x1: &[f64], x2: &[f64]) -> f64 {
-    x1.iter()
-        .zip(x2.iter())
-        .map(|(a, b)| (a - b).powi(2))
-        .sum::<f64>()
-        .sqrt()
+    let mut acc = rgsafemath_core::Sum2::new();
+    for (&a, &b) in x1.iter().zip(x2.iter()) {
+        let d = a - b;
+        let (p, e) = rgsafemath_core::two_prod_fma(d, d);
+        acc.add(p);
+        acc.add(e);
+    }
+    acc.value().max(0.0).sqrt()
 }
 
 #[cfg(test)]

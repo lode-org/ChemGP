@@ -183,8 +183,10 @@ pub fn gp_minimize(
 
         let (e, g) = oracle(x_init);
         calls.initial += 1;
-        td.add_point(x_init, e, &g)
-            .expect("add_point failed: invalid data");
+        crate::error::require_ok(
+            td.add_point(x_init, e, &g),
+            "add_point failed: invalid data",
+        );
         trajectory_calls.push(calls.budget_used());
         trajectory.push(x_init.to_vec());
         all_energies.push(e);
@@ -205,8 +207,10 @@ pub fn gp_minimize(
             let (e_p, g_p) = oracle(&x_p);
             calls.initial += 1;
             if e_p.is_finite() && e_p < 1e6 {
-                td.add_point(&x_p, e_p, &g_p)
-                    .expect("add_point failed: invalid data");
+                crate::error::require_ok(
+                    td.add_point(&x_p, e_p, &g_p),
+                    "add_point failed: invalid data",
+                );
                 trajectory_calls.push(calls.budget_used());
                 trajectory.push(x_p);
                 all_energies.push(e_p);
@@ -294,8 +298,10 @@ pub fn gp_minimize(
         };
         let kern = kern.with_params(clamped_sv, clamped_ls);
 
-        let mut gp_sub = GPModel::new(kern, &td_sub, y_sub, 1e-6, 1e-4, 1e-6)
-            .expect("GPModel::new failed: invalid training data or kernel params");
+        let mut gp_sub = crate::error::require_ok(
+            GPModel::new(kern, &td_sub, y_sub, 1e-6, 1e-4, 1e-6),
+            "GPModel::new failed: invalid training data or kernel params",
+        );
         gp_sub.const_sigma2 = cfg.const_sigma2;
         train_model(&mut gp_sub, train_iters, cfg.verbose);
         prev_kern = Some(gp_sub.kernel.clone());
@@ -558,8 +564,10 @@ pub fn gp_minimize(
             trajectory_calls.push(calls.budget_used());
             trajectory.push(x_curr.clone());
             all_energies.push(e_true);
-            td.add_point(&x_curr, e_true, &g_true)
-                .expect("add_point failed: invalid data");
+            crate::error::require_ok(
+                td.add_point(&x_curr, e_true, &g_true),
+                "add_point failed: invalid data",
+            );
             x_curr = td.col(best_idx).to_vec();
             current_true_e = td.energies[best_idx];
             current_true_g = td.gradients[best_idx * d..(best_idx + 1) * d].to_vec();
@@ -569,8 +577,10 @@ pub fn gp_minimize(
         trajectory_calls.push(calls.budget_used());
         trajectory.push(x_curr.clone());
         all_energies.push(e_true);
-        td.add_point(&x_curr, e_true, &g_true)
-            .expect("add_point failed: invalid data");
+        crate::error::require_ok(
+            td.add_point(&x_curr, e_true, &g_true),
+            "add_point failed: invalid data",
+        );
 
         if cfg.max_training_points > 0 {
             let dist_fn = |a: &[f64], b: &[f64]| euclidean_distance(a, b);

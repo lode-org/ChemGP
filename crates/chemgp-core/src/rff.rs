@@ -229,7 +229,7 @@ pub fn build_rff(cfg: &RffConfig) -> RffModel {
         a[(i, i)] += 1.0;
     }
 
-    let llt = a.llt(Side::Lower).expect("RFF Cholesky failed");
+    let llt = crate::error::require_ok(a.llt(Side::Lower), "RFF Cholesky failed");
     let a_chol_l = {
         let l = llt.L();
         let mut m = Mat::<f64>::zeros(d_eff, d_eff);

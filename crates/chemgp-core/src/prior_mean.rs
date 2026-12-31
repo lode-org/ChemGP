@@ -162,14 +162,15 @@ impl PriorMeanConfig {
                     !candidates.is_empty(),
                     "PriorMeanConfig::NearestTaylor requires at least one candidate",
                 );
-                let best = candidates
-                    .iter()
-                    .min_by(|a, b| {
-                        a.distance2(x)
-                            .partial_cmp(&b.distance2(x))
-                            .unwrap_or(std::cmp::Ordering::Equal)
-                    })
-                    .expect("NearestTaylor candidate selection failed");
+                let mut best = &candidates[0];
+                let mut best_dist = best.distance2(x);
+                for candidate in &candidates[1..] {
+                    let dist = candidate.distance2(x);
+                    if dist < best_dist {
+                        best = candidate;
+                        best_dist = dist;
+                    }
+                }
                 best.evaluate(x)
             }
         }
@@ -246,16 +247,16 @@ pub fn select_best_candidate(td: &TrainingData, candidates: &[PriorCandidate]) -
         !candidates.is_empty(),
         "select_best_candidate requires at least one candidate",
     );
-    candidates
-        .iter()
-        .enumerate()
-        .min_by(|(_, a), (_, b)| {
-            candidate_residual_score(td, a)
-                .partial_cmp(&candidate_residual_score(td, b))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
-        .map(|(idx, _)| idx)
-        .expect("candidate selection failed")
+    let mut best_idx = 0;
+    let mut best_score = candidate_residual_score(td, &candidates[0]);
+    for (idx, candidate) in candidates.iter().enumerate().skip(1) {
+        let score = candidate_residual_score(td, candidate);
+        if score < best_score {
+            best_idx = idx;
+            best_score = score;
+        }
+    }
+    best_idx
 }
 
 pub fn select_best_candidate_by_gradient_match(
@@ -268,16 +269,16 @@ pub fn select_best_candidate_by_gradient_match(
         !candidates.is_empty(),
         "select_best_candidate_by_gradient_match requires at least one candidate",
     );
-    candidates
-        .iter()
-        .enumerate()
-        .min_by(|(_, a), (_, b)| {
-            candidate_gradient_match_score(x, energy, gradient, a)
-                .partial_cmp(&candidate_gradient_match_score(x, energy, gradient, b))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
-        .map(|(idx, _)| idx)
-        .expect("gradient-match candidate selection failed")
+    let mut best_idx = 0;
+    let mut best_score = candidate_gradient_match_score(x, energy, gradient, &candidates[0]);
+    for (idx, candidate) in candidates.iter().enumerate().skip(1) {
+        let score = candidate_gradient_match_score(x, energy, gradient, candidate);
+        if score < best_score {
+            best_idx = idx;
+            best_score = score;
+        }
+    }
+    best_idx
 }
 
 #[cfg(test)]

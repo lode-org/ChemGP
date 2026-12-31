@@ -101,6 +101,14 @@ impl std::error::Error for GpError {}
 /// Result type alias for GP operations.
 pub type GpResult<T> = Result<T, GpError>;
 
+/// Extract an `Ok` value at legacy non-`Result` API boundaries, aborting with context on error.
+pub(crate) fn require_ok<T, E: fmt::Display>(result: Result<T, E>, context: &str) -> T {
+    match result {
+        Ok(value) => value,
+        Err(err) => panic!("{context}: {err}"),
+    }
+}
+
 /// Validation helpers for GP data.
 pub mod validate {
     use super::{GpError, GpResult};
