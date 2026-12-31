@@ -5,6 +5,7 @@
 //!
 //! Reference: Goswami et al., J. Chem. Theory Comput. (2025).
 
+use crate::dimer_utils::perpendicular_sigma;
 use crate::distances::euclidean_distance;
 use crate::hod::{HodConfig, HodState};
 use crate::kernel::Kernel;
@@ -22,6 +23,10 @@ use crate::StopReason;
 
 use crate::idpp::{idpp_interpolation, sidpp_interpolation, IdppConfig};
 use rand::SeedableRng;
+use rgsafemath_core::{
+    blue_norm2, cos_certified, ln_certified, normal_cdf_certified, normal_pdf_certified, repro_dot,
+    ReproAcc,
+};
 
 /// Initialize NEB path images (same as neb.rs).
 fn init_neb_images(cfg: &NEBConfig, x_start: &[f64], x_end: &[f64]) -> Vec<Vec<f64>> {
@@ -86,11 +91,11 @@ fn oie_gp_tol(cfg: &NEBConfig, smallest_acc_force: f64) -> f64 {
 
 /// Sum of consecutive Euclidean distances along the path.
 fn oie_path_scale(images: &[Vec<f64>]) -> f64 {
-    let mut total = 0.0;
+    let mut total = ReproAcc::new();
     for i in 1..images.len() {
-        total += euclidean_distance(&images[i], &images[i - 1]);
+        total.add(euclidean_distance(&images[i], &images[i - 1]));
     }
-    total
+    total.finalize()
 }
 
 /// Check if any intermediate image has violated bond stretch or displacement limits.
@@ -103,7 +108,7 @@ pub fn oie_check_early_stop(
 ) -> (bool, usize) {
     let n = images.len();
     let d = images[0].len();
-    let log_limit = cfg.bond_stretch_limit.ln().abs();
+    let log_limit = ln_certified(cfg.bond_stretch_limit).abs();
     let n_atoms = (d / 3).max(1);
     let disp_limit = cfg.max_step_frac * path_scale * (n_atoms as f64).sqrt();
 
@@ -136,29 +141,8 @@ fn image_force_norm(force: &[f64], d: usize) -> f64 {
     if n_atoms >= 1 && d == 3 * n_atoms {
         max_atom_force(force, n_atoms, 3)
     } else {
-        force.iter().map(|x| x * x).sum::<f64>().sqrt()
+        blue_norm2(force)
     }
-}
-
-/// Abramowitz & Stegun erf approximation (max error 1.5e-7).
-fn erf_approx(x: f64) -> f64 {
-    let sign = x.signum();
-    let x = x.abs();
-    let t = 1.0 / (1.0 + 0.3275911 * x);
-    let y = 1.0
-        - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t
-            + 0.254829592)
-            * t
-            * (-x * x).exp();
-    sign * y
-}
-
-fn normal_pdf(z: f64) -> f64 {
-    (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt()
-}
-
-fn normal_cdf(z: f64) -> f64 {
-    0.5 * (1.0 + erf_approx(z / std::f64::consts::SQRT_2))
 }
 
 /// Fallback selection: highest NEB force among all intermediate images.
@@ -276,10 +260,7 @@ fn select_image(
             for &i in &candidates {
                 let tau = path_tangent(images, energies, i);
                 let (_mu, var) = cached_model.predict_with_variance(&images[i]);
-                let var_perp: f64 = (0..d)
-                    .map(|dd| var[1 + dd].max(0.0) * (1.0 - tau[dd] * tau[dd]))
-                    .sum();
-                let sigma_perp = var_perp.max(0.0).sqrt();
+                let sigma_perp = perpendicular_sigma(&var, &tau, d);
                 let fn_val = image_force_norm(&cached_forces.forces[i], d);
                 let score = fn_val + cfg.lcb_kappa * sigma_perp;
                 if score > best_score {
@@ -301,17 +282,15 @@ fn select_image(
             for &i in &candidates {
                 let tau = path_tangent(images, energies, i);
                 let (_mu, var) = cached_model.predict_with_variance(&images[i]);
-                let var_perp: f64 = (0..d)
-                    .map(|dd| var[1 + dd].max(0.0) * (1.0 - tau[dd] * tau[dd]))
-                    .sum();
-                let sigma_perp = var_perp.max(0.0).sqrt();
+                let sigma_perp = perpendicular_sigma(&var, &tau, d);
                 let fn_val = image_force_norm(&cached_forces.forces[i], d);
 
                 let ei = if sigma_perp < 1e-10 {
                     (fn_val - f_max).max(0.0)
                 } else {
                     let z = (fn_val - f_max) / sigma_perp;
-                    (fn_val - f_max) * normal_cdf(z) + sigma_perp * normal_pdf(z)
+                    (fn_val - f_max) * normal_cdf_certified(z)
+                        + sigma_perp * normal_pdf_certified(z)
                 };
                 if ei > best_ei {
                     best_ei = ei;
@@ -327,16 +306,14 @@ fn select_image(
             for &i in &candidates {
                 let tau = path_tangent(images, energies, i);
                 let (_mu, var) = cached_model.predict_with_variance(&images[i]);
-                let var_perp: f64 = (0..d)
-                    .map(|dd| var[1 + dd].max(0.0) * (1.0 - tau[dd] * tau[dd]))
-                    .sum();
-                let sigma_perp = var_perp.max(0.0).sqrt();
+                let sigma_perp = perpendicular_sigma(&var, &tau, d);
                 let fn_val = image_force_norm(&cached_forces.forces[i], d);
 
                 // Box-Muller sample from N(fn_val, sigma_perp^2)
                 let u1: f64 = rng.random::<f64>().max(1e-300);
                 let u2: f64 = rng.random::<f64>();
-                let z = (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos();
+                let z =
+                    (-2.0 * ln_certified(u1)).sqrt() * cos_certified(std::f64::consts::TAU * u2);
                 let sample = fn_val + sigma_perp * z;
                 if sample > best_sample {
                     best_sample = sample;
@@ -366,14 +343,9 @@ fn qm_vv_update_velocity(v: &mut [f64], force: &[f64], force_old: &[f64], dt: f6
     }
 
     // Quick-min: project v onto F direction
-    let f_norm_sq: f64 = force.iter().map(|x| x * x).sum();
-    if f_norm_sq > 1e-30 {
-        let p: f64 = v
-            .iter()
-            .zip(force.iter())
-            .map(|(vi, fi)| vi * fi)
-            .sum::<f64>()
-            / f_norm_sq.sqrt();
+    let f_norm = blue_norm2(force);
+    if f_norm > 1e-15 {
+        let p = repro_dot(v, force) / f_norm;
         if p < 0.0 {
             // Velocity antiparallel to force: zero it
             for vi in v.iter_mut().take(d) {
@@ -381,7 +353,7 @@ fn qm_vv_update_velocity(v: &mut [f64], force: &[f64], force_old: &[f64], dt: f6
             }
         } else {
             // Project velocity onto force direction
-            let inv_fn = 1.0 / f_norm_sq.sqrt();
+            let inv_fn = 1.0 / f_norm;
             for i in 0..d {
                 v[i] = p * force[i] * inv_fn;
             }
@@ -460,8 +432,11 @@ fn oie_inner_relax(
         .collect();
     let sigma_min = unc_scales.iter().cloned().fold(f64::INFINITY, f64::min);
     let sigma_ref = {
-        let sum: f64 = unc_scales.iter().sum();
-        (sum / unc_scales.len() as f64).max(1e-10)
+        let mut sum = ReproAcc::new();
+        for &u in &unc_scales {
+            sum.add(u);
+        }
+        (sum.finalize() / unc_scales.len() as f64).max(1e-10)
     };
 
     for inner in 0..cfg.max_iter {
@@ -527,7 +502,7 @@ fn oie_inner_relax(
                     .zip(pre_step_images[im + 1].iter())
                     .map(|(a, b)| a - b)
                     .collect();
-                let dn: f64 = disp.iter().map(|x| x * x).sum::<f64>().sqrt();
+                let dn = blue_norm2(&disp);
                 if dn > cfg.max_move {
                     for dd in 0..d {
                         gp_images[im + 1][dd] =
@@ -565,7 +540,7 @@ fn oie_inner_relax(
                     .zip(start_images[img_idx + 1].iter())
                     .map(|(a, b)| (a - b) * scale)
                     .collect();
-                let dn: f64 = disp_vec.iter().map(|x| x * x).sum::<f64>().sqrt();
+                let dn = blue_norm2(&disp_vec);
                 if dn > inner_trust {
                     gp_images[img_idx + 1] = start_images[img_idx + 1]
                         .iter()
@@ -1361,13 +1336,15 @@ mod tests {
         let x_start = LEPS_REACTANT.to_vec();
         let x_end = LEPS_PRODUCT.to_vec();
 
-        let mut cfg = NEBConfig::default();
-        cfg.images = 3;
-        cfg.max_outer_iter = 10;
-        cfg.max_iter = 50;
-        cfg.conv_tol = 1.0;
-        cfg.climbing_image = false;
-        cfg.verbose = false;
+        let cfg = NEBConfig {
+            images: 3,
+            max_outer_iter: 10,
+            max_iter: 50,
+            conv_tol: 1.0,
+            climbing_image: false,
+            verbose: false,
+            ..NEBConfig::default()
+        };
 
         let kernel = Kernel::MolInvDist(crate::kernel::MolInvDistSE::isotropic(1.0, 1.0, vec![]));
 

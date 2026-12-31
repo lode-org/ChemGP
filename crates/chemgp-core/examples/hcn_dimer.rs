@@ -113,11 +113,13 @@ fn main() {
 
     // --- Standard Dimer ---
     if run_std {
-        let mut cfg = DimerConfig::default();
-        cfg.t_force_true = 0.01;
-        cfg.max_oracle_calls = 50;
-        cfg.max_outer_iter = 50;
-        cfg.verbose = true;
+        let cfg = DimerConfig {
+            t_force_true: 0.01,
+            max_oracle_calls: 50,
+            max_outer_iter: 50,
+            verbose: true,
+            ..DimerConfig::default()
+        };
 
         eprintln!("Running Standard Dimer...");
         let result = standard_dimer(&oracle, &x_start, &orient, &cfg, dimer_sep);
@@ -149,21 +151,23 @@ fn main() {
 
     // --- GP-Dimer ---
     if run_dimer {
-        let mut cfg = DimerConfig::default();
-        cfg.t_force_true = 0.01; // gprdzbl: converged_force = 0.01
-        cfg.t_force_gp = 0.001;
-        cfg.trust_radius = 0.05; // gprdzbl: max_step_size = 0.05
-        cfg.max_outer_iter = 30;
-        cfg.max_oracle_calls = 30;
-        cfg.max_rot_iter = 0; // GP rotation breaks molecular systems (degenerate features)
-        cfg.gp_train_iter = 400; // gprdzbl: opt_max_iterations = 400
-        cfg.fps_history = 10; // gprdzbl: fps_history = 10
-        cfg.fps_latest_points = 3;
-        cfg.trust_metric = TrustMetric::Emd;
-        cfg.atom_types = atomic_numbers.clone();
-        cfg.const_sigma2 = 1.0;
-        cfg.translation_method = "lbfgs".to_string();
-        cfg.lbfgs_memory = 25; // gprdzbl: lbfgs_memory = 25
+        let cfg = DimerConfig {
+            t_force_true: 0.01, // gprdzbl: converged_force = 0.01
+            t_force_gp: 0.001,
+            trust_radius: 0.05, // gprdzbl: max_step_size = 0.05
+            max_outer_iter: 30,
+            max_oracle_calls: 30,
+            max_rot_iter: 0, // GP rotation breaks molecular systems (degenerate features)
+            gp_train_iter: 400, // gprdzbl: opt_max_iterations = 400
+            fps_history: 10, // gprdzbl: fps_history = 10
+            fps_latest_points: 3,
+            trust_metric: TrustMetric::Emd,
+            atom_types: atomic_numbers.clone(),
+            const_sigma2: 1.0,
+            translation_method: "lbfgs".to_string(),
+            lbfgs_memory: 25, // gprdzbl: lbfgs_memory = 25
+            ..DimerConfig::default()
+        };
 
         eprintln!("Running GP-Dimer...");
         let result = gp_dimer(&oracle, &x_start, &orient, &kernel, &cfg, None, dimer_sep);
@@ -196,29 +200,31 @@ fn main() {
 
     // --- OTGPD ---
     if run_otgpd {
-        let mut cfg = OTGPDConfig::default();
-        cfg.t_dimer = 0.01; // gprdzbl: converged_force = 0.01
-        cfg.divisor_t_dimer_gp = 3.0; // Molecular: looser inner threshold (2D: 10)
-        cfg.trust_radius = 0.05; // gprdzbl: max_step_size = 0.05
-        cfg.max_outer_iter = 30;
-        cfg.dimer_sep = dimer_sep;
-        cfg.max_rot_iter = 0; // GP rotation breaks molecular systems
-        cfg.max_initial_rot = 0;
-        cfg.initial_rotation = false;
-        cfg.gp_train_iter = 400; // gprdzbl: opt_max_iterations = 400
-        cfg.fps_history = 10; // gprdzbl: fps_history = 10
-        cfg.fps_latest_points = 3;
-        cfg.trust_metric = TrustMetric::Emd;
-        cfg.atom_types = atomic_numbers.clone();
-        cfg.const_sigma2 = 1.0;
-        cfg.use_hod = true;
-        cfg.hod_monitoring_window = 5;
-        cfg.hod_max_history = 60;
-        cfg.translation_method = "lbfgs".to_string();
-        cfg.lbfgs_memory = 25; // gprdzbl: lbfgs_memory = 25
-        cfg.use_adaptive_threshold = true;
-        cfg.rff_features = 500; // Smooths GP surface for inner loop
-        cfg.max_inner_iter = 200;
+        let cfg = OTGPDConfig {
+            t_dimer: 0.01,           // gprdzbl: converged_force = 0.01
+            divisor_t_dimer_gp: 3.0, // Molecular: looser inner threshold (2D: 10)
+            trust_radius: 0.05,      // gprdzbl: max_step_size = 0.05
+            max_outer_iter: 30,
+            dimer_sep,
+            max_rot_iter: 0, // GP rotation breaks molecular systems
+            max_initial_rot: 0,
+            initial_rotation: false,
+            gp_train_iter: 400, // gprdzbl: opt_max_iterations = 400
+            fps_history: 10,    // gprdzbl: fps_history = 10
+            fps_latest_points: 3,
+            trust_metric: TrustMetric::Emd,
+            atom_types: atomic_numbers.clone(),
+            const_sigma2: 1.0,
+            use_hod: true,
+            hod_monitoring_window: 5,
+            hod_max_history: 60,
+            translation_method: "lbfgs".to_string(),
+            lbfgs_memory: 25, // gprdzbl: lbfgs_memory = 25
+            use_adaptive_threshold: true,
+            rff_features: 500, // Smooths GP surface for inner loop
+            max_inner_iter: 200,
+            ..OTGPDConfig::default()
+        };
 
         eprintln!("Running OTGPD...");
         let result = otgpd(&oracle, &x_start, &orient, &kernel, &cfg, None);

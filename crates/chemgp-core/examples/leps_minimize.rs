@@ -60,11 +60,13 @@ fn main() {
 
     // GP minimize
     let kernel = Kernel::MolInvDist(MolInvDistSE::isotropic(1.0, 1.0, vec![]));
-    let mut gp_cfg = MinimizationConfig::default();
-    gp_cfg.max_iter = 100;
-    gp_cfg.max_oracle_calls = 50;
-    gp_cfg.conv_tol = 0.01;
-    gp_cfg.verbose = false;
+    let mut gp_cfg = MinimizationConfig {
+        max_iter: 100,
+        max_oracle_calls: 50,
+        conv_tol: 0.01,
+        verbose: false,
+        ..MinimizationConfig::default()
+    };
 
     let variant = BenchmarkVariant::from_env();
     let mut gp_training_data = None;

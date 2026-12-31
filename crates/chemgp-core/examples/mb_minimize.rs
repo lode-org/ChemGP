@@ -23,17 +23,19 @@ fn main() {
 
     // GP minimize with CartesianSE kernel
     let kernel = Kernel::Cartesian(CartesianSE::new(100.0, 2.0));
-    let mut gp_cfg = MinimizationConfig::default();
-    gp_cfg.max_iter = 200;
-    gp_cfg.max_oracle_calls = 50;
-    gp_cfg.conv_tol = 1.0;
-    gp_cfg.n_initial_perturb = 3;
-    gp_cfg.perturb_scale = 0.15;
-    gp_cfg.trust_radius = 0.3;
-    gp_cfg.penalty_coeff = 1000.0;
-    gp_cfg.max_move = 0.3;
-    gp_cfg.trust_metric = chemgp_core::trust::TrustMetric::Euclidean;
-    gp_cfg.verbose = false;
+    let mut gp_cfg = MinimizationConfig {
+        max_iter: 200,
+        max_oracle_calls: 50,
+        conv_tol: 1.0,
+        n_initial_perturb: 3,
+        perturb_scale: 0.15,
+        trust_radius: 0.3,
+        penalty_coeff: 1000.0,
+        max_move: 0.3,
+        trust_metric: chemgp_core::trust::TrustMetric::Euclidean,
+        verbose: false,
+        ..Default::default()
+    };
 
     let variant = BenchmarkVariant::from_env();
     let mut gp_training_data = None;

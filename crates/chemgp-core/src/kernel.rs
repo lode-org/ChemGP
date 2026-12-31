@@ -10,6 +10,7 @@
 
 use crate::invdist::{build_feature_map, compute_inverse_distances, PairScheme};
 use faer::Mat;
+use rgsafemath_core::{blue_norm2, exp_certified, ozaki2_gemm, OzakiMode, ReproAcc};
 
 /// Squared Exponential kernel on inverse interatomic distance features.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -119,23 +120,22 @@ impl MolInvDistSE {
         let fx = compute_inverse_distances(x, &self.frozen_coords);
         let fy = compute_inverse_distances(y, &self.frozen_coords);
 
-        let mut d2 = 0.0;
+        let mut d2_acc = ReproAcc::new();
         if !self.feature_params_map.is_empty() {
             for i in 0..fx.len() {
                 let idx = self.feature_params_map[i];
                 let val = (fx[i] - fy[i]) * self.inv_lengthscales[idx];
-                d2 += val * val;
+                d2_acc.add_prod(val, val);
             }
         } else if self.inv_lengthscales.len() == 1 {
             let theta = self.inv_lengthscales[0];
             for i in 0..fx.len() {
-                let diff = fx[i] - fy[i];
-                d2 += diff * diff;
+                let val = (fx[i] - fy[i]) * theta;
+                d2_acc.add_prod(val, val);
             }
-            d2 *= theta * theta;
         }
 
-        self.signal_variance * (-d2).exp()
+        self.signal_variance * exp_certified(-d2_acc.finalize())
     }
 }
 
@@ -160,12 +160,12 @@ impl CartesianSE {
 
     pub fn eval(&self, x: &[f64], y: &[f64]) -> f64 {
         let theta2 = self.inv_lengthscale * self.inv_lengthscale;
-        let mut d2 = 0.0;
+        let mut d2_acc = ReproAcc::new();
         for i in 0..x.len() {
             let diff = x[i] - y[i];
-            d2 += diff * diff;
+            d2_acc.add_prod(diff, diff);
         }
-        self.signal_variance * (-theta2 * d2).exp()
+        self.signal_variance * exp_certified(-theta2 * d2_acc.finalize())
     }
 }
 
@@ -297,8 +297,7 @@ pub fn invdist_jacobian(x_flat: &[f64], frozen_flat: &[f64]) -> (Vec<f64>, Mat<f
             let dx = xi[0] - xj[0];
             let dy = xi[1] - xj[1];
             let dz = xi[2] - xj[2];
-            let r2 = dx * dx + dy * dy + dz * dz;
-            let r = r2.sqrt();
+            let r = blue_norm2(&[dx, dy, dz]);
             let invr = 1.0 / r;
             let invr3 = invr * invr * invr;
 
@@ -332,8 +331,7 @@ pub fn invdist_jacobian(x_flat: &[f64], frozen_flat: &[f64]) -> (Vec<f64>, Mat<f
                 let dx = xj[0] - xf[0];
                 let dy = xj[1] - xf[1];
                 let dz = xj[2] - xf[2];
-                let r2 = dx * dx + dy * dy + dz * dz;
-                let r = r2.sqrt();
+                let r = blue_norm2(&[dx, dy, dz]);
                 let invr = 1.0 / r;
                 let invr3 = invr * invr * invr;
 
@@ -351,17 +349,17 @@ pub fn invdist_jacobian(x_flat: &[f64], frozen_flat: &[f64]) -> (Vec<f64>, Mat<f
     (features, j_mat)
 }
 
-/// Helper: multiply J^T (D x nf) * v (nf) -> D-vec
+/// Helper: multiply J^T (D x nf) * v (nf) -> D-vec using exact `ReproAcc`.
 fn mat_t_vec(j: &Mat<f64>, v: &[f64]) -> Vec<f64> {
     let nf = j.nrows();
     let d = j.ncols();
     let mut result = vec![0.0; d];
-    for col in 0..d {
-        let mut sum = 0.0;
-        for row in 0..nf {
-            sum += j[(row, col)] * v[row];
+    for (col, out) in result.iter_mut().enumerate().take(d) {
+        let mut acc = ReproAcc::new();
+        for (row, &vr) in v.iter().enumerate().take(nf) {
+            acc.add_prod(j[(row, col)], vr);
         }
-        result[col] = sum;
+        *out = acc.finalize();
     }
     result
 }
@@ -370,26 +368,55 @@ fn mat_t_vec(j: &Mat<f64>, v: &[f64]) -> Vec<f64> {
 fn jt_h_j(j1: &Mat<f64>, h: &Mat<f64>, j2: &Mat<f64>) -> Mat<f64> {
     let nf = j1.nrows();
     let d = j1.ncols();
+    if nf >= 16 && d >= 6 {
+        let mut h_flat = vec![0.0; nf * nf];
+        for i in 0..nf {
+            for k in 0..nf {
+                h_flat[i * nf + k] = h[(i, k)];
+            }
+        }
+        let mut j2_flat = vec![0.0; nf * d];
+        for k in 0..nf {
+            for j in 0..d {
+                j2_flat[k * d + j] = j2[(k, j)];
+            }
+        }
+        let tmp_flat = ozaki2_gemm(&h_flat, &j2_flat, nf, nf, d, OzakiMode::Accurate).value;
+        let mut j1t_flat = vec![0.0; d * nf];
+        for i in 0..d {
+            for k in 0..nf {
+                j1t_flat[i * nf + k] = j1[(k, i)];
+            }
+        }
+        let res_flat = ozaki2_gemm(&j1t_flat, &tmp_flat, d, nf, d, OzakiMode::Accurate).value;
+        let mut result = Mat::<f64>::zeros(d, d);
+        for i in 0..d {
+            for j in 0..d {
+                result[(i, j)] = res_flat[i * d + j];
+            }
+        }
+        return result;
+    }
     // tmp = H * J2 (nf x D)
     let mut tmp = Mat::<f64>::zeros(nf, d);
     for i in 0..nf {
         for j in 0..d {
-            let mut s = 0.0;
+            let mut acc = ReproAcc::new();
             for k in 0..nf {
-                s += h[(i, k)] * j2[(k, j)];
+                acc.add_prod(h[(i, k)], j2[(k, j)]);
             }
-            tmp[(i, j)] = s;
+            tmp[(i, j)] = acc.finalize();
         }
     }
     // result = J1^T * tmp (D x D)
     let mut result = Mat::<f64>::zeros(d, d);
     for i in 0..d {
         for j in 0..d {
-            let mut s = 0.0;
+            let mut acc = ReproAcc::new();
             for k in 0..nf {
-                s += j1[(k, i)] * tmp[(k, j)];
+                acc.add_prod(j1[(k, i)], tmp[(k, j)]);
             }
-            result[(i, j)] = s;
+            result[(i, j)] = acc.finalize();
         }
     }
     result
@@ -412,11 +439,11 @@ pub fn molinvdist_kernel_blocks(k: &MolInvDistSE, x1: &[f64], x2: &[f64]) -> Ker
     };
 
     let r: Vec<f64> = (0..nf).map(|i| f1[i] - f2[i]).collect();
-    let mut d2 = 0.0;
+    let mut d2_acc = ReproAcc::new();
     for i in 0..nf {
-        d2 += theta2[i] * r[i] * r[i];
+        d2_acc.add_prod(theta2[i], r[i] * r[i]);
     }
-    let kval = k.signal_variance * (-d2).exp();
+    let kval = k.signal_variance * exp_certified(-d2_acc.finalize());
 
     let k_ee = kval;
 
@@ -483,12 +510,12 @@ pub fn molinvdist_kernel_blocks_and_hypergrads(
     }
 
     let r: Vec<f64> = (0..nf).map(|i| f1[i] - f2[i]).collect();
-    let mut d2 = 0.0;
+    let mut d2_acc = ReproAcc::new();
     for i in 0..nf {
-        d2 += theta2[i] * r[i] * r[i];
+        d2_acc.add_prod(theta2[i], r[i] * r[i]);
     }
     let sigma2 = k.signal_variance;
-    let kval = sigma2 * (-d2).exp();
+    let kval = sigma2 * exp_certified(-d2_acc.finalize());
 
     let k_ee = kval;
     let u: Vec<f64> = (0..nf).map(|i| theta2[i] * r[i]).collect();
@@ -613,8 +640,9 @@ pub fn cartesian_kernel_blocks(k: &CartesianSE, x1: &[f64], x2: &[f64]) -> Kerne
     let theta2 = k.inv_lengthscale * k.inv_lengthscale;
 
     let r: Vec<f64> = (0..d).map(|i| x1[i] - x2[i]).collect();
-    let d2: f64 = r.iter().map(|v| v * v).sum::<f64>() * theta2;
-    let kval = k.signal_variance * (-d2).exp();
+    let rn = blue_norm2(&r);
+    let d2 = rn * rn * theta2;
+    let kval = k.signal_variance * exp_certified(-d2);
 
     let k_ee = kval;
 
@@ -654,9 +682,9 @@ pub fn cartesian_kernel_blocks_and_hypergrads(
     let theta2 = k.inv_lengthscale * k.inv_lengthscale;
 
     let r: Vec<f64> = (0..d).map(|i| x1[i] - x2[i]).collect();
-    let r2_sum: f64 = r.iter().map(|v| v * v).sum();
-    let d2 = theta2 * r2_sum;
-    let kval = k.signal_variance * (-d2).exp();
+    let rn = blue_norm2(&r);
+    let d2 = theta2 * rn * rn;
+    let kval = k.signal_variance * exp_certified(-d2);
 
     let k_ee = kval;
 
@@ -824,8 +852,14 @@ mod tests {
         let eps = 1e-6;
 
         // Check d/d(log sigma2) via finite difference
-        let k_plus = CartesianSE::new((1.5f64.ln() + eps).exp(), 2.0);
-        let k_minus = CartesianSE::new((1.5f64.ln() - eps).exp(), 2.0);
+        let k_plus = CartesianSE::new(
+            exp_certified(rgsafemath_core::ln_certified(1.5_f64) + eps),
+            2.0,
+        );
+        let k_minus = CartesianSE::new(
+            exp_certified(rgsafemath_core::ln_certified(1.5_f64) - eps),
+            2.0,
+        );
         let b_plus = cartesian_kernel_blocks(&k_plus, &x1, &x2);
         let b_minus = cartesian_kernel_blocks(&k_minus, &x1, &x2);
         let fd_sigma = (b_plus.k_ee - b_minus.k_ee) / (2.0 * eps);
@@ -837,8 +871,14 @@ mod tests {
         );
 
         // Check d/d(log theta) via finite difference
-        let k_plus = CartesianSE::new(1.5, (2.0f64.ln() + eps).exp());
-        let k_minus = CartesianSE::new(1.5, (2.0f64.ln() - eps).exp());
+        let k_plus = CartesianSE::new(
+            1.5,
+            exp_certified(rgsafemath_core::ln_certified(2.0_f64) + eps),
+        );
+        let k_minus = CartesianSE::new(
+            1.5,
+            exp_certified(rgsafemath_core::ln_certified(2.0_f64) - eps),
+        );
         let b_plus = cartesian_kernel_blocks(&k_plus, &x1, &x2);
         let b_minus = cartesian_kernel_blocks(&k_minus, &x1, &x2);
         let fd_theta = (b_plus.k_ee - b_minus.k_ee) / (2.0 * eps);

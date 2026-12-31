@@ -90,8 +90,10 @@ fn main() {
 
     for (idx, (cand, &sel)) in candidates.iter().zip(is_selected.iter()).enumerate() {
         // Compute rAB, rBC for labeling
-        let rab = (cand[3] - cand[0]).hypot((cand[4] - cand[1]).hypot(cand[5] - cand[2]));
-        let rbc = (cand[6] - cand[3]).hypot((cand[7] - cand[4]).hypot(cand[8] - cand[5]));
+        let rab =
+            rgsafemath_core::blue_norm2(&[cand[3] - cand[0], cand[4] - cand[1], cand[5] - cand[2]]);
+        let rbc =
+            rgsafemath_core::blue_norm2(&[cand[6] - cand[3], cand[7] - cand[4], cand[8] - cand[5]]);
         let (e, _) = leps_energy_gradient(cand);
 
         // Flatten features as JSON array

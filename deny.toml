@@ -9,6 +9,7 @@ version = 2
 yanked = "deny"
 ignore = [
     { id = "RUSTSEC-2025-0143", reason = "Transitive via pinned rgpot-core v1 (capnp ^0.20); only capnpc-generated readers use it and fixed capnp 0.24 is a breaking major version." },
+    { id = "RUSTSEC-2024-0436", reason = "Transitive proc-macro paste 1.0.15 via faer 0.24 -> gemm/pulp; compile-time token pasting only, no runtime exposure or upstream replacement yet." },
 ]
 
 [licenses]

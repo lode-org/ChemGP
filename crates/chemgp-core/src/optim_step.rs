@@ -3,6 +3,7 @@
 //! Ports `optim_step.jl`.
 
 use crate::lbfgs::LbfgsHistory;
+use rgsafemath_core::{blue_norm2, repro_dot};
 
 /// Mutable optimizer state wrapping L-BFGS with previous-state tracking.
 pub struct OptimState {
@@ -46,11 +47,7 @@ pub fn clip_to_max_move(d: &[f64], max_move: f64, n_coords_per_atom: usize) -> V
 
     for a in 0..n_atoms {
         let off = a * n_coords_per_atom;
-        let disp: f64 = result[off..off + n_coords_per_atom]
-            .iter()
-            .map(|x| x * x)
-            .sum::<f64>()
-            .sqrt();
+        let disp = blue_norm2(&result[off..off + n_coords_per_atom]);
         max_disp = max_disp.max(disp);
     }
 
@@ -80,7 +77,7 @@ pub fn optim_step(
     if let (Some(ref prev_x), Some(ref prev_g)) = (&state.prev_x, &state.prev_g) {
         let s: Vec<f64> = x.iter().zip(prev_x.iter()).map(|(a, b)| a - b).collect();
         let y: Vec<f64> = g.iter().zip(prev_g.iter()).map(|(a, b)| a - b).collect();
-        let sy: f64 = s.iter().zip(y.iter()).map(|(a, b)| a * b).sum();
+        let sy = repro_dot(&s, &y);
 
         if sy < 0.0 {
             state.reset();
@@ -97,15 +94,10 @@ pub fn optim_step(
     let direction = state.lbfgs.compute_direction(&g);
 
     // Angle check
-    let fn_norm: f64 = force.iter().map(|x| x * x).sum::<f64>().sqrt();
-    let dn: f64 = direction.iter().map(|x| x * x).sum::<f64>().sqrt();
+    let fn_norm = blue_norm2(force);
+    let dn = blue_norm2(&direction);
     if fn_norm > 1e-30 && dn > 1e-30 {
-        let cos_angle: f64 = direction
-            .iter()
-            .zip(force.iter())
-            .map(|(a, b)| a * b)
-            .sum::<f64>()
-            / (dn * fn_norm);
+        let cos_angle = repro_dot(&direction, force) / (dn * fn_norm);
         if cos_angle < 0.0 {
             state.reset();
             state.prev_x = Some(x.to_vec());
@@ -119,11 +111,7 @@ pub fn optim_step(
     let mut max_disp = 0.0f64;
     for a in 0..n_atoms {
         let off = a * n_coords_per_atom;
-        let disp: f64 = direction[off..off + n_coords_per_atom]
-            .iter()
-            .map(|x| x * x)
-            .sum::<f64>()
-            .sqrt();
+        let disp = blue_norm2(&direction[off..off + n_coords_per_atom]);
         max_disp = max_disp.max(disp);
     }
     if max_disp > max_move {

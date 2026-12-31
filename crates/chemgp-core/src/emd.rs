@@ -2,6 +2,8 @@
 //!
 //! Ports `distances_emd.jl`.
 
+use rgsafemath_core::{blue_norm2, ReproAcc};
+
 /// Intensive Earth Mover's Distance between two molecular configurations.
 ///
 /// For each element type, solves the assignment problem (brute-force for <=8,
@@ -35,10 +37,11 @@ pub fn emd_distance(x1: &[f64], x2: &[f64], atom_types: &[i32]) -> f64 {
 
         if nt == 1 {
             let i = idx[0];
-            let d = ((x1[3 * i] - x2[3 * i]).powi(2)
-                + (x1[3 * i + 1] - x2[3 * i + 1]).powi(2)
-                + (x1[3 * i + 2] - x2[3 * i + 2]).powi(2))
-            .sqrt();
+            let d = blue_norm2(&[
+                x1[3 * i] - x2[3 * i],
+                x1[3 * i + 1] - x2[3 * i + 1],
+                x1[3 * i + 2] - x2[3 * i + 2],
+            ]);
             max_mean_disp = max_mean_disp.max(d);
             continue;
         }
@@ -49,10 +52,11 @@ pub fn emd_distance(x1: &[f64], x2: &[f64], atom_types: &[i32]) -> f64 {
             let ai = idx[i];
             for j in 0..nt {
                 let aj = idx[j];
-                cost[i][j] = ((x1[3 * ai] - x2[3 * aj]).powi(2)
-                    + (x1[3 * ai + 1] - x2[3 * aj + 1]).powi(2)
-                    + (x1[3 * ai + 2] - x2[3 * aj + 2]).powi(2))
-                .sqrt();
+                cost[i][j] = blue_norm2(&[
+                    x1[3 * ai] - x2[3 * aj],
+                    x1[3 * ai + 1] - x2[3 * aj + 1],
+                    x1[3 * ai + 2] - x2[3 * aj + 2],
+                ]);
             }
         }
 
@@ -77,8 +81,11 @@ fn bruteforce_assignment(cost: &[Vec<f64>]) -> f64 {
     let perms = permutations(n);
     let mut best = f64::INFINITY;
     for p in &perms {
-        let c: f64 = (0..n).map(|i| cost[i][p[i]]).sum();
-        best = best.min(c);
+        let mut acc = ReproAcc::new();
+        for i in 0..n {
+            acc.add(cost[i][p[i]]);
+        }
+        best = best.min(acc.finalize());
     }
     best
 }
@@ -86,7 +93,7 @@ fn bruteforce_assignment(cost: &[Vec<f64>]) -> f64 {
 fn greedy_assignment(cost: &[Vec<f64>]) -> f64 {
     let n = cost.len();
     let mut assigned = vec![false; n];
-    let mut total = 0.0;
+    let mut total = ReproAcc::new();
 
     for row in cost.iter().take(n) {
         let mut best_j = 0;
@@ -98,10 +105,10 @@ fn greedy_assignment(cost: &[Vec<f64>]) -> f64 {
             }
         }
         assigned[best_j] = true;
-        total += best_c;
+        total.add(best_c);
     }
 
-    total
+    total.finalize()
 }
 
 fn permutations(n: usize) -> Vec<Vec<usize>> {
