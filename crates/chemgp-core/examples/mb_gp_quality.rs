@@ -58,8 +58,7 @@ fn generate_clustered(n: usize) -> TrainingData {
         (0.0, 0.6),
     ];
 
-    for i in 0..n.min(seeds.len()) {
-        let (x, y) = seeds[i];
+    for &(x, y) in seeds.iter().take(n) {
         let xy = [x, y];
         let (e, g) = muller_brown_energy_gradient(&xy);
         let _ = td.add_point(&xy, e, &g);

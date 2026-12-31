@@ -104,8 +104,8 @@ fn main() {
     let mut train_points = Vec::new();
     for _ in 0..n_train {
         let mut x = base.clone();
-        for j in 0..ndim {
-            x[j] += next_f64() * pert_scale;
+        for xj in x.iter_mut().take(ndim) {
+            *xj += next_f64() * pert_scale;
         }
         let (e, g) = oracle(&x);
         let _ = td.add_point(&x, e, &g);
@@ -119,8 +119,8 @@ fn main() {
     let mut true_gradients: Vec<Vec<f64>> = Vec::new();
     for _ in 0..n_test {
         let mut x = base.clone();
-        for j in 0..ndim {
-            x[j] += next_f64() * pert_scale;
+        for xj in x.iter_mut().take(ndim) {
+            *xj += next_f64() * pert_scale;
         }
         let (e, g) = oracle(&x);
         true_energies.push(e);
