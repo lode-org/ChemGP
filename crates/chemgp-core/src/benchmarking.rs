@@ -189,6 +189,44 @@ pub fn nearest_prior_library_label(labels: &[&str]) -> String {
     format!("nearest:[{}]", labels.join(","))
 }
 
+pub fn seed_training_data(
+    oracle: &EnergyGradientOracle,
+    x_init: &[f64],
+    n_initial_perturb: usize,
+    perturb_scale: f64,
+    seed: u64,
+) -> (TrainingData, Vec<SeedObservation>) {
+    let mut td = TrainingData::new(x_init.len());
+    let mut observations = Vec::with_capacity(n_initial_perturb + 1);
+
+    let (e0, g0) = oracle(x_init);
+    crate::error::require_ok(
+        td.add_point(x_init, e0, &g0),
+        "Failed to seed benchmark training data at initial point",
+    );
+    observations.push((x_init.to_vec(), e0, g0));
+
+    let mut rng = StdRng::seed_from_u64(seed);
+    for _ in 0..n_initial_perturb {
+        let perturb: Vec<f64> = (0..x_init.len())
+            .map(|_| (rng.random::<f64>() - 0.5) * perturb_scale)
+            .collect();
+        let x_p: Vec<f64> = x_init
+            .iter()
+            .zip(perturb.iter())
+            .map(|(a, b)| a + b)
+            .collect();
+        let (e_p, g_p) = oracle(&x_p);
+        crate::error::require_ok(
+            td.add_point(&x_p, e_p, &g_p),
+            "Failed to add benchmark perturbation point",
+        );
+        observations.push((x_p, e_p, g_p));
+    }
+
+    (td, observations)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -250,42 +288,4 @@ mod tests {
         assert_eq!(lib, loaded);
         let _ = std::fs::remove_file(path);
     }
-}
-
-pub fn seed_training_data(
-    oracle: &EnergyGradientOracle,
-    x_init: &[f64],
-    n_initial_perturb: usize,
-    perturb_scale: f64,
-    seed: u64,
-) -> (TrainingData, Vec<SeedObservation>) {
-    let mut td = TrainingData::new(x_init.len());
-    let mut observations = Vec::with_capacity(n_initial_perturb + 1);
-
-    let (e0, g0) = oracle(x_init);
-    crate::error::require_ok(
-        td.add_point(x_init, e0, &g0),
-        "Failed to seed benchmark training data at initial point",
-    );
-    observations.push((x_init.to_vec(), e0, g0));
-
-    let mut rng = StdRng::seed_from_u64(seed);
-    for _ in 0..n_initial_perturb {
-        let perturb: Vec<f64> = (0..x_init.len())
-            .map(|_| (rng.random::<f64>() - 0.5) * perturb_scale)
-            .collect();
-        let x_p: Vec<f64> = x_init
-            .iter()
-            .zip(perturb.iter())
-            .map(|(a, b)| a + b)
-            .collect();
-        let (e_p, g_p) = oracle(&x_p);
-        crate::error::require_ok(
-            td.add_point(&x_p, e_p, &g_p),
-            "Failed to add benchmark perturbation point",
-        );
-        observations.push((x_p, e_p, g_p));
-    }
-
-    (td, observations)
 }

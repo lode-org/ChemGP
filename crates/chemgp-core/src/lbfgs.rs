@@ -27,7 +27,7 @@ impl LbfgsHistory {
 
     /// Push a (s, y) pair. Skipped if curvature condition y'*s <= 0.
     pub fn push_pair(&mut self, s: Vec<f64>, y: Vec<f64>) {
-        let ys: f64 = s.iter().zip(y.iter()).map(|(a, b)| a * b).sum();
+        let ys = dot(&s, &y);
         if ys <= 1e-18 {
             return;
         }
@@ -55,11 +55,7 @@ impl LbfgsHistory {
         let mut rho = vec![0.0; m];
 
         for (i, rho_i) in rho.iter_mut().enumerate().take(m) {
-            let ys: f64 = self.y[i]
-                .iter()
-                .zip(self.s[i].iter())
-                .map(|(a, b)| a * b)
-                .sum();
+            let ys = dot(&self.y[i], &self.s[i]);
             *rho_i = if ys > 1e-18 { 1.0 / ys } else { 0.0 };
         }
 
@@ -102,7 +98,7 @@ impl LbfgsHistory {
 }
 
 fn dot(a: &[f64], b: &[f64]) -> f64 {
-    a.iter().zip(b.iter()).map(|(x, y)| x * y).sum()
+    rgsafemath_core::repro_dot(a, b)
 }
 
 #[cfg(test)]

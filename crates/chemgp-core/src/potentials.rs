@@ -2,10 +2,12 @@
 //!
 //! Pedagogical test surfaces for benchmarking GP-accelerated optimization.
 
+use rgsafemath_core::{blue_norm2, exp_certified, ReproAcc};
+
 /// Lennard-Jones energy and gradient for a flat coordinate vector.
 pub fn lj_energy_gradient(x: &[f64], epsilon: f64, sigma: f64) -> (f64, Vec<f64>) {
     let n = x.len() / 3;
-    let mut e = 0.0;
+    let mut e = ReproAcc::new();
     let mut g = vec![0.0; x.len()];
 
     for i in 0..n {
@@ -13,13 +15,13 @@ pub fn lj_energy_gradient(x: &[f64], epsilon: f64, sigma: f64) -> (f64, Vec<f64>
             let dx = x[3 * j] - x[3 * i];
             let dy = x[3 * j + 1] - x[3 * i + 1];
             let dz = x[3 * j + 2] - x[3 * i + 2];
-            let r2 = dx * dx + dy * dy + dz * dz;
-            let r = r2.sqrt();
+            let r = blue_norm2(&[dx, dy, dz]);
+            let r2 = r * r;
 
             let sr6 = (sigma / r).powi(6);
             let sr12 = sr6 * sr6;
 
-            e += 4.0 * epsilon * (sr12 - sr6);
+            e.add(4.0 * epsilon * (sr12 - sr6));
 
             let f_over_r = (24.0 * epsilon / r2) * (2.0 * sr12 - sr6);
 
@@ -31,7 +33,7 @@ pub fn lj_energy_gradient(x: &[f64], epsilon: f64, sigma: f64) -> (f64, Vec<f64>
         }
     }
 
-    (e, g)
+    (e.finalize(), g)
 }
 
 // --- Muller-Brown ---
@@ -64,7 +66,7 @@ pub fn muller_brown_energy_gradient(xy: &[f64]) -> (f64, Vec<f64>) {
         let dx = x - MB_X0[k];
         let dy = y - MB_Y0[k];
         let exponent = MB_AA[k] * dx * dx + MB_B[k] * dx * dy + MB_C[k] * dy * dy;
-        let term = MB_A[k] * exponent.exp();
+        let term = MB_A[k] * exp_certified(exponent);
 
         e += term;
         dedx += term * (2.0 * MB_AA[k] * dx + MB_B[k] * dy);
@@ -87,8 +89,8 @@ const LEPS_S_AC: f64 = 0.05;
 
 fn leps_q(r: f64, d: f64) -> (f64, f64) {
     let v = LEPS_ALPHA * (r - LEPS_R_E);
-    let ev = (-v).exp();
-    let e2v = (-2.0 * v).exp();
+    let ev = exp_certified(-v);
+    let e2v = exp_certified(-2.0 * v);
     let q = 0.5 * d * (1.5 * e2v - ev);
     let dq = 0.5 * d * LEPS_ALPHA * (-3.0 * e2v + ev);
     (q, dq)
@@ -96,8 +98,8 @@ fn leps_q(r: f64, d: f64) -> (f64, f64) {
 
 fn leps_j(r: f64, d: f64) -> (f64, f64) {
     let v = LEPS_ALPHA * (r - LEPS_R_E);
-    let ev = (-v).exp();
-    let e2v = (-2.0 * v).exp();
+    let ev = exp_certified(-v);
+    let e2v = exp_certified(-2.0 * v);
     let j = 0.25 * d * (e2v - 6.0 * ev);
     let dj = 0.25 * d * LEPS_ALPHA * (6.0 * ev - 2.0 * e2v);
     (j, dj)
@@ -123,9 +125,9 @@ pub fn leps_energy_gradient(x: &[f64]) -> (f64, Vec<f64>) {
     let d_bc = [rc[0] - rb[0], rc[1] - rb[1], rc[2] - rb[2]];
     let d_ac = [rc[0] - ra[0], rc[1] - ra[1], rc[2] - ra[2]];
 
-    let r_ab = (d_ab[0] * d_ab[0] + d_ab[1] * d_ab[1] + d_ab[2] * d_ab[2]).sqrt();
-    let r_bc = (d_bc[0] * d_bc[0] + d_bc[1] * d_bc[1] + d_bc[2] * d_bc[2]).sqrt();
-    let r_ac = (d_ac[0] * d_ac[0] + d_ac[1] * d_ac[1] + d_ac[2] * d_ac[2]).sqrt();
+    let r_ab = blue_norm2(&d_ab);
+    let r_bc = blue_norm2(&d_bc);
+    let r_ac = blue_norm2(&d_ac);
 
     let u_ab: [f64; 3] = if r_ab > 1e-12 {
         [d_ab[0] / r_ab, d_ab[1] / r_ab, d_ab[2] / r_ab]
@@ -261,7 +263,7 @@ mod tests {
     #[test]
     fn test_lj_minimum() {
         // Two atoms at sigma*2^(1/6) apart (LJ minimum)
-        let r_min = 2.0f64.powf(1.0 / 6.0);
+        let r_min = rgsafemath_core::pow_certified(2.0, 1.0 / 6.0);
         let x = vec![0.0, 0.0, 0.0, r_min, 0.0, 0.0];
         let (e, g) = lj_energy_gradient(&x, 1.0, 1.0);
         assert_relative_eq!(e, -1.0, epsilon = 1e-10);

@@ -1,6 +1,7 @@
 //! Prior-mean specifications for residualized GP training and prediction.
 
 use crate::types::TrainingData;
+use rgsafemath_core::ReproAcc;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PriorCandidate {
@@ -54,14 +55,16 @@ impl PriorCandidate {
             x.len(),
             "PriorCandidate center length must match x length",
         );
-        let mut e = self.energy_offset;
+        let mut e = ReproAcc::new();
+        e.add(self.energy_offset);
         let mut g = self.gradient.clone();
         for i in 0..x.len() {
             let dx = x[i] - self.center[i];
-            e += self.gradient[i] * dx + 0.5 * self.curvature[i] * dx * dx;
+            e.add_prod(self.gradient[i], dx);
+            e.add_prod(0.5 * self.curvature[i], dx * dx);
             g[i] += self.curvature[i] * dx;
         }
-        (e, g)
+        (e.finalize(), g)
     }
 
     pub fn distance2(&self, x: &[f64]) -> f64 {
@@ -70,14 +73,12 @@ impl PriorCandidate {
             x.len(),
             "PriorCandidate center length must match x length",
         );
-        self.center
-            .iter()
-            .zip(x.iter())
-            .map(|(a, b)| {
-                let dx = a - b;
-                dx * dx
-            })
-            .sum()
+        let mut acc = ReproAcc::new();
+        for (&a, &b) in self.center.iter().zip(x.iter()) {
+            let dx = a - b;
+            acc.add_prod(dx, dx);
+        }
+        acc.finalize()
     }
 }
 
@@ -133,14 +134,15 @@ impl PriorMeanConfig {
                     x.len(),
                     "PriorMeanConfig::Quadratic curvature length must match x length",
                 );
-                let mut e = *energy_offset;
+                let mut e = ReproAcc::new();
+                e.add(*energy_offset);
                 let mut g = vec![0.0; x.len()];
                 for i in 0..x.len() {
                     let dx = x[i] - center[i];
-                    e += 0.5 * curvature[i] * dx * dx;
+                    e.add_prod(0.5 * curvature[i], dx * dx);
                     g[i] = curvature[i] * dx;
                 }
-                (e, g)
+                (e.finalize(), g)
             }
             Self::TaylorDiagonal {
                 center,
@@ -206,19 +208,19 @@ impl PriorMeanConfig {
 }
 
 pub fn candidate_residual_score(td: &TrainingData, candidate: &PriorCandidate) -> f64 {
-    let mut score = 0.0;
+    let mut score = ReproAcc::new();
     for i in 0..td.npoints() {
         let x = td.col(i);
         let (prior_e, prior_g) = candidate.evaluate(x);
         let e_res = td.energies[i] - prior_e;
-        score += e_res * e_res;
+        score.add_prod(e_res, e_res);
         let g_start = i * td.dim;
         for (j, prior_gj) in prior_g.iter().enumerate().take(td.dim) {
             let g_res = td.gradients[g_start + j] - prior_gj;
-            score += g_res * g_res;
+            score.add_prod(g_res, g_res);
         }
     }
-    score
+    score.finalize()
 }
 
 pub fn candidate_gradient_match_score(
@@ -229,17 +231,14 @@ pub fn candidate_gradient_match_score(
 ) -> f64 {
     let (prior_e, prior_g) = candidate.evaluate(x);
     let e_res = energy - prior_e;
-    let g_res2: f64 = gradient
-        .iter()
-        .zip(prior_g.iter())
-        .map(|(g, p)| {
-            let dg = g - p;
-            dg * dg
-        })
-        .sum();
+    let mut g_res2 = ReproAcc::new();
+    for (&g, &p) in gradient.iter().zip(prior_g.iter()) {
+        let dg = g - p;
+        g_res2.add_prod(dg, dg);
+    }
     // The adaptive-prior paper chooses by local gradient agreement.
     // Keep a tiny energy tie-breaker so exactly equal gradients remain stable.
-    g_res2 + 1e-12 * e_res * e_res
+    g_res2.finalize() + 1e-12 * e_res * e_res
 }
 
 pub fn select_best_candidate(td: &TrainingData, candidates: &[PriorCandidate]) -> usize {

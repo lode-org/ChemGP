@@ -2,6 +2,7 @@
 //!
 //! Ports `invdist.jl`: compute_inverse_distances, build_feature_map, build_pair_scheme.
 
+use rgsafemath_core::{blue_norm2, hypot_certified};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Compute inverse interatomic distance features (1/r) for all Moving-Moving
@@ -28,8 +29,8 @@ pub fn compute_inverse_distances(x_flat: &[f64], frozen_flat: &[f64]) -> Vec<f64
             let dx = x_flat[3 * i] - xj;
             let dy = x_flat[3 * i + 1] - yj;
             let dz = x_flat[3 * i + 2] - zj;
-            let d2 = dx * dx + dy * dy + dz * dz;
-            features.push(1.0 / (d2 + 1e-18).sqrt());
+            let r = hypot_certified(blue_norm2(&[dx, dy, dz]), 1e-9);
+            features.push(1.0 / r);
         }
     }
 
@@ -41,8 +42,8 @@ pub fn compute_inverse_distances(x_flat: &[f64], frozen_flat: &[f64]) -> Vec<f64
                 let dx = xj - frozen_flat[3 * k];
                 let dy = yj - frozen_flat[3 * k + 1];
                 let dz = zj - frozen_flat[3 * k + 2];
-                let d2 = dx * dx + dy * dy + dz * dz;
-                features.push(1.0 / (d2 + 1e-18).sqrt());
+                let r = hypot_certified(blue_norm2(&[dx, dy, dz]), 1e-9);
+                features.push(1.0 / r);
             }
         }
     }

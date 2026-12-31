@@ -2,6 +2,8 @@
 //!
 //! Ports `distances.jl`: interatomic_distances, max_1d_log_distance, rmsd_distance.
 
+use rgsafemath_core::{blue_norm2, ln_certified, ReproAcc};
+
 /// Pairwise interatomic distances from a flat coordinate vector.
 /// N atoms -> N*(N-1)/2 distances in canonical order (j < i).
 pub fn interatomic_distances(x: &[f64]) -> Vec<f64> {
@@ -13,8 +15,7 @@ pub fn interatomic_distances(x: &[f64]) -> Vec<f64> {
         let xj = &x[3 * j..3 * j + 3];
         for i in (j + 1)..n {
             let xi = &x[3 * i..3 * i + 3];
-            let d2 = (xi[0] - xj[0]).powi(2) + (xi[1] - xj[1]).powi(2) + (xi[2] - xj[2]).powi(2);
-            dists.push(d2.sqrt());
+            dists.push(blue_norm2(&[xi[0] - xj[0], xi[1] - xj[1], xi[2] - xj[2]]));
         }
     }
 
@@ -30,33 +31,31 @@ pub fn max_1d_log_distance(x1: &[f64], x2: &[f64]) -> f64 {
 
     d1.iter()
         .zip(d2.iter())
-        .map(|(a, b)| (a / (b + 1e-18)).ln().abs())
+        .map(|(a, b)| ln_certified(a / (b + 1e-18)).abs())
         .fold(0.0f64, f64::max)
 }
 
-/// RMSD between two flat coordinate vectors (no alignment), using 106-bit compensated accumulation.
+/// RMSD between two flat coordinate vectors (no alignment), using certified frame RMSD when 3D.
 pub fn rmsd_distance(x1: &[f64], x2: &[f64]) -> f64 {
+    assert_eq!(x1.len(), x2.len());
+    let (a_rows, a_rem) = x1.as_chunks::<3>();
+    let (b_rows, b_rem) = x2.as_chunks::<3>();
+    if a_rem.is_empty() && b_rem.is_empty() && !a_rows.is_empty() {
+        return rgsafemath_core::frameops::frame_rmsd(a_rows, b_rows);
+    }
     let n = x1.len() / 3;
-    let mut acc = rgsafemath_core::Sum2::new();
+    let mut acc = ReproAcc::new();
     for (&a, &b) in x1.iter().zip(x2.iter()) {
         let d = a - b;
-        let (p, e) = rgsafemath_core::two_prod_fma(d, d);
-        acc.add(p);
-        acc.add(e);
+        acc.add_prod(d, d);
     }
-    (acc.value().max(0.0) / n as f64).sqrt()
+    (acc.finalize().max(0.0) / n as f64).sqrt()
 }
 
-/// Euclidean norm of the difference, using 106-bit compensated accumulation.
+/// Euclidean norm of the difference, using Blue's overflow-safe norm over differences.
 pub fn euclidean_distance(x1: &[f64], x2: &[f64]) -> f64 {
-    let mut acc = rgsafemath_core::Sum2::new();
-    for (&a, &b) in x1.iter().zip(x2.iter()) {
-        let d = a - b;
-        let (p, e) = rgsafemath_core::two_prod_fma(d, d);
-        acc.add(p);
-        acc.add(e);
-    }
-    acc.value().max(0.0).sqrt()
+    let diff: Vec<f64> = x1.iter().zip(x2.iter()).map(|(&a, &b)| a - b).collect();
+    blue_norm2(&diff)
 }
 
 #[cfg(test)]

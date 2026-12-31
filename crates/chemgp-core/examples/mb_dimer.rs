@@ -8,8 +8,10 @@ use chemgp_core::potentials::{muller_brown_energy_gradient, MULLER_BROWN_SADDLES
 
 use std::io::Write;
 
+type EnergyGradientOracle<'a> = &'a dyn Fn(&[f64]) -> (f64, Vec<f64>);
+
 /// Compute finite-difference Hessian and return eigenvector of minimum eigenvalue.
-fn softest_mode(oracle: &dyn Fn(&[f64]) -> (f64, Vec<f64>), x: &[f64], h: f64) -> Vec<f64> {
+fn softest_mode(oracle: EnergyGradientOracle<'_>, x: &[f64], h: f64) -> Vec<f64> {
     let d = x.len();
     let (_, g0) = oracle(x);
     let mut hess = vec![vec![0.0; d]; d];
@@ -79,12 +81,14 @@ fn main() {
     let t_conv = 5.0;
 
     // Standard dimer
-    let mut std_cfg = DimerConfig::default();
-    std_cfg.t_force_true = t_conv;
-    std_cfg.max_oracle_calls = 500;
-    std_cfg.step_convex = 0.002;
-    std_cfg.max_step = 0.05;
-    std_cfg.verbose = false;
+    let std_cfg = DimerConfig {
+        t_force_true: t_conv,
+        max_oracle_calls: 500,
+        step_convex: 0.002,
+        max_step: 0.05,
+        verbose: false,
+        ..DimerConfig::default()
+    };
 
     eprintln!("Running standard dimer on MB near S2...");
     let std_result = standard_dimer(&oracle, &x_init, &orient_init, &std_cfg, dimer_sep);
@@ -96,21 +100,23 @@ fn main() {
     );
 
     // GP dimer (exact GP for strongly curved 2D surface)
-    let mut dimer_cfg = DimerConfig::default();
-    dimer_cfg.max_outer_iter = 50;
-    dimer_cfg.max_inner_iter = 3;
-    dimer_cfg.t_force_true = t_conv;
-    dimer_cfg.t_force_gp = 1.0;
-    dimer_cfg.gp_train_iter = 100;
-    dimer_cfg.fps_history = 30;
-    dimer_cfg.n_initial_perturb = 3;
-    dimer_cfg.perturb_scale = 0.03;
-    dimer_cfg.max_step = 0.02;
-    dimer_cfg.step_convex = 0.002;
-    dimer_cfg.trust_radius = 0.2;
-    dimer_cfg.rff_features = 0;
-    dimer_cfg.max_rot_iter = 0;
-    dimer_cfg.verbose = false;
+    let dimer_cfg = DimerConfig {
+        max_outer_iter: 50,
+        max_inner_iter: 3,
+        t_force_true: t_conv,
+        t_force_gp: 1.0,
+        gp_train_iter: 100,
+        fps_history: 30,
+        n_initial_perturb: 3,
+        perturb_scale: 0.03,
+        max_step: 0.02,
+        step_convex: 0.002,
+        trust_radius: 0.2,
+        rff_features: 0,
+        max_rot_iter: 0,
+        verbose: false,
+        ..DimerConfig::default()
+    };
 
     eprintln!("Running GP-dimer on MB near S2...");
     let dimer_result = gp_dimer(

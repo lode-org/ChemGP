@@ -3,11 +3,14 @@
 //! Ports `rff.jl`. Approximates the GP with O(N*D*D_rff + D_rff^3) cost.
 
 use crate::kernel::Kernel;
-use faer::linalg::solvers::Solve;
-use faer::{Mat, Side};
+use faer::Mat;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use rand_distr::StandardNormal;
+use rgsafemath_core::{
+    blue_norm2, ozaki2_gemm, repro_dot, sincos_certified, spd_solve_refine, OzakiMode, ReproAcc,
+    SpdFactor, StorageOrder,
+};
 
 /// How RFF features are computed from raw coordinates.
 #[derive(Debug, Clone)]
@@ -24,8 +27,9 @@ pub struct RffModel {
     pub b: Vec<f64>, // (d_rff,)
     pub c: f64,      // sigma * sqrt(2/d_rff)
     pub feature_mode: FeatureMode,
-    pub alpha: Vec<f64>,   // (d_eff,) where d_eff = d_rff + 1 (constant feature)
-    pub a_chol: Mat<f64>,  // Lower-triangular Cholesky factor of regularized Gram
+    pub alpha: Vec<f64>,  // (d_eff,) where d_eff = d_rff + 1 (constant feature)
+    pub a_chol: Mat<f64>, // Lower-triangular Cholesky factor of regularized Gram
+    pub spd_factor: SpdFactor,
     pub dim: usize,        // Coordinate dimension D
     pub const_sigma2: f64, // Constant kernel variance
 }
@@ -52,36 +56,37 @@ impl RffModel {
 
         let d_feat = phi.len();
 
-        // u = W * phi + b
+        // u = W * phi + b (exact inner product)
         let mut u = vec![0.0; d_rff];
         for (i, u_i) in u.iter_mut().enumerate().take(d_rff) {
-            let mut s = self.b[i];
+            let mut acc = ReproAcc::new();
+            acc.add(self.b[i]);
             for (f, &phi_f) in phi.iter().enumerate().take(d_feat) {
-                s += self.w[(i, f)] * phi_f;
+                acc.add_prod(self.w[(i, f)], phi_f);
             }
-            *u_i = s;
+            *u_i = acc.finalize();
         }
-
-        let mut z: Vec<f64> = u.iter().map(|&v| self.c * v.cos()).collect();
 
         // w_jphi = W * J_phi (d_rff x d)
         let mut w_jphi = Mat::<f64>::zeros(d_rff, d);
         for i in 0..d_rff {
             for j in 0..d {
-                let mut s = 0.0;
+                let mut acc = ReproAcc::new();
                 for f in 0..d_feat {
-                    s += self.w[(i, f)] * j_phi[(f, j)];
+                    acc.add_prod(self.w[(i, f)], j_phi[(f, j)]);
                 }
-                w_jphi[(i, j)] = s;
+                w_jphi[(i, j)] = acc.finalize();
             }
         }
 
-        // J_z = -c * sin(u) .* (W * J_phi)
+        // Certified sincos for both z = c*cos(u) and J_z = -c*sin(u) .* (W * J_phi)
         // Append constant feature: z gets sqrt(const_sigma2), j_z gets zero row.
         let d_eff = d_rff + 1;
+        let mut z = Vec::with_capacity(d_eff);
         let mut j_z = Mat::<f64>::zeros(d_eff, d);
         for i in 0..d_rff {
-            let sin_u = u[i].sin();
+            let (sin_u, cos_u) = sincos_certified(u[i]);
+            z.push(self.c * cos_u);
             for j in 0..d {
                 j_z[(i, j)] = -self.c * sin_u * w_jphi[(i, j)];
             }
@@ -168,8 +173,11 @@ pub fn build_rff(cfg: &RffConfig) -> RffModel {
     // d_eff = d_rff + 1: extra column for constant kernel feature.
     let d_eff = d_rff + 1;
     let n_obs = n * (1 + dim);
-    let mut z_mat = Mat::<f64>::zeros(n_obs, d_eff);
 
+    let dummy_spd = crate::error::require_ok(
+        SpdFactor::factor([1.0], 1, StorageOrder::RowMajor),
+        "dummy SPD init",
+    );
     let model = RffModel {
         w: w.clone(),
         b: b.clone(),
@@ -177,23 +185,25 @@ pub fn build_rff(cfg: &RffConfig) -> RffModel {
         feature_mode: feature_mode.clone(),
         alpha: vec![0.0; d_eff],
         a_chol: Mat::<f64>::zeros(d_eff, d_eff),
+        spd_factor: dummy_spd,
         dim,
         const_sigma2,
     };
 
+    let mut z_row = vec![0.0; n_obs * d_eff];
     for i in 0..n {
         let xi = &x_train[i * dim..(i + 1) * dim];
         let (z, j_z) = model.features(xi);
 
         // Energy row i (d_eff features including constant)
-        for f in 0..d_eff {
-            z_mat[(i, f)] = z[f];
-        }
+        let e_off = i * d_eff;
+        z_row[e_off..e_off + d_eff].copy_from_slice(&z[..d_eff]);
 
         // Gradient rows (constant feature derivative is zero)
-        for d in 0..dim {
+        for dd in 0..dim {
+            let g_off = (n + i * dim + dd) * d_eff;
             for f in 0..d_eff {
-                z_mat[(n + i * dim + d, f)] = j_z[(f, d)];
+                z_row[g_off + f] = j_z[(f, dd)];
             }
         }
     }
@@ -207,52 +217,51 @@ pub fn build_rff(cfg: &RffConfig) -> RffModel {
         *p = 1.0 / grad_noise_var;
     }
 
-    // A = Z^T diag(prec) Z + I
-    // ztp = Z^T * diag(prec)  (d_eff x n_obs)
-    let mut ztp = Mat::<f64>::zeros(d_eff, n_obs);
+    // ztp = Z^T * diag(prec)  (row-major d_eff x n_obs)
+    let mut ztp_row = vec![0.0; d_eff * n_obs];
     for i in 0..d_eff {
+        let row_off = i * n_obs;
         for j in 0..n_obs {
-            ztp[(i, j)] = z_mat[(j, i)] * prec[j];
+            ztp_row[row_off + j] = z_row[j * d_eff + i] * prec[j];
         }
     }
 
-    // a = ztp * z_mat + I  (d_eff x d_eff)
-    let mut a = Mat::<f64>::zeros(d_eff, d_eff);
+    // A = Z^T diag(prec) Z + I  (d_eff x d_eff) via Ozaki-II GEMM
+    let mut a_row = ozaki2_gemm(&ztp_row, &z_row, d_eff, n_obs, d_eff, OzakiMode::Accurate).value;
     for i in 0..d_eff {
-        for j in 0..d_eff {
-            let mut s = 0.0;
-            for k in 0..n_obs {
-                s += ztp[(i, k)] * z_mat[(k, j)];
-            }
-            a[(i, j)] = s;
+        a_row[i * d_eff + i] += 1.0;
+        for j in (i + 1)..d_eff {
+            let sym = 0.5 * (a_row[i * d_eff + j] + a_row[j * d_eff + i]);
+            a_row[i * d_eff + j] = sym;
+            a_row[j * d_eff + i] = sym;
         }
-        a[(i, i)] += 1.0;
     }
 
-    let llt = crate::error::require_ok(a.llt(Side::Lower), "RFF Cholesky failed");
-    let a_chol_l = {
-        let l = llt.L();
-        let mut m = Mat::<f64>::zeros(d_eff, d_eff);
-        for i in 0..d_eff {
-            for j in 0..=i {
-                m[(i, j)] = l[(i, j)];
-            }
-        }
-        m
-    };
-
-    // rhs = ztp * y  (d_eff x 1)
-    let mut rhs = Mat::<f64>::zeros(d_eff, 1);
+    let spd_factor = crate::error::require_ok(
+        SpdFactor::factor(&a_row, d_eff, StorageOrder::RowMajor),
+        "RFF Cholesky failed",
+    );
+    let l_flat = spd_factor.lower(StorageOrder::RowMajor);
+    let mut a_chol_l = Mat::<f64>::zeros(d_eff, d_eff);
     for i in 0..d_eff {
-        let mut s = 0.0;
-        for j in 0..n_obs {
-            s += ztp[(i, j)] * y_train[j];
+        let row_off = i * d_eff;
+        for j in 0..=i {
+            a_chol_l[(i, j)] = l_flat[row_off + j];
         }
-        rhs[(i, 0)] = s;
     }
 
-    let alpha_mat = llt.solve(&rhs);
-    let alpha: Vec<f64> = (0..d_eff).map(|i| alpha_mat[(i, 0)]).collect();
+    // rhs = ztp * y  (d_eff,)
+    let mut rhs = vec![0.0; d_eff];
+    for i in 0..d_eff {
+        rhs[i] = repro_dot(&ztp_row[i * n_obs..(i + 1) * n_obs], y_train);
+    }
+
+    let mut alpha = rhs.clone();
+    crate::error::require_ok(
+        spd_factor.solve(&mut alpha, 1, StorageOrder::RowMajor),
+        "RFF SPD solve failed",
+    );
+    let _ = spd_solve_refine(&a_row, &rhs, &mut alpha, d_eff, 1, 4, 1e-13);
 
     RffModel {
         w,
@@ -261,6 +270,7 @@ pub fn build_rff(cfg: &RffConfig) -> RffModel {
         feature_mode,
         alpha,
         a_chol: a_chol_l,
+        spd_factor,
         dim,
         const_sigma2,
     }
@@ -278,14 +288,14 @@ pub fn rff_predict(rff: &RffModel, x_test: &[f64], n_test: usize) -> Vec<f64> {
 
         let offset = i * dim_block;
         // Energy: z . alpha
-        result[offset] = z.iter().zip(rff.alpha.iter()).map(|(a, b)| a * b).sum();
+        result[offset] = repro_dot(&z, &rff.alpha);
         // Gradient: J_z^T * alpha
         for dd in 0..d {
-            let mut s = 0.0;
+            let mut acc = ReproAcc::new();
             for f in 0..z.len() {
-                s += j_z[(f, dd)] * rff.alpha[f];
+                acc.add_prod(j_z[(f, dd)], rff.alpha[f]);
             }
-            result[offset + 1 + dd] = s;
+            result[offset + 1 + dd] = acc.finalize();
         }
     }
 
@@ -311,32 +321,28 @@ pub fn rff_predict_with_variance(
         let offset = i * dim_block;
 
         // Energy mean
-        mu[offset] = z.iter().zip(rff.alpha.iter()).map(|(a, b)| a * b).sum();
+        mu[offset] = repro_dot(&z, &rff.alpha);
 
-        // Energy variance: v = L^{-1} z, var = v^T v
-        let mut v = Mat::from_fn(d_rff, 1, |r, _| z[r]);
-        rff.a_chol.solve_lower_triangular_in_place(&mut v);
-        let mut vdot = 0.0;
-        for r in 0..d_rff {
-            vdot += v[(r, 0)] * v[(r, 0)];
-        }
-        var[offset] = vdot;
+        // Energy variance: v = L^{-1} z, var = ||v||_2^2 via Blue's norm
+        let mut v = z.clone();
+        let _ = rff.spd_factor.forward(&mut v, 1, StorageOrder::ColMajor);
+        let vn = blue_norm2(&v);
+        var[offset] = vn * vn;
 
         // Gradient mean and variance
+        let mut v_d = vec![0.0; d_rff];
         for dd in 0..d {
-            let mut s = 0.0;
+            let mut acc = ReproAcc::new();
             for f in 0..d_rff {
-                s += j_z[(f, dd)] * rff.alpha[f];
+                let jf = j_z[(f, dd)];
+                acc.add_prod(jf, rff.alpha[f]);
+                v_d[f] = jf;
             }
-            mu[offset + 1 + dd] = s;
+            mu[offset + 1 + dd] = acc.finalize();
 
-            let mut v_d = Mat::from_fn(d_rff, 1, |r, _| j_z[(r, dd)]);
-            rff.a_chol.solve_lower_triangular_in_place(&mut v_d);
-            let mut vd_dot = 0.0;
-            for r in 0..d_rff {
-                vd_dot += v_d[(r, 0)] * v_d[(r, 0)];
-            }
-            var[offset + 1 + dd] = vd_dot;
+            let _ = rff.spd_factor.forward(&mut v_d, 1, StorageOrder::ColMajor);
+            let vdn = blue_norm2(&v_d);
+            var[offset + 1 + dd] = vdn * vdn;
         }
     }
 

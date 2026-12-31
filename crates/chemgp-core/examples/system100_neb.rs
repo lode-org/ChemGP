@@ -112,22 +112,23 @@ fn parse_acquisition(s: &str) -> AcquisitionStrategy {
 
 /// Shared NEB config matching eOn 2.11.1 exactly unless overridden by CLI.
 fn base_neb_config(images: usize, conv_tol: f64) -> NEBConfig {
-    let mut cfg = NEBConfig::default();
-    cfg.images = images;
-    cfg.max_iter = 1000;
-    cfg.conv_tol = conv_tol; // molecular CI force threshold
-    cfg.climbing_image = true;
-    cfg.ci_activation_tol = 0.5;
-    cfg.ci_trigger_rel = 0.8;
-    cfg.ci_converged_only = true;
-    cfg.energy_weighted = true;
-    cfg.ew_k_min = 0.972;
-    cfg.ew_k_max = 9.72;
-    cfg.max_move = 0.05;
-    cfg.lbfgs_memory = 20;
-    cfg.initializer = "sidpp".to_string();
-    cfg.verbose = true;
-    cfg
+    NEBConfig {
+        images,
+        max_iter: 1000,
+        conv_tol, // molecular CI force threshold
+        climbing_image: true,
+        ci_activation_tol: 0.5,
+        ci_trigger_rel: 0.8,
+        ci_converged_only: true,
+        energy_weighted: true,
+        ew_k_min: 0.972,
+        ew_k_max: 9.72,
+        max_move: 0.05,
+        lbfgs_memory: 20,
+        initializer: "sidpp".to_string(),
+        verbose: true,
+        ..NEBConfig::default()
+    }
 }
 
 pub fn main() {
@@ -273,16 +274,18 @@ pub fn main() {
     // GP-minimize endpoints on PET-MAD surface
     let mut min_calls = 2; // initial evals
     if !args.skip_minimize {
-        let mut min_cfg = MinimizationConfig::default();
-        min_cfg.max_iter = 50;
-        min_cfg.max_oracle_calls = 20;
-        min_cfg.conv_tol = args.endpoint_conv_tol;
-        min_cfg.trust_metric = chemgp_core::trust::TrustMetric::Emd;
-        min_cfg.atom_types = atomic_numbers.clone();
-        min_cfg.const_sigma2 = 1.0;
-        min_cfg.fps_history = 15;
-        min_cfg.fps_latest_points = 3;
-        min_cfg.verbose = false;
+        let min_cfg = MinimizationConfig {
+            max_iter: 50,
+            max_oracle_calls: 20,
+            conv_tol: args.endpoint_conv_tol,
+            trust_metric: chemgp_core::trust::TrustMetric::Emd,
+            atom_types: atomic_numbers.clone(),
+            const_sigma2: 1.0,
+            fps_history: 15,
+            fps_latest_points: 3,
+            verbose: false,
+            ..MinimizationConfig::default()
+        };
 
         eprintln!("GP-minimizing reactant endpoint...");
         let r_min = gp_minimize(&oracle, &x_start, &kernel, &min_cfg, None);

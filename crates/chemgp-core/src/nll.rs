@@ -2,34 +2,11 @@
 //!
 //! Ports `nll_and_grad` from `functions.jl`.
 
-use crate::covariance::robust_cholesky;
+use crate::covariance::{robust_spd_factor, spd_factor_solve_refined};
 use crate::kernel::Kernel;
-use faer::linalg::solvers::{DenseSolveCore, Solve};
 use faer::Mat;
+use rgsafemath_core::{exp_certified, ln_certified, ln_gamma_certified, repro_dot};
 use std::f64::consts::PI;
-
-/// Lanczos approximation for ln(Gamma(x)), x > 0. Accurate to ~15 digits.
-fn ln_gamma(x: f64) -> f64 {
-    // Coefficients from Numerical Recipes (Lanczos, g=7, n=9).
-    const C: [f64; 9] = [
-        0.999_999_999_999_809_9,
-        676.5203681218851,
-        -1259.1392167224028,
-        771.323_428_777_653_1,
-        -176.615_029_162_140_6,
-        12.507343278686905,
-        -0.13857109526572012,
-        9.984_369_578_019_572e-6,
-        1.5056327351493116e-7,
-    ];
-    let x = x - 1.0;
-    let mut sum = C[0];
-    for (i, &c) in C.iter().enumerate().skip(1) {
-        sum += c / (x + i as f64);
-    }
-    let t = x + 7.5;
-    0.5 * (2.0 * PI).ln() + (x + 0.5) * t.ln() - t + sum.ln()
-}
 
 /// Training data and kernel template for NLL evaluation.
 pub struct NllData<'a> {
@@ -90,8 +67,8 @@ pub fn nll_and_grad(
         prior_s2,
         prior_mu,
     } = *prior;
-    let sigma2 = w[0].exp();
-    let inv_ls: Vec<f64> = w[1..].iter().map(|v| v.exp()).collect();
+    let sigma2 = exp_certified(w[0]);
+    let inv_ls: Vec<f64> = w[1..].iter().map(|&v| exp_certified(v)).collect();
     let n_params = w.len();
 
     let kern = template.with_params(sigma2, inv_ls);
@@ -191,32 +168,22 @@ pub fn nll_and_grad(
         }
     }
 
-    // Cholesky factorization
-    let llt = match robust_cholesky(&k_mat, 8) {
-        Some(llt) => llt,
+    // Compensated Cholesky factorization + exact-residual iterative refinement
+    let (spd, k_row) = match robust_spd_factor(&k_mat, 8) {
+        Some(pair) => pair,
         None => return (f64::INFINITY, vec![0.0; n_params]),
     };
 
-    let y_col = Mat::from_fn(total_dim, 1, |i, _| y[i]);
-    let alpha = llt.solve(&y_col); // (total_dim, 1)
+    let alpha = spd_factor_solve_refined(&spd, &k_row, y, total_dim, 1);
 
     // NLL = 0.5*y'*alpha + 0.5*logdet(K) + 0.5*n*log(2pi)
-    let mut data_fit = 0.0;
-    for i in 0..total_dim {
-        data_fit += y[i] * alpha[(i, 0)];
-    }
-    data_fit *= 0.5;
+    let data_fit = 0.5 * repro_dot(y, &alpha);
 
-    // logdet from L diagonal: logdet(K) = 2 * sum(log(diag(L)))
-    let l_ref = llt.L();
-    let mut log_det = 0.0;
-    for i in 0..total_dim {
-        log_det += l_ref[(i, i)].ln();
-    }
-    log_det *= 2.0;
+    // logdet from compensated Cholesky factor: 2 * sum_i ln_certified(L_ii)
+    let log_det = spd.log_det();
 
     let complexity = 0.5 * log_det;
-    let constant = 0.5 * total_dim as f64 * (2.0 * PI).ln();
+    let constant = 0.5 * total_dim as f64 * ln_certified(2.0 * PI);
     let mut nll = data_fit + complexity + constant;
 
     // MAP prior contribution: sigma2 (w[0]) and length scales (w[1..])
@@ -226,11 +193,11 @@ pub fn nll_and_grad(
         let sqrt_s2 = sigma2.sqrt();
         let nu = prior_dof;
         let diff = sqrt_s2 - prior_mu;
-        let lp = ln_gamma((nu + 1.0) / 2.0)
-            - ln_gamma(nu / 2.0)
-            - 0.5 * (nu * PI * prior_s2).ln()
-            - (nu + 1.0) / 2.0 * (1.0 + diff * diff / (nu * prior_s2)).ln()
-            - (2.0 * sqrt_s2).ln()
+        let lp = ln_gamma_certified((nu + 1.0) / 2.0)
+            - ln_gamma_certified(nu / 2.0)
+            - 0.5 * ln_certified(nu * PI * prior_s2)
+            - (nu + 1.0) / 2.0 * ln_certified(1.0 + diff * diff / (nu * prior_s2))
+            - ln_certified(2.0 * sqrt_s2)
             + w[0];
         nll -= lp;
     } else {
@@ -246,35 +213,41 @@ pub fn nll_and_grad(
     // Matches gpr_optim C++ SCG barrier: max_log_magnSigma2 = log(2.0).
     // Barrier strength grows with dataset size to tighten as more data
     // constrains the model (initial_strength=1e-4, growth=1e-3 per point).
-    let max_log_sigma2 = (2.0f64).ln();
+    let max_log_sigma2 = ln_certified(2.0_f64);
     let barrier_strength = (1e-4 + 1e-3 * n as f64).min(0.5);
     let gap = max_log_sigma2 - w[0];
     if gap <= 0.0 {
         return (f64::INFINITY, vec![0.0; n_params]);
     }
-    nll -= barrier_strength * gap.ln();
+    nll -= barrier_strength * ln_certified(gap);
 
     // Gradient: W = K_inv - alpha*alpha', grad_j = 0.5 * tr(W * dK_j)
-    let k_inv = llt.inverse();
+    let k_inv = match spd.inverse() {
+        Ok(inv) => inv,
+        Err(_) => return (f64::INFINITY, vec![0.0; n_params]),
+    };
 
-    // W = K_inv - alpha * alpha^T  (element-wise)
-    let mut w_mat = Mat::<f64>::zeros(total_dim, total_dim);
+    // W = K_inv - alpha * alpha^T  (row-major flat)
+    let mut w_flat = vec![0.0; total_dim * total_dim];
     for r in 0..total_dim {
+        let row_off = r * total_dim;
+        let ar = alpha[r];
         for c in 0..total_dim {
-            w_mat[(r, c)] = k_inv[(r, c)] - alpha[(r, 0)] * alpha[(c, 0)];
+            w_flat[row_off + c] = k_inv[row_off + c] - ar * alpha[c];
         }
     }
 
     let mut grad = vec![0.0; n_params];
     for jp in 0..n_params {
-        // tr(W * dK_j) = sum(W .* dK_j) element-wise (both symmetric)
-        let mut trace = 0.0;
+        // tr(W * dK_j) = sum(W .* dK_j) element-wise via exact ReproAcc
+        let mut acc = rgsafemath_core::ReproAcc::new();
         for r in 0..total_dim {
+            let row_off = r * total_dim;
             for c in 0..total_dim {
-                trace += w_mat[(r, c)] * dk[jp][(r, c)];
+                acc.add_prod(w_flat[row_off + c], dk[jp][(r, c)]);
             }
         }
-        grad[jp] = 0.5 * trace;
+        grad[jp] = 0.5 * acc.finalize();
         // MAP prior gradient for length scales (w[1..])
         if jp > 0 {
             grad[jp] += (w[jp] - w_prior[jp]) / prior_var[jp];

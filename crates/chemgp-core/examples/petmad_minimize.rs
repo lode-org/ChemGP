@@ -138,16 +138,18 @@ pub fn main() {
     let kernel = Kernel::MolInvDist(MolInvDistSE::isotropic(1.0, 1.0, vec![]));
 
     // GP minimize
-    let mut gp_cfg = MinimizationConfig::default();
-    gp_cfg.max_iter = 50;
-    gp_cfg.max_oracle_calls = 30;
-    gp_cfg.conv_tol = 0.01;
-    gp_cfg.trust_metric = chemgp_core::trust::TrustMetric::Emd;
-    gp_cfg.atom_types = atomic_numbers.clone();
-    gp_cfg.const_sigma2 = 1.0;
-    gp_cfg.fps_history = 20;
-    gp_cfg.fps_latest_points = 3;
-    gp_cfg.verbose = true;
+    let mut gp_cfg = MinimizationConfig {
+        max_iter: 50,
+        max_oracle_calls: 30,
+        conv_tol: 0.01,
+        trust_metric: chemgp_core::trust::TrustMetric::Emd,
+        atom_types: atomic_numbers.clone(),
+        const_sigma2: 1.0,
+        fps_history: 20,
+        fps_latest_points: 3,
+        verbose: true,
+        ..MinimizationConfig::default()
+    };
 
     let variant = BenchmarkVariant::from_env();
     let mut gp_training_data = None;

@@ -3,6 +3,10 @@
 //! The current complete-curvilinear path uses redundant inverse-distance
 //! coordinates, which are already native to ChemGP's molecular kernels.
 
+use rgsafemath_core::{
+    blue_norm2, ozaki2_gemm, repro_dot, spd_solve_refine, OzakiMode, ReproAcc, SpdFactor,
+    StorageOrder,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,7 +49,7 @@ impl RedundantInverseDistance {
                 let dx = x[3 * i] - x[3 * j];
                 let dy = x[3 * i + 1] - x[3 * j + 1];
                 let dz = x[3 * i + 2] - x[3 * j + 2];
-                let r = (dx * dx + dy * dy + dz * dz).sqrt().max(1e-12);
+                let r = blue_norm2(&[dx, dy, dz]).max(1e-12);
                 1.0 / r
             })
             .collect()
@@ -60,9 +64,9 @@ impl RedundantInverseDistance {
             let dx = x[3 * i] - x[3 * j];
             let dy = x[3 * i + 1] - x[3 * j + 1];
             let dz = x[3 * i + 2] - x[3 * j + 2];
-            let r2 = dx * dx + dy * dy + dz * dz;
-            let r = r2.sqrt().max(1e-12);
-            let inv_r3 = 1.0 / (r2 * r).max(1e-18);
+            let r_raw = blue_norm2(&[dx, dy, dz]);
+            let r = r_raw.max(1e-12);
+            let inv_r3 = 1.0 / (r_raw * r_raw * r).max(1e-18);
             let gx = -dx * inv_r3;
             let gy = -dy * inv_r3;
             let gz = -dz * inv_r3;
@@ -88,12 +92,8 @@ impl RedundantInverseDistance {
         let btb = build_btb(&b, self.pairs.len(), d, damping);
         let y = solve_spd(&btb, grad_x).unwrap_or_else(|| grad_x.to_vec());
         let mut grad_q = vec![0.0; self.pairs.len()];
-        for row in 0..self.pairs.len() {
-            let mut acc = 0.0;
-            for col in 0..d {
-                acc += b[row * d + col] * y[col];
-            }
-            grad_q[row] = acc;
+        for (row, out) in grad_q.iter_mut().enumerate().take(self.pairs.len()) {
+            *out = repro_dot(&b[row * d..(row + 1) * d], &y);
         }
         grad_q
     }
@@ -119,19 +119,19 @@ impl RedundantInverseDistance {
         for _ in 0..max_iter.max(1) {
             let q = self.values(&x);
             let dq: Vec<f64> = q_target.iter().zip(q.iter()).map(|(a, b)| a - b).collect();
-            let dq_norm = dq.iter().map(|v| v * v).sum::<f64>().sqrt();
+            let dq_norm = blue_norm2(&dq);
             if dq_norm < tol {
                 break;
             }
             let b = self.jacobian(&x);
             let btb = build_btb(&b, self.pairs.len(), d, damping);
             let mut rhs = vec![0.0; d];
-            for col in 0..d {
-                let mut acc = 0.0;
-                for row in 0..self.pairs.len() {
-                    acc += b[row * d + col] * dq[row];
+            for (col, out) in rhs.iter_mut().enumerate().take(d) {
+                let mut acc = ReproAcc::new();
+                for (row, &dqr) in dq.iter().enumerate().take(self.pairs.len()) {
+                    acc.add_prod(b[row * d + col], dqr);
                 }
-                rhs[col] = acc;
+                *out = acc.finalize();
             }
             let mut dx = solve_spd(&btb, &rhs).unwrap_or_else(|| vec![0.0; d]);
             clip_cartesian_step(&mut dx, max_cart_step);
@@ -145,15 +145,12 @@ impl RedundantInverseDistance {
                     *xi += trial_scale * dxi;
                 }
                 let q_trial = self.values(&x_trial);
-                let err = q_target
+                let diff: Vec<f64> = q_target
                     .iter()
                     .zip(q_trial.iter())
-                    .map(|(a, b)| {
-                        let dv = a - b;
-                        dv * dv
-                    })
-                    .sum::<f64>()
-                    .sqrt();
+                    .map(|(a, b)| a - b)
+                    .collect();
+                let err = blue_norm2(&diff);
                 if err < best_err {
                     best_err = err;
                     best_x = x_trial;
@@ -200,18 +197,37 @@ impl RedundantInverseDistance {
 }
 
 fn build_btb(b: &[f64], m: usize, d: usize, damping: f64) -> Vec<f64> {
+    if m >= 16 && d >= 6 {
+        let mut bt = vec![0.0; d * m];
+        for i in 0..d {
+            for row in 0..m {
+                bt[i * m + row] = b[row * d + i];
+            }
+        }
+        let mut out = ozaki2_gemm(&bt, b, d, m, d, OzakiMode::Accurate).value;
+        for i in 0..d {
+            out[i * d + i] += damping;
+            for j in (i + 1)..d {
+                let sym = 0.5 * (out[i * d + j] + out[j * d + i]);
+                out[i * d + j] = sym;
+                out[j * d + i] = sym;
+            }
+        }
+        return out;
+    }
     let mut out = vec![0.0; d * d];
     for i in 0..d {
         for j in 0..=i {
-            let mut acc = 0.0;
+            let mut acc = ReproAcc::new();
             for row in 0..m {
-                acc += b[row * d + i] * b[row * d + j];
+                acc.add_prod(b[row * d + i], b[row * d + j]);
             }
             if i == j {
-                acc += damping;
+                acc.add(damping);
             }
-            out[i * d + j] = acc;
-            out[j * d + i] = acc;
+            let val = acc.finalize();
+            out[i * d + j] = val;
+            out[j * d + i] = val;
         }
     }
     out
@@ -222,42 +238,10 @@ fn solve_spd(a: &[f64], rhs: &[f64]) -> Option<Vec<f64>> {
     if a.len() != n * n {
         return None;
     }
-    let mut l = vec![0.0; n * n];
-    for i in 0..n {
-        for j in 0..=i {
-            let mut sum = a[i * n + j];
-            for k in 0..j {
-                sum -= l[i * n + k] * l[j * n + k];
-            }
-            if i == j {
-                if sum <= 1e-14 {
-                    return None;
-                }
-                l[i * n + j] = sum.sqrt();
-            } else {
-                l[i * n + j] = sum / l[j * n + j];
-            }
-        }
-    }
-
-    let mut y = vec![0.0; n];
-    for i in 0..n {
-        let mut sum = rhs[i];
-        for k in 0..i {
-            sum -= l[i * n + k] * y[k];
-        }
-        y[i] = sum / l[i * n + i];
-    }
-
-    let mut x = vec![0.0; n];
-    for ii in 0..n {
-        let i = n - 1 - ii;
-        let mut sum = y[i];
-        for k in i + 1..n {
-            sum -= l[k * n + i] * x[k];
-        }
-        x[i] = sum / l[i * n + i];
-    }
+    let factor = SpdFactor::factor(a, n, StorageOrder::RowMajor).ok()?;
+    let mut x = rhs.to_vec();
+    factor.solve(&mut x, 1, StorageOrder::RowMajor).ok()?;
+    let _ = spd_solve_refine(a, rhs, &mut x, n, 1, 4, 1e-13);
     Some(x)
 }
 
@@ -269,7 +253,7 @@ fn clip_cartesian_step(step: &mut [f64], max_cart_step: f64) {
     let (chunks, _remainder) = step.as_chunks::<3>();
     let max_atom = chunks
         .iter()
-        .map(|chunk| chunk.iter().map(|v| v * v).sum::<f64>().sqrt())
+        .map(|chunk| blue_norm2(chunk))
         .fold(0.0f64, f64::max);
     if max_atom <= max_cart_step || max_atom == 0.0 {
         return;

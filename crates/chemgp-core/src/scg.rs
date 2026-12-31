@@ -202,7 +202,7 @@ where
 }
 
 fn dot(a: &[f64], b: &[f64]) -> f64 {
-    a.iter().zip(b.iter()).map(|(x, y)| x * y).sum()
+    rgsafemath_core::repro_dot(a, b)
 }
 
 fn vsub(a: &[f64], b: &[f64]) -> Vec<f64> {

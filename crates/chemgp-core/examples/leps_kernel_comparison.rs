@@ -21,11 +21,13 @@ fn main() {
 
     // --- MolInvDistSE (invariant kernel) ---
     let kernel_mol = Kernel::MolInvDist(MolInvDistSE::isotropic(1.0, 1.0, vec![]));
-    let mut cfg_mol = MinimizationConfig::default();
-    cfg_mol.max_iter = 100;
-    cfg_mol.max_oracle_calls = 50;
-    cfg_mol.conv_tol = 0.01;
-    cfg_mol.verbose = false;
+    let cfg_mol = MinimizationConfig {
+        max_iter: 100,
+        max_oracle_calls: 50,
+        conv_tol: 0.01,
+        verbose: false,
+        ..Default::default()
+    };
 
     let result_mol = gp_minimize(&oracle, &x_init, &kernel_mol, &cfg_mol, None);
 
@@ -63,12 +65,14 @@ fn main() {
     // LEPS is 3 atoms in 3D = 9 Cartesian coords.
     // CartesianSE treats these as raw input features.
     let kernel_cart = Kernel::Cartesian(CartesianSE::new(100.0, 2.0));
-    let mut cfg_cart = MinimizationConfig::default();
-    cfg_cart.max_iter = 100;
-    cfg_cart.max_oracle_calls = 80;
-    cfg_cart.conv_tol = 0.01;
-    cfg_cart.trust_metric = TrustMetric::Euclidean;
-    cfg_cart.verbose = false;
+    let cfg_cart = MinimizationConfig {
+        max_iter: 100,
+        max_oracle_calls: 80,
+        conv_tol: 0.01,
+        trust_metric: TrustMetric::Euclidean,
+        verbose: false,
+        ..Default::default()
+    };
 
     let result_cart = gp_minimize(&oracle, &x_init, &kernel_cart, &cfg_cart, None);
 
