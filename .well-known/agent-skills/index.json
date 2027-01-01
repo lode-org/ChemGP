@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "chemgp",
+      "type": "skill-md",
+      "description": "Reference guide for ChemGP Gaussian process minimization, saddle-point search, and reaction path optimization.",
+      "url": "https://chemgp.rgoswami.me/.well-known/agent-skills/chemgp/SKILL.md",
+      "digest": "sha256:9bc1686f319c51de8eb6e2fc0879c32b00948a360ef80097744cceb23e9ff4d6"
+    }
+  ]
+}
