@@ -19,7 +19,7 @@ bibtex_bibfiles = ["references.bib"]
 bibtex_default_style = "unsrt"
 
 templates_path = ["_templates"]
-exclude_patterns = []
+exclude_patterns = [".well-known"]
 
 # -- Options for HTML output -------------------------------------------------
 html_theme = "shibuya"
@@ -166,7 +166,21 @@ def _manual_preview(app, pagename, templatename, context, doctree):
     context["meta"] = meta
 
 
+def _publish_well_known(app, exception):
+    """Copy .well-known discovery assets and .nojekyll into the HTML output."""
+    if exception is not None or app.builder.name not in ("html", "dirhtml"):
+        return
+    import shutil
+
+    src_dir = Path(app.confdir) / ".well-known"
+    out_dir = Path(app.outdir)
+    if src_dir.is_dir():
+        shutil.copytree(src_dir, out_dir / ".well-known", dirs_exist_ok=True)
+    (out_dir / ".nojekyll").touch()
+
+
 def setup(app):
     app.connect("html-page-context", _manual_preview, priority=620)
     app.connect("html-page-context", org_source)
     app.connect("build-finished", export_manual)
+    app.connect("build-finished", _publish_well_known)
