@@ -73,6 +73,7 @@ jobs:
         with:
           name: docs
           path: docs/build
+          include-hidden-files: true
 
       - name: Deploy to GitHub Pages
         if: github.ref == 'refs/heads/main'

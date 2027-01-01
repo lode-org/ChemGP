@@ -1,0 +1,17 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Contact: mailto:security@rgoswami.me
+Expires: 2027-12-31T23:59:59Z
+Encryption: openpgp4fpr:74b1f67d8e43a94a755407689ccce36402cb49a6
+Preferred-Languages: en
+Canonical: https://chemgp.rgoswami.me/.well-known/security.txt
+Policy: https://github.com/lode-org/ChemGP/security/policy
+
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQTLWnIjE7Jxfx+YNxaG0nKo6W94UwUCazdJswAKCRCG0nKo6W94
+UwaZAQC59TObdk3xQ58so6I1k3Yx3eY0wEqOgrBK+PqYZCFHHAD/ekpP4Dopr53w
+QV1PvXQ7I4efBq1dQidkqWSilKVm3QA=
+=3FfV
+-----END PGP SIGNATURE-----
