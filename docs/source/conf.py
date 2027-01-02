@@ -82,7 +82,7 @@ html_sidebars = {
 html_baseurl = "https://chemgp.rgoswami.me/"
 sitemap_url_scheme = "{link}"
 sitemap_excludes = ["search.html", "genindex.html", "py-modindex.html"]
-html_extra_path = ["robots.txt"]
+html_extra_path = ["robots.txt", "_headers"]
 
 
 def org_source(app, pagename, templatename, context, doctree):
