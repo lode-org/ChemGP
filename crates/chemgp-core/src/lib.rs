@@ -31,6 +31,8 @@ pub mod types;
 pub mod io;
 #[cfg(feature = "rgdesc")]
 pub mod rgdesc_adapter;
+#[cfg(feature = "weave")]
+pub mod weave;
 
 #[cfg(any(feature = "rgpot", feature = "rgpot_local"))]
 pub mod oracle;
