@@ -6,11 +6,10 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use chemgp_core::covariance::{build_full_covariance, robust_spd_factor};
+use chemgp_core::covariance::{build_full_covariance, robust_spd_factor, spd_factor_solve_refined};
 use chemgp_core::kernel::{CartesianSE, Kernel};
 use chemgp_core::types::GPNoiseParams;
 use chemgp_core::weave::{batched_covariance_solve_adaptive, default_gp_solve_budget};
-use rgsafemath_core::{spd_solve_refine, StorageOrder};
 
 fn build_problem() -> (Vec<f64>, Vec<f64>, Vec<Kernel>, GPNoiseParams, usize, usize) {
     let dim = 3usize;
@@ -71,8 +70,7 @@ fn main() {
         for kernel in &kernels {
             let k_mat = build_full_covariance(kernel, &x_data, dim, n, &noise, 1.0);
             let (factor, k_row) = robust_spd_factor(&k_mat, 6).expect("robust_spd_factor");
-            let mut x = vec![0.0; m];
-            spd_solve_refine(&k_row, m, StorageOrder::RowMajor, &factor, &y, &mut x);
+            let x = spd_factor_solve_refined(&factor, &k_row, &y, m, 1);
             checksum += x[0];
         }
         black_box(checksum);
