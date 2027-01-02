@@ -1,6 +1,6 @@
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://antics-api.turtletech.us https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://antics-api.turtletech.us https://cdn.jsdelivr.net; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-D5mlkkMTuMJiIRPXF5l5yXCLrrJ+zmeniOQPJQRy4R0=' 'sha256-E50SbwJjyvDdzxf8+4LshjvA2qlot3olARokOD/ok2g=' 'sha256-heavJppmtS+mJZhL6vMav9rVMQVXQ1ciZnocScPvliY=' 'wasm-unsafe-eval' https://antics-api.turtletech.us https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://antics-api.turtletech.us https://cdn.jsdelivr.net; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
