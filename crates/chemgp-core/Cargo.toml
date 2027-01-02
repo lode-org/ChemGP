@@ -33,9 +33,9 @@ dlpk = { workspace = true, optional = true }
 clap = { workspace = true, optional = true }
 rgdesc-core = { version = "0.1.0", optional = true }
 rgsafemath-core = "0.25"
-rgweave-ir = { git = "https://github.com/OmniPotentRPC/rgweave.git", branch = "feat/initial", optional = true }
-rgweave-plan = { git = "https://github.com/OmniPotentRPC/rgweave.git", branch = "feat/initial", optional = true }
-rgweave-rt = { git = "https://github.com/OmniPotentRPC/rgweave.git", branch = "feat/initial", optional = true }
+rgweave-ir = { git = "https://github.com/OmniPotentRPC/rgweave.git", tag = "v0.1.0", optional = true }
+rgweave-plan = { git = "https://github.com/OmniPotentRPC/rgweave.git", tag = "v0.1.0", optional = true }
+rgweave-rt = { git = "https://github.com/OmniPotentRPC/rgweave.git", tag = "v0.1.0", optional = true }
 
 [dev-dependencies]
 approx = { workspace = true }
